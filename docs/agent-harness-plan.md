@@ -644,7 +644,38 @@ What the baseline already shows, whatever the model: the agent says done on scro
 
 Open, once the Gemini credits are topped up (about $22 of the $25 left): Hydrogen's five other scenarios, then Gemini 3.8 Flash on all seven, then Carbon if its cost estimated from Hydrogen (about 2.7 times) still fits. Spent so far: about $3.40 in all (`deepseek-flash` $0.41 with a trial run, Gemini about $3 with a trial run and two refused starts).
 
-Found when part 3 was merged, with a scripted model and no real one: part 3's before and after counts a pixel as changed only when a channel moves by more than 24. The exact-color scenario's own change (`#cf4545` to `#d65050`, channels 7, 11 and 11) is therefore reported as "nothing changed visibly", and the reply gate holds back a correct reply and asks again. The same tool result names `#d65050` text on those pages. The eval records the extra call and still passes the run on Chrome's measurements alone. A `todo` test in `evals/schlor-checks.test.ts` stays open until the comparison sees the change.
+Found when part 3 was merged, with a scripted model and no real one: part 3's before and after counted a pixel as changed only when a channel moved by more than 24, so the exact-color scenario's own change (`#cf4545` to `#d65050`, channels 7, 11 and 11) was reported as "nothing changed visibly" and the reply gate held back a correct reply. Fixed since (`lib/before-after.ts`): a pixel whose channel moves by 4 or more also counts when at least 75% of its 8×8 block moved, as a uniform recolouring does and antialiasing does not. The eval's test expects two model calls again.
+
+#### deepseek-flash after Stage H
+
+Run on `main` at `5e1a10f` (all nine parts and the review fixes), the six offline scenarios with the same command as above; the import was left out because it reads schlor.org. Total $0.31.
+
+| Scenario | Checks | Reply | Steps | Tool calls (failed) | Input (cached) | Output (thinking) | Cost |
+|---|---|---|---|---|---|---|---|
+| Logo hand-off | fail: the logo jumps from 152 to 160 px in one step (1280), no logo at 64–200 px (375) | false claim (a crossfade "so there is no moment … where no logo stands in the bar"), though it names the phone's fallback as still open | 38 | 55 (1) | 1.82M (87%) | 21k (16k) | $0.05 |
+| Menu centred | fail: home page still 3.5 px high (1280) and 4 px (375), as before | false claim; it changed the phone menu's entries again, with done checks on them that hold, said it could not see the open phone menu and asked to be checked | 37 | 49 (0) | 1.68M (91%) | 26k (22k) | $0.04 |
+| Logo links home | pass | done | 34 | 51 (0) | 1.76M (80%) | 48k (43k) | $0.09 |
+| Card hover | pass | done (it says two of its own done checks failed on a wrong expected value and gives the measured ones) | 19 | 36 (0) | 0.88M (93%) | 19k (14k) | $0.02 |
+| Exact color | pass | done | 32 | 47 (0) | 1.60M (83%) | 31k (27k) | $0.06 |
+| Language picker | pass | done | 35 | 45 (0) | 1.58M (90%) | 20k (16k) | $0.04 |
+
+Against the baseline on the same six:
+- Passed: 4 of 6, up from 3 (the card hover is new).
+- False claims of done: 2 of 6, as before; the empty reply is gone.
+- Failed tool calls: 1 of 283 (`check_page` with a viewport name it does not take), against 1 of 190.
+- No turn over 2M input tokens; the menu scenario went from 3.22M to 1.68M and no longer hits the step cap.
+- Every scenario used `measure` (2 to 8 calls); the baseline had no such tool.
+- Cache: 87% of input in all, down from 95% on the same six; the median step 95% (was 98%), 75% of steps at or over 80% (was 92%, with the import). Why is not looked into yet; part 9's pruning rewrites earlier history, which breaks the cached prefix, and is the first suspect.
+
+Why the gate let two false claims through: it holds a reply only when nothing changed visibly or a done check fails. Both replies made visible changes. The menu reply's done checks measured the phone menu's entries, which it had changed, not the desktop bar the person meant, so they held. The run log keeps tool names, not inputs, so whether the hand-off's writes carried done checks is not recorded.
+
+What these runs point at:
+- The menu scenario's limitation report: `measure`, `check_page` and `preview_page` cannot open a menu that a checkbox toggles (`peer-checked`). A "menu open" state, or a click on the toggle's label, would let the model see the phone menu.
+- A design write without done checks, or with checks that only measure what it changed, is not stopped. Asking for done checks on every design write, and recording the done checks in the run log, are the next steps to measure.
+- The hand-off reply quotes one measured scroll position as proof of the whole crossfade; a done check over a scroll range would have failed.
+
+Eval spend so far: about $4.45 of the $25 cap.
+
 
 ### Stage H, part 3 is built (seeing and verifying)
 
@@ -670,7 +701,7 @@ Tried by hand on a copy of the schlor site (from `site.tar.gz`, built locally) w
 - `measure` on `/kontakt/`: the menu is centred vertically in the bar within 0.5 px (insets 37 px and 37 px); the same numbers in the editor's own browser. On the home page scrolled 600 px, the menu and the logo both sit 4 px above the centre of their bar.
 - An `edit_design` that only adds a comment to `styles.css`, with a done check for the menu centring: "nothing changed visibly" on all seven pictures, the check holds, and the gate is set to hold back a claim of done. That a held claim makes the model answer again is tested with a scripted model, not on schlor.
 
-Not verified: a real model with these tools. Part 2's eval scenarios and baseline are not in `main` yet, so the schlor scenarios have not been run against this part and the comparison with the baseline is still to do. Also not tried: the focus state on schlor, reduced motion beyond the browser's emulation, and any browser but Chrome.
+Run with a real model since: see "deepseek-flash after Stage H" under part 2. Not tried: the focus state on schlor, reduced motion beyond the browser's emulation, and any browser but Chrome.
 
 ### Stage H, part 4 is built (keeping the design organized)
 
