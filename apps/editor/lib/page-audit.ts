@@ -1,17 +1,11 @@
-import path from 'node:path'
-import fs from 'node:fs'
 import { readSiteConfig, pageUrl, type PageExpectation } from '@schlor/generator'
-import { decideRoute, getBrowser, PREVIEW_ORIGIN } from './browser'
 import { checkMenu } from './menu-check'
+import { applyState, openPreview, stateLabel, statePicture, VIEWPORTS, type PageState, type ViewportName } from './page-states'
+import { watchPositions, watchScroll, watchState } from './state-watch'
 
-export const VIEWPORTS = {
-  desktop: { width: 1280, height: 800 },
-  mobile: { width: 375, height: 812 },
-} as const
+export { VIEWPORTS, type ViewportName }
 // A tall page is cut here: the picture only has to show the look, and a model reads it by its size.
 const MAX_SHOT_HEIGHT = 2400
-
-export type ViewportName = keyof typeof VIEWPORTS
 
 type Offender = { fg: string; bg: string; ratio: number; need: number; sel: string; text: string; count: number }
 
@@ -132,6 +126,7 @@ export type PageAudit = {
   viewport: ViewportName
   findings: string[]
   screenshot?: Buffer
+  restPicture?: Buffer
 }
 
 /** The sentences a model can act on, from what the page reported. */
@@ -170,40 +165,45 @@ export function pagePath(root: string, page: string, lang?: string): string {
   return pageUrl(page, lang ?? site.languages[0]?.id ?? 'de', site)
 }
 
-export async function auditPage(
-  root: string,
-  urlPath: string,
-  viewport: ViewportName,
-  options: { screenshot?: 'viewport' | 'full'; expectations?: PageExpectation[] } = {},
-): Promise<PageAudit> {
-  const dist = path.join(root, 'dist')
+export type AuditOptions = {
+  screenshot?: 'viewport' | 'full'
+  expectations?: PageExpectation[]
+  /** Scroll the page through a range and say what happens to the parts that stay on screen. */
+  watch?: { from: number; to: number; most?: number }
+  /** Look at the page in this state: scrolled, an element hovered or focused, reduced motion. */
+  state?: PageState
+  /** Also take the picture at rest the before and after comparison uses, first, while the page is untouched. */
+  restPicture?: boolean
+}
+
+/** The scroll range looked at when a design change is checked: the first screens, where headers and logos hand over. */
+export const DEFAULT_WATCH = { from: 0, to: 900, most: 9 }
+
+export async function auditPage(root: string, urlPath: string, viewport: ViewportName, options: AuditOptions = {}): Promise<PageAudit> {
   const size = VIEWPORTS[viewport]
-  const browser = await getBrowser()
-  const context = await browser.newContext({ viewport: size, deviceScaleFactor: 1 })
+  const state = options.state ?? {}
+  const preview = await openPreview(root, urlPath, viewport, { reducedMotion: state.reducedMotion })
   try {
-    const page = await context.newPage()
-    const errors: string[] = []
-    const missing: string[] = []
-    page.on('pageerror', (error) => errors.push(error.message.split('\n')[0]))
-    page.on('console', (message) => {
-      if (message.type() === 'error' && !/Failed to load resource/.test(message.text())) errors.push(message.text().split('\n')[0])
-    })
-    await context.route('**/*', async (route) => {
-      const decision = decideRoute(dist, route.request().url())
-      if (decision.kind === 'file') return route.fulfill({ status: 200, contentType: decision.type, body: fs.readFileSync(decision.file) })
-      if (decision.kind === 'missing') {
-        missing.push(new URL(route.request().url()).pathname)
-        return route.fulfill({ status: 404, contentType: 'text/plain', body: 'Not found' })
-      }
-      return route.abort()
-    })
-    await page.goto(`${PREVIEW_ORIGIN}${urlPath}`, { waitUntil: 'load', timeout: 15_000 })
-    await page.evaluate('document.fonts ? document.fonts.ready.then(() => true) : true').catch(() => undefined)
+    const { page, errors, missing } = preview
+    const restPicture = options.restPicture ? await statePicture(page, viewport, {}) : undefined
     const audit = (await page.evaluate(AUDIT_SOURCE)) as RawAudit
     const expectation = options.expectations?.find((item) => item.url === urlPath)
     const findings = describeAudit(audit, { errors, missing, hidden: hiddenWords(expectation, audit.text) })
     // A menu is reached with a pointer on a wide screen; on a phone it sits behind a button.
-    if (viewport === 'desktop') findings.push(...(await checkMenu(page)))
+    if (viewport === 'desktop' && !state.hover && !state.focus) findings.push(...(await checkMenu(page)))
+    if (options.watch) {
+      const watched = await watchScroll(page, watchPositions(options.watch.from, options.watch.to, options.watch.most), state.hover ?? state.focus)
+      findings.push(...watched.findings.map((finding) => `While scrolling: ${finding}`))
+    }
+    if (state.hover || state.focus) {
+      const changed = await watchState(page, state)
+      if (changed.problem) findings.push(changed.problem)
+      else if (changed.findings.length === 0) findings.push(`${stateLabel(state)} changes nothing that is watched (fixed parts, logos, and the element and what is in it).`)
+      else findings.push(...changed.findings.map((finding) => `With ${stateLabel(state)}: ${finding}`))
+    } else if (state.scroll) {
+      const problem = await applyState(page, state)
+      if (problem) findings.push(problem)
+    }
     let screenshot: Buffer | undefined
     if (options.screenshot) {
       const full = options.screenshot === 'full'
@@ -215,8 +215,8 @@ export async function auditPage(
         clip: full ? { x: 0, y: 0, width: size.width, height } : undefined,
       })
     }
-    return { path: urlPath, viewport, findings, screenshot }
+    return { path: urlPath, viewport, findings, screenshot, restPicture }
   } finally {
-    await context.close().catch(() => undefined)
+    await preview.close()
   }
 }

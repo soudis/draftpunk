@@ -5,12 +5,13 @@ import { commitAll } from '@/lib/git'
 import { chatErrorText } from '@/lib/api-error'
 import { modelFor } from '@/lib/provider'
 import { modelSupportsVision } from '@/lib/model-catalog'
-import { needsReasoningPassBack, outputLimit } from '@/lib/thinking'
+import { outputLimit } from '@/lib/thinking'
 import { sessionFromRequest } from '@/lib/session'
 import { chatDatabasePath, siteRoot } from '@/lib/site'
 import { setupAccepted } from '@schlor/generator'
 import { agentRun, STEP_LIMIT } from '@/lib/agent'
 import { summaryTransform } from '@/lib/turn-summary'
+import { createVerifier } from '@/lib/verify'
 import { replySubject, requestBody } from '@/lib/commit-message'
 import { parseEditorLanguage } from '@/lib/ui-text'
 import { withoutEmptyReplies } from '@/lib/history'
@@ -18,7 +19,7 @@ import { parseMode } from '@/lib/mode'
 import { nameFromFirstInput } from '@/lib/chat-name'
 import { currentModelSettings } from '@/lib/model-settings'
 import { chatFor, chatsFor, editorDatabase, rememberReply, storeChat } from '@/lib/sessions'
-import { recordBadCall, recordLimitation, recordStep, stepTools } from '@/lib/usage-log'
+import { recordBadCall, recordLimitation, recordStep, stepTools, turnInputTokens } from '@/lib/usage-log'
 
 export const runtime = 'nodejs'
 
@@ -61,17 +62,21 @@ export async function POST(request: Request) {
   // reports: the editor's mode.
   const model = modelSettings.model
   let step = 0
+  const prepared = new Map<number, { turnChars: number; totalChars: number }>()
   let unfinished = false
+  // One verifier for the turn: the agent's design tools fill its reply gate, and the turn summary reads it.
+  const verifier = createVerifier()
   const result = streamText({
     model: modelFor(modelSettings, { model, thinking: 'on' }),
     ...agentRun(mode, root, {
       vision: modelSupportsVision(modelSettings.baseURL, model, process.env.LLM_VISION),
       cacheDir: path.join(path.dirname(chatDatabasePath()), 'web-cache'),
-      keepReasoning: needsReasoningPassBack(modelSettings.baseURL),
       maxOutputTokens: outputLimit(modelSettings.baseURL),
       request: lastUserText(body.messages),
       person: session.email,
+      verifier,
       image: resolveImageSettings(readStoredImageSettings(imageSettingsPath()), undefined, { baseURL: modelSettings.baseURL, apiKey: modelSettings.apiKey }),
+      onPrepared: ({ stepNumber, ...sent }) => prepared.set(stepNumber + 1, sent),
       onLimitation: (report) => {
         try {
           recordLimitation(editorDatabase(), { sessionId, turn: userCount, model, ...report })
@@ -90,7 +95,7 @@ export async function POST(request: Request) {
     messages: await convertToModelMessages(body.messages),
     abortSignal: request.signal,
     // A turn that hits the step cap or stops early ends with a summary from the tool log, never an empty reply.
-    experimental_transform: summaryTransform({ stepLimit: STEP_LIMIT, language: parseEditorLanguage(body.language), onSummary: () => (unfinished = true) }),
+    experimental_transform: summaryTransform({ stepLimit: STEP_LIMIT, language: parseEditorLanguage(body.language), onSummary: () => (unfinished = true), gate: () => verifier.gate.latest }),
     onStepFinish: (finished) => {
       try {
         recordStep(editorDatabase(), {
@@ -102,6 +107,7 @@ export async function POST(request: Request) {
           inputTokens: finished.usage.inputTokens ?? 0,
           cachedInputTokens: finished.usage.cachedInputTokens ?? 0,
           outputTokens: finished.usage.outputTokens ?? 0,
+          turnInputTokens: turnInputTokens(finished.usage.inputTokens ?? 0, prepared.get(step)),
           finishReason: finished.finishReason,
           tools: stepTools(finished.content),
         })

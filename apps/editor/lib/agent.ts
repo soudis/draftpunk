@@ -6,7 +6,10 @@ import { systemPrompt } from './prompt'
 import type { ResolvedImageSettings } from './image-settings'
 import { screenshotIds, ScreenshotStore } from './screenshots'
 import { type LimitationNote, toolsFor } from './tools'
-import { createVerifier } from './verify'
+import { pruneTurn, turnInputWarning, turnShare } from './turn-pruning'
+import { ResultStore, withSummarizedResults } from './turn-results'
+import { createVerifier, type Verifier } from './verify'
+import { gatedModel } from './claim-gate'
 import { exactValues } from './exact-values'
 
 export const STEP_LIMIT = 40
@@ -114,17 +117,35 @@ export function attachScreenshots(messages: ModelMessage[], store: ScreenshotSto
   return [...messages, { role: 'user', content: [{ type: 'text', text: `The ${pictures.length === 1 ? 'picture' : 'pictures'} from ${names.join(', ')}:` }, ...pictures] }]
 }
 
+/** What one step sends: the history pruned, the running turn pruned, the pictures of the last step, and a warning when the turn is expensive. */
+export function prepareMessages(
+  messages: ModelMessage[],
+  stepNumber: number,
+  steps: { usage: { inputTokens?: number } }[],
+  context: { system: string; screenshots: ScreenshotStore; onPrepared?: (step: PreparedStep) => void },
+): ModelMessage[] {
+  const sent = pruneTurn(pruneHistory(messages))
+  const share = turnShare(sent)
+  context.onPrepared?.({ stepNumber, turnChars: share.turnChars, totalChars: share.totalChars + context.system.length })
+  const warning = turnInputWarning(steps.reduce((total, step) => total + (step.usage.inputTokens ?? 0), 0))
+  const withPictures = attachScreenshots(sent, context.screenshots)
+  return warning ? [...withPictures, { role: 'user', content: warning }] : withPictures
+}
+
 export type AgentRun = {
   system: string
   tools: ToolSet
   stopWhen: ReturnType<typeof stepCountIs>
   maxOutputTokens?: number
-  prepareStep: (options: { stepNumber: number; messages: ModelMessage[] }) => { messages: ModelMessage[]; toolChoice?: 'none'; model?: LanguageModel }
+  prepareStep: (options: { stepNumber: number; messages: ModelMessage[]; steps?: { usage: { inputTokens?: number } }[]; model?: LanguageModel }) => { messages: ModelMessage[]; toolChoice?: 'none'; model?: LanguageModel }
   experimental_repairToolCall: (options: { toolCall: ToolCallInput; error: unknown }) => Promise<ToolCallInput | null>
 }
 
 /** The settings the chat route and the eval runner both give to streamText. */
 export type BadCallInfo = { toolName: string; reason: string; raw: string }
+
+/** What a step sent, in characters: the running turn and all of it with the system prompt. */
+export type PreparedStep = { stepNumber: number; turnChars: number; totalChars: number }
 
 export function agentRun(
   mode: EditorMode,
@@ -132,9 +153,9 @@ export function agentRun(
   options: {
     vision?: boolean
     cacheDir?: string
-    keepReasoning?: boolean
     maxOutputTokens?: number
     onBadCall?: (call: BadCallInfo) => void
+    onPrepared?: (step: PreparedStep) => void
     /** Where the agent's limitation reports go. */
     onLimitation?: (report: LimitationNote) => void
     /** The image service in force, when one is set up. */
@@ -143,28 +164,37 @@ export function agentRun(
     request?: string
     /** The email of the person in this chat: the prompt lists the draft's last changes by other people. */
     person?: string
+    /** What the harness knows about this reply's design changes; the chat route shares it with the turn summary. */
+    verifier?: Verifier
   } = {},
 ): AgentRun {
   const screenshots = new ScreenshotStore()
+  const verifier = options.verifier ?? createVerifier()
+  const system = systemPrompt(mode, root, new Date(), { browser: browserConfigured(), vision: options.vision, person: options.person })
   return {
-    system: systemPrompt(mode, root, new Date(), { browser: browserConfigured(), vision: options.vision, person: options.person }),
-    tools: toolsFor(mode, root, {
-      vision: options.vision,
-      screenshots,
-      verifier: createVerifier(),
-      cacheDir: options.cacheDir,
-      image: options.image,
-      asked: exactValues(options.request ?? ''),
-      onLimitation: options.onLimitation,
-    }),
+    system,
+    tools: withSummarizedResults(
+      toolsFor(mode, root, {
+        vision: options.vision,
+        screenshots,
+        verifier,
+        cacheDir: options.cacheDir,
+        image: options.image,
+        asked: exactValues(options.request ?? ''),
+        onLimitation: options.onLimitation,
+      }),
+      new ResultStore(),
+    ),
     stopWhen: stepCountIs(STEP_LIMIT),
     maxOutputTokens: options.maxOutputTokens,
-    prepareStep: ({ stepNumber, messages }) => ({
+    prepareStep: ({ stepNumber, messages, steps, model }) => ({
       messages: [
-        ...attachScreenshots(pruneHistory(messages, undefined, { keepReasoning: options.keepReasoning }), screenshots),
+        ...prepareMessages(messages, stepNumber, steps ?? [], { system, screenshots, onPrepared: options.onPrepared }),
         // At the end, so the part of the prompt that is cached stays as it was.
         ...(stepNumber >= STEP_WARNING ? [stepWarning(stepNumber)] : []),
       ],
+      // A design change the harness did not see change, or whose done check fails, cannot be called done (ADR 0024).
+      ...gatedModel(verifier.gate, model),
       ...(stepNumber >= STEP_LIMIT - 1 ? { toolChoice: 'none' as const } : {}),
     }),
     experimental_repairToolCall: async ({ toolCall, error }) => {

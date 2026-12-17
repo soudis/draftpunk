@@ -57,13 +57,40 @@ test('an image result is dropped once a later step has run', () => {
 
 test('when the history is still too long, the oldest turns keep only what was said', () => {
   const messages = [...turn('1', big), ...turn('2', big), ...turn('3', big)]
-  const pruned = pruneHistory(messages, 1200)
+  const pruned = pruneHistory(messages, 400)
   const current = pruned.map((message) => message.role === 'user' && message.content === 'Request 3').lastIndexOf(true)
   const older = pruned.slice(0, current)
   assert.equal(older.some((message) => message.role === 'tool'), false)
   assert.match(JSON.stringify(older), /Done 1/)
   assert.match(JSON.stringify(older), /Done 2/)
   assert.ok(JSON.stringify(pruned).includes(big))
+})
+
+test('the fallback cut looks at the finished turns only, so it does not move while the running turn grows', () => {
+  const finished = [...turn('1', big), ...turn('2', big)]
+  const running = steps('3', 6)
+  const starts = new Set<string>()
+  for (let upTo = 1; upTo < running.length; upTo += 1) {
+    const pruned = pruneHistory([...finished, ...running.slice(0, upTo)], 1200)
+    assert.deepEqual(problems(pruned), [])
+    starts.add(JSON.stringify(pruned.slice(0, pruned.map((message) => message.role).lastIndexOf('user'))))
+  }
+  assert.equal(starts.size, 1)
+})
+
+test('what was said before the cut is at most a quarter of the budget, the earliest turns dropped first', () => {
+  const chat = Array.from({ length: 30 }, (_value, index) => [
+    { role: 'user' as const, content: `Request ${index + 1}` },
+    { role: 'assistant' as const, content: [{ type: 'text' as const, text: `Reply ${index + 1} ${'r'.repeat(900)}` }] },
+  ]).flat()
+  const turns = [...chat, ...steps('31', 3), ...steps('32', 3), { role: 'user' as const, content: 'Request 33' }]
+  const pruned = pruneHistory(turns, 20_000)
+  const text = JSON.stringify(pruned)
+  assert.match(String(pruned[0].content), /earliest turns of this chat are not shown/)
+  assert.equal(text.includes('Reply 1 '), false)
+  assert.ok(text.includes('Reply 30 ') && text.includes('Request 33'))
+  assert.ok(text.length < 20_000, `${text.length} characters`)
+  assert.deepEqual(problems(pruned), [])
 })
 
 test('a short result from an earlier turn is kept', () => {
@@ -123,14 +150,22 @@ function steps(id: string, count: number): ModelMessage[] {
   return out
 }
 
-test('fitting the budget never leaves a tool result without its call, whatever the budget and the reasoning', () => {
+test('fitting the budget never leaves a tool result without its call, whatever the budget', () => {
   const history = [...steps('1', 5), ...steps('2', 4), ...steps('3', 6), ...steps('4', 3)]
-  for (const keepReasoning of [false, true]) {
-    for (let budget = 0; budget <= 60_000; budget += 700) {
-      const pruned = pruneHistory(history, budget, { keepReasoning })
-      assert.deepEqual(problems(pruned), [], `budget ${budget}, keepReasoning ${keepReasoning}`)
-      assert.equal((pruned[pruned.length - 1].content as { type: string; text?: string }[]).find((part) => part.type === 'text')?.text, 'Done 4')
-    }
+  for (let budget = 0; budget <= 60_000; budget += 700) {
+    const pruned = pruneHistory(history, budget)
+    assert.deepEqual(problems(pruned), [], `budget ${budget}`)
+    assert.equal((pruned[pruned.length - 1].content as { type: string; text?: string }[]).find((part) => part.type === 'text')?.text, 'Done 4')
+  }
+})
+
+test('the chain of thought of earlier turns is never sent, at any budget, and the running turn keeps its own', () => {
+  const running = steps('3', 2).slice(0, -1)
+  for (const budget of [10_000_000, 20_000, 3_000]) {
+    const pruned = pruneHistory([...steps('1', 3), ...steps('2', 2), ...running], budget)
+    const start = pruned.map((message) => message.role).lastIndexOf('user')
+    assert.equal(JSON.stringify(pruned.slice(0, start)).includes('thinking'), false, `budget ${budget}`)
+    assert.equal(JSON.stringify(pruned.slice(start)).split('thinking').length - 1, 400, `budget ${budget}`)
   }
 })
 
@@ -195,7 +230,7 @@ test('the cut of a long history moves rarely, so between two moves every request
     const finished = turns.slice(0, turn).flat()
     // The running turn grows by an assistant message and its tool results at a time.
     for (let upTo = 1; upTo <= turns[turn].length; upTo += upTo === 1 ? 1 : 2) {
-      const pruned = pruneHistory([...finished, ...turns[turn].slice(0, upTo)], budget, { keepReasoning: true })
+      const pruned = pruneHistory([...finished, ...turns[turn].slice(0, upTo)], budget)
       assert.deepEqual(problems(pruned), [])
       largest = Math.max(largest, JSON.stringify(pruned).length)
       const start = JSON.stringify(pruned.slice(0, 4))
@@ -217,7 +252,7 @@ test('the cut of a long history moves rarely, so between two moves every request
 
 test('what was said in the turns before the cut stays, in the same order', () => {
   const turns = Array.from({ length: 10 }, (_value, index) => steps(String(index + 1), 3))
-  const pruned = pruneHistory(turns.flat(), 12_000, { keepReasoning: false })
+  const pruned = pruneHistory(turns.flat(), 12_000)
   const text = JSON.stringify(pruned)
   assert.match(String(pruned[0].content), /tool work of the earlier turns of this chat was dropped/)
   for (const id of ['1', '2', '3']) assert.ok(text.includes(`Request ${id}"`) && text.includes(`Done ${id}`), `turn ${id} is gone`)

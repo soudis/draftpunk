@@ -18,9 +18,13 @@ import {
   writeSection,
 } from '@schlor/generator'
 import { parse } from 'yaml'
+import { designOrderRefusal, reachAdvice } from './design-order'
 import { replaceOnce } from './edit'
 import { guardDesignWrite } from './layout-guard'
+import { doneChecksField, type DoneCheck } from './done-checks'
 import { documentOpacityRefusal } from './page-opacity'
+import { scopeField, type Scope } from './scope'
+import type { WritePlan } from './verify'
 import { defineTool, fail } from './tool-kit'
 
 /*
@@ -29,31 +33,40 @@ import { defineTool, fail } from './tool-kit'
  * picture addresses, and no copy of a script another template holds.
  */
 
+/** What a section write says of its reach and its done checks (Stage H, part 3): passed on to deps.before. */
+export type SectionIntent = { scope?: Scope; done_checks?: DoneCheck[] }
+
 export type SectionToolDeps = {
-  /** Build, report dropped words, and look at the pages, as a layout change does. */
-  finish: (summary: string) => Promise<string>
+  /** Build, report dropped words, and look at the pages, as a layout change does. plan is what deps.before returned. */
+  finish: (summary: string, plan?: WritePlan) => Promise<string>
+  /** Before a write: list the pages the scope reaches and take the pictures from before. Throws when the scope is wrong. */
+  before?: (target: string, intent: SectionIntent) => Promise<WritePlan | undefined>
   /** Token and design advice on the changed files. */
   advice: (changes: { rel: string; before: string; after: string }[]) => string
 }
 
-type SectionWrite = { name: string; purpose: string; slots: unknown; template: string; style?: string }
+type SectionWrite = { name: string; purpose: string; slots: unknown; template: string; style?: string } & SectionIntent
 
-/** The layouts that show a section, through other sections too. */
-function layoutsUsing(designDir: string, name: string): string[] {
+/** What shows a section, through other sections too: the layouts, and whether the shell does (then every page). */
+export function sectionShownBy(designDir: string, name: string): { shell: boolean; layouts: string[] } {
   const users = sectionUsers(designDir)
   const layouts = new Set<string>()
   const seen = new Set<string>()
+  let shell = false
   const walk = (section: string) => {
     if (seen.has(section)) return
     seen.add(section)
     for (const user of users.get(section) ?? []) {
       if (user.startsWith('layout ')) layouts.add(user.slice('layout '.length))
       else if (user.startsWith('section ')) walk(user.slice('section '.length))
+      else if (user === 'the shell') shell = true
     }
   }
   walk(name)
-  return [...layouts].sort()
+  return { shell, layouts: [...layouts].sort() }
 }
+
+const layoutsUsing = (designDir: string, name: string): string[] => sectionShownBy(designDir, name).layouts
 
 function sectionPart(root: string, name: string, part: string | undefined): string {
   const designDir = path.join(root, 'design')
@@ -85,15 +98,18 @@ async function saveSection(root: string, input: SectionWrite, deps: SectionToolD
   const designDir = path.join(root, 'design')
   const files: [string, string][] = [[`sections/${input.name}/template.njk`, input.template]]
   if (input.style !== undefined) files.push([`sections/${input.name}/style.css`, input.style])
+  const before = sectionExists(designDir, input.name) ? readSectionFiles(designDir, input.name) : null
   for (const [rel, content] of files) {
     const refused = guardDesignWrite(root, rel, content)
     if (refused) fail(refused)
     if (rel.endsWith('.css')) {
       const blank = documentOpacityRefusal(content)
       if (blank) fail(blank)
+      const disorder = designOrderRefusal(rel, before?.style ?? '', content)
+      if (disorder) fail(disorder)
     }
   }
-  const before = sectionExists(designDir, input.name) ? readSectionFiles(designDir, input.name) : null
+  const plan = before ? await deps.before?.(`sections/${input.name}/style.css`, { scope: input.scope, done_checks: input.done_checks }) : undefined
   let warnings: string[]
   try {
     warnings = writeSection(designDir, input).warnings
@@ -113,9 +129,10 @@ async function saveSection(root: string, input: SectionWrite, deps: SectionToolD
     })
     if (broken.length > 0) warnings.push(`These pages no longer fit the slots: ${broken.join(' | ')}. Fix them with write_page.`)
     const reach = layouts.length > 0 ? `It is shown by the layouts ${layouts.join(', ')}.` : `No layout shows it yet: declare a slot such as {"cta":"section<${input.name}>"} in a layout and show it with {{ section('${input.name}', slots.cta) }}.`
-    const advice = deps.advice(files.map(([rel, after]) => ({ rel, before: rel.endsWith('.css') ? (before?.style ?? '') : (before?.template ?? ''), after })))
+    const changes = files.map(([rel, after]) => ({ rel, before: rel.endsWith('.css') ? (before?.style ?? '') : (before?.template ?? ''), after }))
+    const advice = deps.advice(changes)
     const summary = `${before ? 'Updated' : 'Wrote'} section ${input.name}. ${reach}${warnings.length > 0 ? `\n${warnings.join('\n')}` : ''}${advice}`
-    return await deps.finish(summary)
+    return `${await deps.finish(summary, plan)}${reachAdvice(root, changes)}`
   } catch (error) {
     restoreSection(designDir, input.name, before)
     throw error
@@ -165,6 +182,8 @@ export function sectionTools(root: string, deps: SectionToolDeps): ToolSet {
         slots: z.record(z.string(), z.any()).describe('Required. Slot names to types, as in write_layout. {} for a section with no slots.'),
         template: z.string().describe('Required. The full template.njk: the markup of the part, with one outer element.'),
         style: z.string().optional().describe('Optional. The full style.css, scoped to this section. Omit to keep the current one.'),
+        scope: scopeField,
+        done_checks: doneChecksField,
       }),
       execute: (input) => saveSection(root, input, deps),
     }),
@@ -177,8 +196,10 @@ export function sectionTools(root: string, deps: SectionToolDeps): ToolSet {
         find: z.string().describe('Required. The exact text to replace. Copy it from read_section.'),
         replace: z.string().describe('Required. The new text. May be empty to delete the found text.'),
         all: z.boolean().optional().describe('Optional. Replace every match instead of requiring one.'),
+        scope: scopeField,
+        done_checks: doneChecksField,
       }),
-      execute: async ({ name, part, find, replace, all }) => {
+      execute: async ({ name, part, find, replace, all, scope, done_checks }) => {
         known(name)
         const files = readSectionFiles(designDir, name)
         const file = part === 'section' ? 'section.yml' : part === 'template' ? 'template.njk' : 'style.css'
@@ -187,7 +208,7 @@ export function sectionTools(root: string, deps: SectionToolDeps): ToolSet {
         const next = sectionYaml(part === 'section' ? text : files.section)
         const saved = await saveSection(
           root,
-          { name, purpose: next.purpose, slots: next.slots, template: part === 'template' ? text : files.template, style: part === 'style' ? text : files.style },
+          { name, purpose: next.purpose, slots: next.slots, template: part === 'template' ? text : files.template, style: part === 'style' ? text : files.style, scope, done_checks },
           deps,
         )
         return `Replaced ${count === 1 ? 'one match' : `${count} matches`} in sections/${name}/${file}. ${saved}`

@@ -7,6 +7,7 @@ import { guardDesignWrite } from './layout-guard'
 import type { EditorMode } from './mode'
 import { browserConfigured } from './browser'
 import { cached } from './web-cache'
+import { readDesignText } from './css-query'
 import { lintDesign, newFindings } from './design-lint'
 import { designOrderRefusal, organizationReport, reachAdvice } from './design-order'
 import { addFont, tokenFontsWithoutFiles } from './fonts-add'
@@ -24,7 +25,6 @@ import { safeFetch } from './safe-fetch'
 import { resolveAddress, SITE_VIEWPORTS, withSitePage, type FetchPage, type SiteViewport } from './web-render'
 import { replaceOnce } from './edit'
 import { slotDefAt, slotPath, valueAt, withValueAt } from './slot-edit'
-import { auditPage, pagePath, type ViewportName } from './page-audit'
 import { documentOpacityRefusal } from './page-opacity'
 import { pictureForVision, suggestPicture } from './picture-vision'
 import { pictureTools } from './picture-tools'
@@ -35,7 +35,11 @@ import { fetchPublicBytes, readWebsite } from './read-website'
 import { screenshotMarker, ScreenshotStore } from './screenshots'
 import { exactValueReport } from './exact-values'
 import { defineTool, fail } from './tool-kit'
-import { createVerifier, verifyDesign, type Verifier } from './verify'
+import { beforeDesignWrite, createVerifier, exclusive, verifyDesign, type DesignIntent, type Verifier, type WritePlan } from './verify'
+import { lookTools } from './look-tools'
+import { doneChecksField, type DoneCheck } from './done-checks'
+import { scopeField, type Scope } from './scope'
+import { newCssSupportFindings } from './css-support'
 import {
   assertSlug,
   applyProposal,
@@ -113,9 +117,9 @@ function finish(root: string, summary: string, options: { design?: boolean } = {
 }
 
 /** A design change: build, report dropped words, then look at the pages in a browser when one is set up. */
-async function finishDesign(root: string, summary: string, verifier: Verifier, layout?: string): Promise<string> {
+async function finishDesign(root: string, summary: string, verifier: Verifier, layout?: string, plan?: WritePlan): Promise<string> {
   const built = finish(root, summary, { design: true })
-  const seen = await verifyDesign(root, verifier, layout)
+  const seen = await verifyDesign(root, verifier, layout, plan)
   return seen ? `${built}\n${seen}` : built
 }
 
@@ -788,7 +792,7 @@ function tokensOf(root: string) {
 function designAdvice(root: string, changes: { rel: string; before: string; after: string }[]): string {
   const tokens = tokensOf(root)
   const lines = changes.flatMap(({ rel, before, after }) =>
-    newFindings(lintDesign(rel, before, tokens), lintDesign(rel, after, tokens)).map((finding) => `- design/${rel}: ${finding}`),
+    [...newFindings(lintDesign(rel, before, tokens), lintDesign(rel, after, tokens)), ...newCssSupportFindings(rel, before, after)].map((finding) => `- design/${rel}: ${finding}`),
   )
   return lines.length === 0 ? '' : `\nDesign check (advice, nothing was refused):\n${lines.join('\n')}`
 }
@@ -796,7 +800,7 @@ function designAdvice(root: string, changes: { rel: string; before: string; afte
 type LayoutWrite = { name: string; purpose: string; slots: unknown; template: string; style?: string }
 
 // Check a layout against the guard, write it, and say what else the change affects. A failed build puts the old layout back.
-async function saveLayout(root: string, input: LayoutWrite, verifier: Verifier): Promise<string> {
+async function saveLayout(root: string, input: LayoutWrite, verifier: Verifier, intent: Intent = {}): Promise<string> {
   const designDir = path.join(root, 'design')
   const before = layoutExists(designDir, input.name) ? readLayoutFiles(designDir, input.name) : null
   for (const [rel, content] of [
@@ -812,6 +816,8 @@ async function saveLayout(root: string, input: LayoutWrite, verifier: Verifier):
       if (disorder) fail(disorder)
     }
   }
+  // A new layout reaches no page yet: it is looked at only when the edit names a scope or done checks.
+  const plan = before || intent.scope || intent.checks?.length ? await beforeDesignWrite(root, verifier, { target: `layouts/${input.name}/style.css`, ...intent }) : undefined
   const { warnings: layoutWarnings } = writeLayout(designDir, input)
   const defined = new Set(labelNames(root))
   const missing = labelReferences(input.template).filter((name) => !defined.has(name))
@@ -824,7 +830,7 @@ async function saveLayout(root: string, input: LayoutWrite, verifier: Verifier):
     ]
     const advice = designAdvice(root, changes)
     const summary = `${before ? 'Updated' : 'Wrote'} layout ${input.name}.${notes.length > 0 ? `\n${notes.join('\n')}` : ''}${advice}`
-    const done = await finishDesign(root, `${summary}\n${briefLine('styles.css')}`.trimEnd(), verifier, input.name)
+    const done = await finishDesign(root, `${summary}\n${briefLine('styles.css')}`.trimEnd(), verifier, input.name, plan)
     return `${done}${reachAdvice(root, changes)}`
   } catch (error) {
     restoreLayout(designDir, input.name, before)
@@ -833,7 +839,7 @@ async function saveLayout(root: string, input: LayoutWrite, verifier: Verifier):
 }
 
 // Check a design file against the guard and write it. A failed build puts the old file back.
-async function saveDesignFile(root: string, rel: string, content: string, verifier: Verifier): Promise<string> {
+async function saveDesignFile(root: string, rel: string, content: string, verifier: Verifier, intent: Intent = {}): Promise<string> {
   const target = rel.trim().replaceAll('\\', '/')
   if (!target) fail('path is required, such as styles.css. Nothing was written.')
   const layoutFile = /^layouts\/([a-z0-9-]+)\/(layout\.yml|template\.njk|style\.css)$/.exec(target)
@@ -862,11 +868,12 @@ async function saveDesignFile(root: string, rel: string, content: string, verifi
   }
   const file = designFilePath(root, target)
   const original = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
+  const plan = await beforeDesignWrite(root, verifier, { target, ...intent })
   fs.writeFileSync(file, content)
   try {
     const changes = [{ rel: target, before: original, after: content }]
     const advice = designAdvice(root, changes)
-    const done = await finishDesign(root, `Updated design/${target}. Every page was regenerated. ${briefLine(target)}${tokenNote}${advice}`.trim(), verifier, layoutFile?.[1])
+    const done = await finishDesign(root, `Updated design/${target}. Every page was regenerated. ${briefLine(target)}${tokenNote}${advice}`.trim(), verifier, layoutFile?.[1], plan)
     return `${done}${reachAdvice(root, changes)}`
   } catch (error) {
     if (original) fs.writeFileSync(file, original)
@@ -874,6 +881,21 @@ async function saveDesignFile(root: string, rel: string, content: string, verifi
     throw error
   }
 }
+
+/** The scope and done checks a design edit carries. */
+type Intent = Omit<DesignIntent, 'target'>
+
+/** Tools whose writes are compared before and after run one at a time, so the pictures of one are not taken mid-write of another. */
+function serialized(verifier: Verifier, tools: ToolSet): ToolSet {
+  return Object.fromEntries(
+    Object.entries(tools).map(([name, tool]) => {
+      const execute = tool.execute
+      if (!execute || !/^(?:write|edit|delete)_/.test(name)) return [name, tool]
+      return [name, { ...tool, execute: (input: unknown, options: unknown) => exclusive(verifier, async () => (execute as (input: unknown, options: unknown) => unknown)(input, options)) }]
+    }),
+  ) as ToolSet
+}
+const intentOf = (input: { scope?: Scope; done_checks?: DoneCheck[] }): Intent => ({ scope: input.scope, checks: input.done_checks })
 
 export type ToolOptions = {
   vision?: boolean
@@ -918,7 +940,14 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
   const asked = options.asked ?? []
   const screenshots = options.screenshots ?? new ScreenshotStore()
   return {
-    ...sectionTools(root, { finish: (summary) => finishDesign(root, summary, verifier), advice: (changes) => designAdvice(root, changes) }),
+    ...serialized(
+      verifier,
+      sectionTools(root, {
+        finish: (summary, plan) => finishDesign(root, summary, verifier, undefined, plan),
+        before: (target, intent) => beforeDesignWrite(root, verifier, { target, ...intentOf(intent) }),
+        advice: (changes) => designAdvice(root, changes),
+      }),
+    ),
     list_design: defineTool('list_design', {
       description: 'List the design files. Layouts are listed by list_layouts.',
       input: z.object({}),
@@ -955,13 +984,16 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
         slots: z.record(z.string(), z.any()).describe('Required. Slot names to types. {} for a layout with no slots.'),
         template: z.string().describe('Required. The full template.njk.'),
         style: z.string().optional().describe('Optional. The full style.css for this layout. Omit to keep the current one.'),
+        scope: scopeField,
+        done_checks: doneChecksField,
       }),
-      execute: async (input) => {
-        const designDir = path.join(root, 'design')
-        const before = layoutExists(designDir, input.name) ? readLayoutFiles(designDir, input.name) : null
-        const saved = await saveLayout(root, input, verifier)
-        return `${saved}${exactValueReport(asked, `${before?.template ?? ''}\n${before?.style ?? ''}`, `${input.template}\n${input.style ?? ''}`)}`
-      },
+      execute: (input) =>
+        exclusive(verifier, async () => {
+          const designDir = path.join(root, 'design')
+          const before = layoutExists(designDir, input.name) ? readLayoutFiles(designDir, input.name) : null
+          const saved = await saveLayout(root, input, verifier, intentOf(input))
+          return `${saved}${exactValueReport(asked, `${before?.template ?? ''}\n${before?.style ?? ''}`, `${input.template}\n${input.style ?? ''}`)}`
+        }),
     }),
     fork_layout: defineTool('fork_layout', {
       description: 'Copy a layout under a new name, with its slots, template, and style. Then change the copy with write_layout. Use it when a page needs something close to an existing layout.',
@@ -1083,12 +1115,18 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
     }),
     read_design: defineTool('read_design', {
       description:
-        'Read a design file. Path is relative to design/, for example styles.css or shell.njk. Read a layout with read_layout. A file longer than 24000 characters comes back in pieces; the reply names the offset to continue from.',
+        'Read a design file. Path is relative to design/, for example styles.css or shell.njk. Read a layout with read_layout. In a stylesheet, read the rules you need: selector gives every rule that names it (.site-header also finds .site-header a and .site-header:hover), search every rule that holds a word or value (--color-accent, position: sticky), each with its line and the @media it is in. A long stylesheet read without them gives an outline of its rules; full true gives the whole file. search also finds lines in other files. A file longer than 24000 characters comes back in pieces; the reply names the offset to continue from.',
       input: z.object({
         path: z.string().describe('Required. Path relative to design/, such as styles.css.'),
+        selector: z.string().optional().describe('Optional. In a stylesheet, the rules that name this selector.'),
+        search: z.string().optional().describe('Optional. The rules (in a stylesheet) or lines (in another file) that hold this text.'),
+        full: z.boolean().optional().describe('Optional. The whole file, in pieces when it is long.'),
         offset: z.number().int().min(0).optional().describe('Optional character offset to continue a long file.'),
       }),
-      execute: ({ path: rel, offset }) => windowText(readDesignFile(root, rel), offset ?? 0),
+      execute: ({ path: rel, ...read }) => {
+        const text = readDesignFile(root, rel)
+        return readDesignText(rel.trim().replaceAll('\\', '/'), text, read, DESIGN_READ_LIMIT, (offset) => windowText(text, offset))
+      },
     }),
     write_design: defineTool('write_design', {
       description:
@@ -1096,12 +1134,15 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
       input: z.object({
         path: z.string().describe('Required. Path relative to design/, such as styles.css.'),
         content: z.string().min(1).describe('Required. The full new content of the file.'),
+        scope: scopeField,
+        done_checks: doneChecksField,
       }),
-      execute: async ({ path: rel, content }) => {
-        const file = designFilePath(root, rel.trim().replaceAll('\\', '/'))
-        const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
-        return `${await saveDesignFile(root, rel, content, verifier)}${exactValueReport(asked, before, content)}`
-      },
+      execute: (input) =>
+        exclusive(verifier, async () => {
+          const file = designFilePath(root, input.path.trim().replaceAll('\\', '/'))
+          const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
+          return `${await saveDesignFile(root, input.path, input.content, verifier, intentOf(input))}${exactValueReport(asked, before, input.content)}`
+        }),
     }),
     edit_layout: defineTool('edit_layout', {
       description:
@@ -1112,8 +1153,11 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
         find: z.string().describe('Required. The exact text to replace. Copy it from read_layout.'),
         replace: z.string().describe('Required. The new text. May be empty to delete the found text.'),
         all: z.boolean().optional().describe('Optional. Replace every match instead of requiring one.'),
+        scope: scopeField,
+        done_checks: doneChecksField,
       }),
-      execute: async ({ name, part, find, replace, all }) => {
+      execute: (input) => exclusive(verifier, async () => {
+        const { name, part, find, replace, all } = input
         const designDir = path.join(root, 'design')
         if (!layoutExists(designDir, name)) fail(`Unknown layout ${name}. Use list_layouts.`)
         const files = readLayoutFiles(designDir, name)
@@ -1132,9 +1176,10 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
             style: part === 'style' ? text : files.style,
           },
           verifier,
+          intentOf(input),
         )
         return `Replaced ${count === 1 ? 'one match' : `${count} matches`} in layouts/${name}/${file}. ${saved}${exactValueReport(asked, find, replace)}`
-      },
+      }),
     }),
     edit_design: defineTool('edit_design', {
       description:
@@ -1144,57 +1189,16 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
         find: z.string().describe('Required. The exact text to replace. Copy it from read_design.'),
         replace: z.string().describe('Required. The new text. May be empty to delete the found text.'),
         all: z.boolean().optional().describe('Optional. Replace every match instead of requiring one.'),
+        scope: scopeField,
+        done_checks: doneChecksField,
       }),
-      execute: async ({ path: rel, find, replace, all }) => {
-        const target = rel.trim().replaceAll('\\', '/')
-        const { text, count } = replaceOnce(readDesignFile(root, target), find, replace, `design/${target}`, all)
-        return `Replaced ${count === 1 ? 'one match' : `${count} matches`} in design/${target}. ${await saveDesignFile(root, target, text, verifier)}${exactValueReport(asked, find, replace)}`
-      },
+      execute: (input) => exclusive(verifier, async () => {
+        const target = input.path.trim().replaceAll('\\', '/')
+        const { text, count } = replaceOnce(readDesignFile(root, target), input.find, input.replace, `design/${target}`, input.all)
+        return `Replaced ${count === 1 ? 'one match' : `${count} matches`} in design/${target}. ${await saveDesignFile(root, target, text, verifier, intentOf(input))}${exactValueReport(asked, input.find, input.replace)}`
+      }),
     }),
-    ...(browserConfigured()
-      ? {
-          check_page: defineTool('check_page', {
-            description:
-              'Open a page of the draft in a browser and list what is wrong with how it looks: text that is hard to read, a page that scrolls sideways, pictures that did not load, words that are not visible, an invisible page, script errors. Checks phone width (375px) and desktop width (1280px) unless you choose one. Call it for a page you changed before you finish. page is a slug such as home, or an address such as /kalender/.',
-            input: z.object({
-              page: z.string().describe('Required. A page slug such as home, or an address such as /kalender/.'),
-              lang: z.string().optional().describe('Optional. Language id. Default is the first language.'),
-              viewport: z.enum(['mobile', 'desktop', 'both']).optional().describe('Optional. Default both.'),
-            }),
-            execute: async ({ page, lang, viewport }) => {
-              const urlPath = pagePath(root, page, lang)
-              const views: ViewportName[] = viewport === 'mobile' ? ['mobile'] : viewport === 'desktop' ? ['desktop'] : ['mobile', 'desktop']
-              const expectations = slotExpectations(root)
-              const audits = await Promise.all(views.map((view) => auditPage(root, urlPath, view, { expectations })))
-              const lines = audits.flatMap((audit) => audit.findings.map((finding) => `- ${audit.viewport}: ${finding}`))
-              return lines.length === 0 ? `No problems found on ${urlPath} at ${views.join(' and ')} width.` : `Problems on ${urlPath}:\n${lines.join('\n')}`
-            },
-          }),
-        }
-      : {}),
-    ...(browserConfigured() && options.vision
-      ? {
-          preview_page: defineTool('preview_page', {
-            description:
-              'Look at a page of the draft: you get a picture of it, taken in a browser. Use it to judge how a page looks, such as layout, spacing and balance, after a design change or when asked to match a reference. The picture is shown to you once, in the next step, then dropped, so say what you see. page is a slug such as home, or an address such as /kalender/.',
-            input: z.object({
-              page: z.string().describe('Required. A page slug such as home, or an address such as /kalender/.'),
-              lang: z.string().optional().describe('Optional. Language id. Default is the first language.'),
-              viewport: z.enum(['mobile', 'desktop']).optional().describe('Optional. Default desktop.'),
-              full: z.boolean().optional().describe('Optional. The whole page, to 2400px tall, instead of the first screen.'),
-            }),
-            execute: async ({ page, lang, viewport, full }) => {
-              const urlPath = pagePath(root, page, lang)
-              const view: ViewportName = viewport ?? 'desktop'
-              const audit = await auditPage(root, urlPath, view, { screenshot: full ? 'full' : 'viewport', expectations: slotExpectations(root) })
-              if (!audit.screenshot) fail('The browser did not return a picture.')
-              const id = screenshots.add(audit.screenshot)
-              const problems = audit.findings.length > 0 ? ` Problems: ${audit.findings.join(' ')}` : ''
-              return `Picture of ${urlPath} at ${view} width${full ? ', whole page' : ''}. ${screenshotMarker(id)}${problems}`
-            },
-          }),
-        }
-      : {}),
+    ...lookTools(root, { screenshots, vision: options.vision }),
     site_map: defineTool('site_map', {
       description:
         'List the pages of a public website: the links on its front page to the same site, with their words, and the pages in its sitemap, grouped when there are many. Use it to choose which pages to read.',

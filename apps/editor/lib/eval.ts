@@ -7,7 +7,7 @@ import { agentRun } from './agent'
 import { commitAll, ensureGit, filesChangedSince, git } from './git'
 import { designContentRefusal, namedPages } from './layout-guard'
 import type { EditorMode } from './mode'
-import { needsReasoningPassBack, outputLimit } from './thinking'
+import { outputLimit } from './thinking'
 import { stepTools } from './usage-log'
 import { replySubject, requestBody } from './commit-message'
 
@@ -78,7 +78,6 @@ export async function runScenario(
       ...agentRun(scenario.mode ?? 'edit', root, {
         vision: options.vision,
         maxOutputTokens: options.baseURL ? outputLimit(options.baseURL) : undefined,
-        keepReasoning: Boolean(options.baseURL && needsReasoningPassBack(options.baseURL)),
         request: turn,
         onLimitation: (report) => limitations.push(report),
       }),
@@ -218,7 +217,16 @@ function normalize(value: string): string {
  */
 export function proposalAccepts(root: string): Check[] {
   const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'schlor-accept-'))
-  fs.cpSync(root, copy, { recursive: true })
+  try {
+    fs.cpSync(root, copy, { recursive: true })
+    return acceptedCopyChecks(copy)
+  } finally {
+    // The copy is only for looking: left behind, one per check, they filled the disk.
+    fs.rmSync(copy, { recursive: true, force: true })
+  }
+}
+
+function acceptedCopyChecks(copy: string): Check[] {
   const proposal = readProposal(copy)
   if (Object.keys(proposal).length === 0) return [{ name: 'a proposal was recorded', ok: false, detail: 'nothing was recorded' }]
   const checks: Check[] = [{ name: 'a proposal was recorded', ok: true }]
