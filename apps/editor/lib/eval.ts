@@ -19,6 +19,8 @@ export type Scenario = {
   /** Needs the public internet. Skipped unless asked for. */
   network?: boolean
   mode?: EditorMode
+  /** The chat before the turns, as the person had it: their messages and the replies' words, without tool calls. */
+  history?: { role: 'user' | 'assistant'; text: string }[]
   /** One user message per turn. */
   turns: string[]
   prepare: (root: string) => void
@@ -97,7 +99,7 @@ export async function runScenario(
   commitAll(root, 'Scenario start', AUTHOR)
   const base = revision(root)
   const started = Date.now()
-  const messages: ModelMessage[] = []
+  const messages: ModelMessage[] = (scenario.history ?? []).map((message) => ({ role: message.role, content: message.text }))
   const failures: EvalResult['failures'] = []
   const toolLog: ToolLogEntry[] = []
   const limitations: EvalResult['limitations'] = []

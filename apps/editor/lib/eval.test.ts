@@ -105,3 +105,15 @@ test('the site is built before the first turn, so the first look sees it', async
   await runScenario(scripted([{ text: 'Nichts zu tun.' }]), contentOnly, { modelName: 'script', root })
   assert.ok(fs.existsSync(path.join(root, 'dist', 'index.html')))
 })
+
+test('a scenario starts from the chat it had, and its turn comes after that history', async () => {
+  const model = scripted([{ text: 'Erledigt.' }])
+  const history = [
+    { role: 'user' as const, text: 'it is about the version after scrolling' },
+    { role: 'assistant' as const, text: 'Jetzt sitzt es.' },
+  ]
+  await runScenario(model, { ...contentOnly, history, turns: ['in der kleinen version …'] }, { modelName: 'script' })
+  const prompt = model.doGenerateCalls[0].prompt.filter((message) => message.role !== 'system')
+  const words = prompt.map((message) => `${message.role}: ${message.content.map((part) => ('text' in part ? part.text : '')).join('')}`)
+  assert.deepEqual(words, ['user: it is about the version after scrolling', 'assistant: Jetzt sitzt es.', 'user: in der kleinen version …'])
+})
