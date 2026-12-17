@@ -16,6 +16,9 @@ import { formatProfile, PROFILE_SOURCE, type RawProfile } from './site-profile'
 import { DATE_SOURCE, formatText, TEXT_SOURCE, type RawText } from './site-text'
 import { collectPaths, siteMap } from './site-map'
 import { forgetImported, forgetRedirects, importedFrom, importPages, normalPath, DEFAULT_BATCH, MAX_BATCH } from './import-pages'
+import { coverage, formatCoverage, sitemapGroupsOnce } from './import-coverage'
+import { eventFeedNote, importEvents } from './import-events'
+import { describeInBackground, describeStatus } from './describe-queue'
 import { buildNav, MENU_SOURCE, resolverFor, writeMenu, type MenuEntry } from './source-menu'
 import { safeFetch } from './safe-fetch'
 import { resolveAddress, SITE_VIEWPORTS, withSitePage, type FetchPage, type SiteViewport } from './web-render'
@@ -26,7 +29,7 @@ import { documentOpacityRefusal } from './page-opacity'
 import { pictureForVision, suggestPicture } from './picture-vision'
 import { pictureTools } from './picture-tools'
 import type { ResolvedImageSettings } from './image-settings'
-import { detectPicture, discardPicture, discardUnused, fitPicture, pictureByOrigin, picturesWithoutWords, readPicture, readPictureBytes, searchPictures, setPictureAlt, setPictureDescription, stemFromFilename, storePicture } from './pictures'
+import { detectPicture, discardPicture, discardUnused, fitPicture, listPictures, pictureByOrigin, picturesWithoutWords, readPicture, readPictureBytes, searchPictures, setPictureAlt, setPictureDescription, stemFromFilename, storePicture } from './pictures'
 import { fetchPublicBytes, readWebsite } from './read-website'
 import { screenshotMarker, ScreenshotStore } from './screenshots'
 import { exactValueReport } from './exact-values'
@@ -677,6 +680,8 @@ export function contentTools(root: string, options: ToolOptions = {}): ToolSet {
         'Look at stored pictures that a page shows and that have no words yet, and write a short description for each. It becomes their alt text. It looks at up to limit pictures a call (each costs one look by the model), the most used first, and says how many are left. Run it when check_site reports pictures with an empty alt text, and ask the person first when there are more than ten.',
       input: z.object({ limit: z.number().int().min(1).max(10).optional().describe('How many pictures to look at in this call. Default 6.') }),
       execute: async ({ limit }) => {
+        const background = describeStatus(root)
+        if (background.running) return `Pictures are being described in the background (${background.described} of ${background.total} done). Wait for that instead of calling describe_pictures.`
         const waiting = picturesWithoutWords(root)
         if (waiting.length === 0) return 'Every picture a page shows has words already.'
         const batch = waiting.slice(0, limit ?? 6)
@@ -1190,7 +1195,36 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
       description:
         'List the pages of a public website: the links on its front page to the same site, with their words, and the pages in its sitemap, grouped when there are many. Use it to choose which pages to read.',
       input: z.object({ url: z.string().describe('Required. Address of the site or of a page of it.') }),
-      execute: ({ url }) => cached(options.cacheDir, `site_map ${url}`, () => siteMap(url, options.fetchPage)),
+      execute: ({ url }) =>
+        cached(options.cacheDir, `site_map ${url}`, async () => {
+          const map = await siteMap(url, options.fetchPage)
+          // Whether the site has a calendar, so setup can offer its events.
+          const events = await eventFeedNote(url, options.fetchPage ?? safeFetch, readSiteConfig(root).timezone).catch(() => '')
+          return events ? `${map}\n\n${events}` : map
+        }),
+    }),
+    import_events: defineTool('import_events', {
+      description:
+        'Take the events of a source site into the calendar of this site: it finds the site\'s calendar feed (iCal; WordPress Events Manager, The Events Calendar and others publish one), or reads its event pages when there is none, and writes each event with its dates into content/events and its place into content/places. A place this site has already is found by its name and address and used, not written again; an event this site has already is left as it is. Categories become the options of this site that have the same name; others are listed. Upcoming dates only, unless past is true, which is only when the person asks for past events. Only for a source site the person named for this. Leave the event pages out of import_pages (exclude /events/*): the calendar shows the events. The result ends with the coverage report of the source site.',
+      input: z.object({
+        source: z.string().describe('Required. Address of the source site.'),
+        feed: z.string().optional().describe('Optional. Address of the calendar feed (.ics, webcal:), when the person gave it or the site names it. Otherwise it is looked for.'),
+        past: z.boolean().optional().describe('Optional. Past events too. Only when the person asks for them.'),
+        refresh: z.boolean().optional().describe('Optional. Write events this import wrote before again.'),
+      }),
+      execute: async (input) => {
+        const fetchPage = options.fetchPage ?? safeFetch
+        const languages = readSiteConfig(root).languages.map((language) => language.id)
+        const summary = await importEvents(root, input, {
+          fetchPage,
+          groups: (origin) => sitemapGroupsOnce(origin, fetchPage),
+          coverage: async (origin) => {
+            const groups = await sitemapGroupsOnce(origin, fetchPage)
+            return formatCoverage(groups, coverage(groups, readYaml(path.join(root, 'content', 'sources.yml'), { pages: {}, aliases: {} }), languages))
+          },
+        })
+        return finish(root, summary)
+      },
     }),
     ...(browserConfigured()
       ? {
@@ -1257,8 +1291,15 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
               refresh: z.boolean().optional().describe('Optional. Read imported pages again and overwrite them. Only when the person asks.'),
             }),
             execute: async (input) => {
+              const fetchPage = options.fetchPage ?? safeFetch
+              const languages = readSiteConfig(root).languages.map((language) => language.id)
+              const before = new Set(listPictures(root).map((picture) => picture.file))
               const summary = await importPages(root, input, {
                 listPaths: (source) => collectPaths(source, options.fetchPage),
+                coverage: async (record) => {
+                  const groups = await sitemapGroupsOnce(record.source, fetchPage)
+                  return formatCoverage(groups, coverage(groups, record, languages))
+                },
                 readPage: (url) =>
                   withSitePage(url, { fetchPage: options.fetchPage }, async (page, final) => {
                     const raw = (await page.evaluate(TEXT_SOURCE)) as RawText
@@ -1269,7 +1310,13 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
                 fetchPicture: (url) => fetchPublicBytes(url, options.fetchPage),
                 knownPicture: (url) => pictureByOrigin(root, url),
               })
-              return finish(root, summary)
+              // New pictures without words are described in the background; the chat goes on meanwhile.
+              const saved = listPictures(root).filter((picture) => !before.has(picture.file)).map((picture) => picture.file)
+              const describing = options.vision ? describeInBackground(root, saved).started : false
+              const note = describing
+                ? '\n\nThe new pictures that have no words are being described in the background (the top bar shows how far); each description becomes their alt text. Do not call describe_pictures for them.'
+                : ''
+              return finish(root, `${summary}${note}`)
             },
           }),
           copy_menu: defineTool('copy_menu', {

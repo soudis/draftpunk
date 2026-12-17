@@ -1,0 +1,58 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//wp-events-plugin.com//7.10.1//EN
+TZID:Europe/Vienna
+X-WR-TIMEZONE:Europe/Vienna
+BEGIN:VEVENT
+UID:301@haus.example
+DTSTART;TZID=Europe/Vienna:20270114T190000
+DTEND;TZID=Europe/Vienna:20270114T220000
+DTSTAMP:20261217T131141Z
+URL:https://haus.example/events/tischtennis-abend/
+SUMMARY:Tischtennis-Abend
+DESCRIPTION:Winter 26/27: Tischtennis im Hof \n\nEinfach vorbeikommen\, mitsp
+ ielen und was trinken.Wir stellen die Platte auf. Schläger gibt es vor Ort
+ .\n\nWinter 26/27: Table tennis at the house \n\nJust drop by\, play along
+ and grab a drink. We set up the table.\n\n
+CATEGORIES:Café/Beisl,Freier Eintritt,Mitmachen
+LOCATION:Hofgasse 12\, 1110 Wien\, \, 
+END:VEVENT
+BEGIN:VEVENT
+UID:302@haus.example
+DTSTART;TZID=Europe/Vienna:20261220T130000
+DTEND;TZID=Europe/Vienna:20261220T200000
+URL:https://haus.example/events/wintermarkt/
+SUMMARY:Wintermarkt &amp\; Keramik
+DESCRIPTION:Keramik und Kunst im Hof\, mit Punsch.
+CATEGORIES:Markt
+LOCATION:Werkstatt\, Hofgasse 12\, Wien\, Wien\, 1110\, Österreich
+END:VEVENT
+BEGIN:VEVENT
+UID:303@haus.example
+DTSTART;TZID=Europe/Vienna:20270211T190000
+DTEND;TZID=Europe/Vienna:20270211T220000
+URL:https://haus.example/events/tischtennis-abend/
+SUMMARY:Tischtennis-Abend
+DESCRIPTION:Winter 26/27: Tischtennis im Hof
+CATEGORIES:Café/Beisl
+LOCATION:Hofgasse 12\, 1110 Wien\, \, 
+END:VEVENT
+BEGIN:VEVENT
+UID:304@haus.example
+DTSTART;TZID=Europe/Vienna:20261105T180000
+DTEND;TZID=Europe/Vienna:20261105T210000
+URL:https://haus.example/events/filmabend/
+SUMMARY:Filmabend
+DESCRIPTION:Ein Film im Saal.
+LOCATION:Kino Ost\, Ostweg 4\, Linz\, 4020\, Österreich
+END:VEVENT
+BEGIN:VTIMEZONE
+TZID:Europe/Vienna
+X-LIC-LOCATION:Europe/Vienna
+BEGIN:STANDARD
+DTSTART:20261025T020000
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0100
+END:STANDARD
+END:VTIMEZONE
+END:VCALENDAR
