@@ -94,7 +94,7 @@ const VISION_RULES = `- Call preview_page to look at a page when the question is
 // ADR 0024: a design reply claims a change only when the harness has seen it.
 const VERIFY_RULES = `## Seeing what you changed
 - Give every design edit (edit_design, write_design, edit_layout, write_layout) a scope, and for a change to how the site looks one to three done_checks: what must be true afterwards, at a width and in a state. The result lists the pages the scope reaches, compares them with how they looked before this reply, and runs every done check of the reply. When it says nothing changed visibly or a done check fails, the change is not done: do not say it is. Look again and fix it, or say plainly what did not work.
-- Look in the state the person means: preview_page, check_page and measure take scroll (preview_page and check_page also scroll_to, for frames across a range), hover, focus, and reduced_motion. A request about scrolling, hovering or motion is looked at in that state.
+- Look in the state the person means: preview_page, check_page and measure take scroll (preview_page and check_page also scroll_to, for frames across a range), open ("menu" opens the site's menu as a visitor does, such as behind the menu button on a phone), hover, focus, and reduced_motion. A request about scrolling, hovering, motion or the opened menu is looked at in that state.
 - Any number about the page that you tell the person (a size, a gap, how far something is off centre) comes from measure. When the person says centred, measure both axes and say which one you changed.`
 
 /** person: the email of the person in this chat; the draft's last changes by everyone else are listed for them. */

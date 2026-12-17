@@ -24,6 +24,10 @@ test('a state is read from a tool input, and a scroll range becomes evenly space
   assert.deepEqual(statesOf({ scroll: 120, reduced_motion: true }), [{ reducedMotion: true, scroll: 120 }])
   assert.equal(stateLabel({}), 'at rest')
   assert.equal(stateLabel({ scroll: 300, hover: '.card', reducedMotion: true }), 'scrolled 300px, hover .card, reduced motion')
+  assert.deepEqual(statesOf({ open: ' menu ', hover: 'nav a' }), [{ open: 'menu', hover: 'nav a' }])
+  assert.equal(stateLabel({ open: 'menu', hover: 'nav a' }), 'menu open, hover nav a')
+  assert.equal(stateLabel({ open: 'summary' }), 'opened with summary')
+  assert.deepEqual(checkStates({ what: 'menu shown', selector: 'nav', open: 'menu', visible: true }), [{ open: 'menu' }])
   assert.deepEqual(watchPositions(0, 100), [0, 20, 40, 60, 80, 100])
   assert.equal(watchPositions(0, 900, 13).length, 13)
 })
@@ -216,6 +220,59 @@ test('in a browser: scrolling, hovering, measuring and done checks see what a pi
     )
     assert.equal(results[0].detail, '/buehne/, desktop: 2px below the vertical centre')
     assert.match(results[1].detail, /desktop: not visible at scroll 1[4-9]\dpx/)
+  } finally {
+    await closeBrowser()
+    delete process.env.BROWSER_PATH
+    delete process.env.BROWSER_NO_SANDBOX
+  }
+})
+
+test('in a browser: the menu behind the phone button is opened as a visitor opens it, and closed again for the next state', { skip: CHROME ? false : 'no Chrome on this machine', timeout: 120_000 }, async () => {
+  process.env.BROWSER_PATH = CHROME
+  process.env.BROWSER_NO_SANDBOX = '1'
+  // The seed's own shell: on a phone the menu is behind a label of a checkbox. (The stage page's fixed bar covers it.)
+  const root = stageSite()
+  const navShown = async (page: import('playwright-core').Page) =>
+    (await measurePage(page, ['header nav'], ['display'])).items[0].styles?.display !== 'none'
+  try {
+    const phone = await openPreview(root, '/', 'mobile')
+    try {
+      assert.equal(await navShown(phone.page), false)
+      assert.equal(await applyState(phone.page, { open: 'menu' }), null)
+      assert.equal(await navShown(phone.page), true)
+      // The same menu again stays open; another state loads the page again, so the menu is closed.
+      assert.equal(await applyState(phone.page, { open: 'menu', scroll: 40 }), null)
+      assert.equal(await navShown(phone.page), true)
+      assert.equal(await applyState(phone.page, {}), null)
+      assert.equal(await navShown(phone.page), false)
+      assert.equal(await applyState(phone.page, { open: 'label[for=menu-toggle]' }), null)
+      assert.equal(await navShown(phone.page), true)
+      assert.match((await applyState(phone.page, { open: '.nope' })) ?? '', /Nothing on the page matches \.nope/)
+      // Hovering an entry of the open menu: the menu is opened first.
+      const hover = await watchState(phone.page, { open: 'menu', hover: 'header nav a' })
+      assert.equal(hover.problem, null)
+    } finally {
+      await phone.close()
+    }
+    const desktop = await openPreview(root, '/', 'desktop')
+    try {
+      // On a wide screen the menu is shown without a button.
+      assert.match((await applyState(desktop.page, { open: 'menu' })) ?? '', /No menu button was found at this width/)
+    } finally {
+      await desktop.close()
+    }
+    const results = await runDoneChecks(
+      root,
+      [
+        { what: 'the open menu is shown on a phone', selector: 'header nav', width: 'phone', open: 'menu', visible: true },
+        { what: 'the closed menu is hidden on a phone', selector: 'header nav', width: 'phone', visible: false },
+      ],
+      (page) => page ?? '/',
+    )
+    assert.deepEqual(
+      results.map((result) => result.ok),
+      [true, true],
+    )
   } finally {
     await closeBrowser()
     delete process.env.BROWSER_PATH
