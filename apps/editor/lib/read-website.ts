@@ -2,7 +2,7 @@ import { assertPublicUrl, safeFetch, resolvePublic, type Resolve } from './safe-
 
 export { assertPublicUrl }
 
-type FetchPage = (url: string, init: RequestInit) => Promise<Response>
+type FetchPage = (url: string, init: RequestInit & { maxBytes?: number }) => Promise<Response>
 
 export async function readWebsite(input: string, fetchPage: FetchPage = safeFetch, resolve: Resolve = resolvePublic): Promise<string> {
   const page = await fetchPublic(input, fetchPage, resolve, 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1')
@@ -323,10 +323,12 @@ export async function fetchPublicBytes(
 ): Promise<{ url: string; type: string; body: Uint8Array }> {
   let current = await assertPublicUrl(input, resolve)
   for (let hop = 0; hop < 5; hop++) {
+    // One byte more than the limit is asked for, so a picture of exactly the limit is not taken for a cut one.
     const response = await fetchPage(current.href, {
       redirect: 'manual',
       headers: { accept: 'image/*,*/*;q=0.1', 'user-agent': 'schloR editor' },
-      signal: AbortSignal.timeout(12_000),
+      signal: AbortSignal.timeout(20_000),
+      maxBytes: max + 1,
     })
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get('location')
@@ -336,7 +338,8 @@ export async function fetchPublicBytes(
     }
     if (!response.ok) throw new Error(`Could not read ${current.href}: HTTP ${response.status}.`)
     const body = new Uint8Array(await response.arrayBuffer())
-    if (body.byteLength > max) throw new Error('That picture is larger than 8 MB.')
+    // safeFetch stops reading at maxBytes and says so: a cut picture is refused, never kept as if it were whole.
+    if (response.headers.get('x-truncated') || body.byteLength > max) throw new Error(`That picture is larger than ${Math.round(max / 1_000_000)} MB.`)
     return { url: current.href, type: response.headers.get('content-type') ?? '', body }
   }
   throw new Error(`Could not read ${input}: too many redirects.`)

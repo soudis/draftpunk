@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { initSite } from '@schlor/generator'
+import { commitAll, ensureGit } from './git'
 import { systemPrompt } from './prompt'
 import { toolsFor } from './tools'
 
@@ -52,4 +53,22 @@ test('every tool says what it needs, and none of them is a mode switch', () => {
   assert.equal('read_site' in tools, false)
   assert.ok('accept_setup' in tools && 'write_page' in tools && 'write_design' in tools && 'write_layout' in tools)
   assert.equal('accept_setup' in toolsFor('edit', site()), false)
+})
+
+test('the prompt lists the last changes other people made to the draft, after everything else', () => {
+  const root = site()
+  const ada = { name: 'Ada', email: 'ada@schlor.org' }
+  const bea = { name: 'Bea', email: 'bea@schlor.org' }
+  ensureGit(root, ada)
+  fs.appendFileSync(path.join(root, 'design', 'styles.css'), '\n.band { background: #d65050; }\n')
+  commitAll(root, 'Das Band unter dem Header ist jetzt rot.', bea, 'reply')
+  fs.appendFileSync(path.join(root, 'design', 'brief.md'), '\nWarm.\n')
+  commitAll(root, 'Der Entwurf sagt jetzt warm.', ada, 'reply')
+  const forAda = systemPrompt('edit', root, new Date(), { person: 'ADA@schlor.org' })
+  assert.match(forAda, /The last changes other people made to the draft[^\n]*\n- \d{4}-\d\d-\d\d \d\d:\d\d, Bea: Das Band unter dem Header ist jetzt rot\. \(design\/styles\.css\)$/)
+  assert.equal(forAda.includes('Der Entwurf sagt jetzt warm.'), false, 'her own change is not listed')
+  assert.equal(forAda.includes('Initial site'), false)
+  const forBea = systemPrompt('edit', root, new Date(), { person: 'bea@schlor.org' })
+  assert.match(forBea, /Ada: Der Entwurf sagt jetzt warm\. \(design\/brief\.md\)$/)
+  assert.equal(systemPrompt('edit', root).includes('other people'), false, 'without a person, as in the evals, nothing is listed')
 })

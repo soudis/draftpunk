@@ -90,6 +90,30 @@ test('a sitemap lists pages, and a long one is grouped', () => {
   assert.ok(lines.includes('/kontakt'))
 })
 
+test('a list that is cut says how many pages it leaves out, and posts at the root are counted by their sitemap', async () => {
+  const roots = Array.from({ length: 107 }, (_v, i) => `/beitrag-${String(i).padStart(3, '0')}`)
+  const cut = summarizePaths(roots)
+  assert.equal(cut.length, 60)
+  assert.equal(cut[59], '… and 48 more pages')
+  const urls = (paths: string[]) => `<urlset>${paths.map((p) => `<url><loc>https://x.org${p}/</loc></url>`).join('')}</urlset>`
+  const pages: Record<string, string> = {
+    'https://x.org/': '<a href="/wohnen/">Wohnen</a>',
+    'https://x.org/robots.txt': 'Sitemap: https://x.org/sitemap_index.xml\n',
+    'https://x.org/sitemap_index.xml': `<sitemapindex>${['post', 'page', 'event', 'location', 'category'].map((name) => `<sitemap><loc>https://x.org/${name}-sitemap.xml</loc></sitemap>`).join('')}</sitemapindex>`,
+    'https://x.org/post-sitemap.xml': urls(roots),
+    'https://x.org/page-sitemap.xml': urls(['/anfahrt', '/presse', '/wohnen']),
+    'https://x.org/event-sitemap.xml': urls(Array.from({ length: 30 }, (_v, i) => `/events/termin-${i}`)),
+    'https://x.org/location-sitemap.xml': urls(['/locations/hof', '/locations/halle']),
+    'https://x.org/category-sitemap.xml': urls(['/category/blog']),
+  }
+  const map = await siteMap('x.org', async (url: string) => (pages[url] ? new Response(pages[url], { status: 200 }) : new Response('', { status: 404 })))
+  assert.match(map, /Sitemap lists 143 pages in 5 sitemaps: post-sitemap\.xml 107, page-sitemap\.xml 3, event-sitemap\.xml 30, location-sitemap\.xml 2, category-sitemap\.xml 1\./)
+  assert.match(map, /post-sitemap\.xml \(107 pages\):\n- \/beitrag-000\n/)
+  assert.match(map, /- … and \d+ more pages\n\nevent-sitemap|- … and \d+ more pages\n\npage-sitemap/)
+  assert.match(map, /event-sitemap\.xml \(30 pages\):\n- \/events\/… \(30 pages, for example \/events\/termin-0, \/events\/termin-1\)/)
+  assert.match(map, /location-sitemap\.xml \(2 pages\):\n- \/locations\/halle\n- \/locations\/hof/)
+})
+
 test('site_map reads the front page and the sitemap, and says when there is none', async () => {
   const pages: Record<string, string> = {
     'https://x.org/': '<a href="/wohnen/">Wohnen</a><a href="/crap/">CRAP</a>',

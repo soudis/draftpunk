@@ -9,8 +9,10 @@ export type GitAuthor = { name: string; email: string }
 export type CommitKind = 'reply' | 'edit' | 'publish' | 'restore' | 'picture'
 export const KIND_TRAILER = 'Draftpunk-Kind'
 
-function messageArgs(message: string, kind?: CommitKind): string[] {
+/** The first line is kept to 200 characters; a body (the person's request) goes in a paragraph of its own. */
+function messageArgs(message: string, kind?: CommitKind, body?: string): string[] {
   const args = ['-m', message.slice(0, 200)]
+  if (body?.trim()) args.push('-m', body.trim())
   if (kind) args.push('-m', `${KIND_TRAILER}: ${kind}`)
   return args
 }
@@ -27,11 +29,11 @@ export function ensureGit(root: string, author: GitAuthor = { name: 'schloR edit
   }
 }
 
-export function commitAll(root: string, message: string, author: GitAuthor, kind?: CommitKind): string | null {
+export function commitAll(root: string, message: string, author: GitAuthor, kind?: CommitKind, body?: string): string | null {
   git(root, ['add', '-A'])
   const status = git(root, ['status', '--porcelain']).trim()
   if (!status) return null
-  git(root, ['commit', ...messageArgs(message, kind)], author)
+  git(root, ['commit', ...messageArgs(message, kind, body)], author)
   return git(root, ['rev-parse', 'HEAD']).trim()
 }
 
