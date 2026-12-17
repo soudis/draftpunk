@@ -650,7 +650,7 @@ What it does:
 
 What differs from the plan:
 - Part 5 of the order (a rule that reaches one layout moved into that layout's `style.css`, script copies replaced by behaviors, repeated markup by sections) is not built. Parts 4 and 5 reached `main` only as the rest was done; the cleanup is rebased onto them, reads section templates and styles like the others, and does not use them yet. Each would be another step of the same kind, checked by the same proof: part 4's `design-reach.ts` finds the rules that reach one layout, part 5's `shared-parts.ts` the script copies. Part 4's `brief-check.ts` and `rule-check.ts` overlap the cleanup's `brief.ts`; one should use the other.
-- Part 3's state previews are not on `main` either; the proof takes its own scroll and hover states.
+- Part 3 reached `main` after the cleanup was built. The proof takes its own scroll and hover states (one page per layout); it does not use part 3's state previews.
 - The sentences of the proposal are in English, like the review before Publish.
 
 On a copy of schlor (121 pages, `deepseek-flash` for the brief), run twice, before and after the rebase onto parts 4, 5, 7 and 9, with the same result. The runs took 18 and 33 minutes; in the second, a page that differed by noise was checked step by step before it passed.
