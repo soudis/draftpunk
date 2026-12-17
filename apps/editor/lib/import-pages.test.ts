@@ -173,6 +173,17 @@ test('a long list goes in calls of the limit, and the next call continues', asyn
   assert.match((readPage(root, 'news-b')!.slots.body as Record<string, string>).de, /\[über uns\]\(\/ueber-uns\/\)/)
 })
 
+test('a page someone changed since the import is not relinked: it stays exactly as they left it', async () => {
+  const root = site()
+  await importPages(root, { source: 'https://old.example', rules, skip: ['/kontakt'], limit: 2 }, deps())
+  const file = path.join(root, 'content', 'pages', 'news-b.yml')
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('Das Dach ist fertig.', 'Das Dach ist fertig, schreibt die Kollegin.'))
+  const edited = fs.readFileSync(file, 'utf8')
+  const second = await importPages(root, { source: 'https://old.example', rules, skip: ['/kontakt'], limit: 2 }, deps())
+  assert.match(second, /1 earlier pages link to the source address of a new page and were left as they are, because they changed since the import wrote them/)
+  assert.equal(fs.readFileSync(file, 'utf8'), edited)
+})
+
 test('a page that cannot be read, a name that is taken and a picture that fails are reported', async () => {
   const root = site()
   const fake = deps({

@@ -56,6 +56,7 @@ export function TopBar({
     <header className="topbar">
       <h1 className="site-name">{siteName}</h1>
       <div className="topbar-end">
+        <DescribingNote language={language} />
         <span className="change-count" aria-live="polite">{countText}</span>
         <button className="publish" type="button" disabled={publishBusy} onClick={onPublish}>
           {t('bar.publish')}
@@ -76,6 +77,49 @@ export function TopBar({
         <AccountMenu language={language} name={accountName} picture={accountPicture} />
       </div>
     </header>
+  )
+}
+
+type Describing = { running: boolean; described: number; total: number }
+
+/** Shown while new pictures are described in the background, so the person knows it runs; it never holds up the chat. */
+function DescribingNote({ language }: { language: EditorLanguage }) {
+  const [status, setStatus] = useState<Describing | null>(null)
+  useEffect(() => {
+    let stopped = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const look = async () => {
+      let running = false
+      try {
+        const response = await fetch('/api/pictures/describing', { cache: 'no-store' })
+        if (response.ok) {
+          const next = (await response.json()) as Describing
+          running = next.running
+          if (!stopped) setStatus(next)
+        }
+      } catch {
+        // The note is a courtesy: a failed look waits for the next one.
+      }
+      // Often while it runs, rarely while nothing does.
+      if (!stopped) timer = setTimeout(look, running ? 4000 : 20000)
+    }
+    void look()
+    const again = () => {
+      if (timer) clearTimeout(timer)
+      void look()
+    }
+    window.addEventListener('focus', again)
+    return () => {
+      stopped = true
+      if (timer) clearTimeout(timer)
+      window.removeEventListener('focus', again)
+    }
+  }, [])
+  if (!status?.running || status.total === 0) return null
+  return (
+    <span className="describing-note" role="status" title={uiText(language, 'bar.describingHint')}>
+      {uiText(language, 'bar.describing', { done: status.described, total: status.total })}
+    </span>
   )
 }
 
