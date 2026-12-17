@@ -53,7 +53,7 @@ test('every sitemap of an index is read, and each address is counted in one grou
     '/event-sitemap.xml': urlset(['/events/', '/events/a/']),
     '/location-sitemap.xml': urlset(['/locations/hof/']),
     '/category-sitemap.xml': urlset(['/category/news/']),
-    '/post_tag-sitemap.xml': '<urlset><url><loc><![CDATA[https://haus.example/tag/dach/]]></loc></url></urlset>',
+    '/post_tag-sitemap.xml': urlset(['/tag/dach/']),
     '/event-categories-sitemap.xml': urlset(['/events/categories/fest/']),
   })
   const groups = await readSitemapGroups('https://haus.example', fetchPage)

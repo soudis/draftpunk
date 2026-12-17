@@ -1,3 +1,4 @@
+import { sitemapGroups } from './site-map'
 import type { FetchPage } from './web-render'
 
 /**
@@ -33,7 +34,6 @@ export type SitemapGroups = {
 
 type Record_ = ImportNotes & { pages?: Record<string, string>; aliases?: Record<string, string> }
 
-const FILES = /\.(?:jpe?g|png|gif|webp|svg|ico|pdf|zip|css|js|json|xml|mp3|mp4|woff2?|ics)(?:\?|$)/i
 const LIST_PAGES = /^\/(?:tag|category|author|page|feed|wp-|search)\b|\/(?:feed|amp)$/i
 
 export function normal(input: string): string {
@@ -63,14 +63,6 @@ export function groupOfPath(path: string): SitemapGroup {
   return 'pages'
 }
 
-function sameSite(a: string, b: string): boolean {
-  return a.replace(/^www\./, '') === b.replace(/^www\./, '')
-}
-
-function locs(xml: string): string[] {
-  return [...xml.matchAll(/<loc>\s*(?:<!\[CDATA\[)?\s*([^<\s\]]+)\s*(?:\]\]>)?\s*<\/loc>/gi)].map((match) => match[1].replace(/&amp;/g, '&'))
-}
-
 /** A text the site sends, after its redirects (each hop through the same checked fetch), or null when it cannot be read. */
 export async function readText(fetchPage: FetchPage, url: string, accept = 'application/xml,text/xml,text/plain,*/*;q=0.1', maxBytes = 2_000_000): Promise<{ body: string; url: string; type: string } | null> {
   let current = url
@@ -90,52 +82,25 @@ export async function readText(fetchPage: FetchPage, url: string, accept = 'appl
   return null
 }
 
-async function text(fetchPage: FetchPage, url: string): Promise<string | null> {
-  return (await readText(fetchPage, url))?.body ?? null
-}
-
-const MAX_SITEMAPS = 30
-
 /**
- * The addresses of a site's sitemap, in groups: posts, pages, events and the rest (categories, tags, places). Every sitemap of
- * an index is read (up to 30), not only the first ones. Without a sitemap the addresses given (the links of the front page)
- * are grouped by their path.
+ * The addresses of a site's sitemap, in groups: posts, pages, events and the rest (categories, tags, places). Every sitemap
+ * of an index is read (site_map's reader), and named by its file. Without a sitemap the addresses given (the links of the
+ * front page) are grouped by their path.
  */
 export async function readSitemapGroups(origin: string, fetchPage: FetchPage, fallback: string[] = []): Promise<SitemapGroups> {
   const base = new URL(origin)
   const paths: Record<SitemapGroup, Set<string>> = { posts: new Set(), pages: new Set(), events: new Set(), other: new Set() }
   const from: Record<SitemapGroup, Set<string>> = { posts: new Set(), pages: new Set(), events: new Set(), other: new Set() }
-  const robots = (await text(fetchPage, `${base.origin}/robots.txt`)) ?? ''
-  const declared = [...robots.matchAll(/^\s*sitemap:\s*(\S+)/gim)].map((match) => match[1])
-  const queue = declared.length > 0 ? declared.slice(0, 3) : [`${base.origin}/sitemap.xml`]
-  const seen = new Set<string>()
-  let found = false
-  while (queue.length > 0 && seen.size < MAX_SITEMAPS) {
-    const next = queue.shift() as string
-    if (seen.has(next)) continue
-    seen.add(next)
-    const xml = await text(fetchPage, next)
-    if (!xml) continue
-    if (/<sitemapindex/i.test(xml)) {
-      queue.push(...locs(xml).filter((url) => !seen.has(url)))
-      continue
-    }
-    const named = groupOfSitemap(next)
-    for (const raw of locs(xml)) {
-      let url: URL
-      try {
-        url = new URL(raw)
-      } catch {
-        continue
-      }
-      if (!sameSite(url.hostname, base.hostname) || FILES.test(url.pathname)) continue
-      const path = normal(url.pathname)
-      const group = named ?? groupOfPath(path)
-      paths[group].add(path)
-      from[group].add(next.split(/[?#]/)[0].split('/').pop() ?? next)
-      found = true
+  const sitemaps = await sitemapGroups(base, fetchPage)
+  for (const sitemap of sitemaps) {
+    const named = groupOfSitemap(sitemap.sitemap)
+    for (const path of sitemap.paths) {
+      const group = named ?? groupOfPath(normal(path))
+      paths[group].add(normal(path))
+      from[group].add(sitemap.sitemap)
     }
   }
+  const found = sitemaps.some((sitemap) => sitemap.paths.length > 0)
   if (!found) for (const path of fallback) paths[groupOfPath(normal(path))].add(normal(path))
   // An address in two sitemaps counts once, in the first group that has it.
   const taken = new Set<string>()

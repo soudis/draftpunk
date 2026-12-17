@@ -1283,13 +1283,7 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
               const fetchPage = options.fetchPage ?? safeFetch
               const languages = readSiteConfig(root).languages.map((language) => language.id)
               const summary = await importPages(root, input, {
-                // Every sitemap of the site, not only the first ones, so that no posts are missed; lists of categories and tags stay out.
-                listPaths: async (source) => {
-                  const listing = await collectPaths(source, options.fetchPage)
-                  const groups = await sitemapGroupsOnce(listing.origin, fetchPage, listing.paths).catch(() => null)
-                  if (!groups?.sitemap) return listing
-                  return { ...listing, paths: [...new Set([...listing.paths, ...groups.paths.posts, ...groups.paths.pages, ...groups.paths.events])].sort() }
-                },
+                listPaths: (source) => collectPaths(source, options.fetchPage),
                 coverage: async (record) => {
                   const groups = await sitemapGroupsOnce(record.source, fetchPage)
                   return formatCoverage(groups, coverage(groups, record, languages))

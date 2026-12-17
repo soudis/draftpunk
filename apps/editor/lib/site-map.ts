@@ -124,7 +124,7 @@ async function text(fetchPage: FetchPage, url: string, accept: string): Promise<
 }
 
 /** The pages each sitemap lists, found through robots.txt or /sitemap.xml. An index of sitemaps is followed to each of them. */
-async function sitemapGroups(url: URL, fetchPage: FetchPage): Promise<SitemapGroup[]> {
+export async function sitemapGroups(url: URL, fetchPage: FetchPage): Promise<SitemapGroup[]> {
   const robots = (await text(fetchPage, `${url.origin}/robots.txt`, 'text/plain,*/*;q=0.1')) ?? ''
   const declared = [...robots.matchAll(/^\s*sitemap:\s*(\S+)/gim)].map((match) => match[1])
   const roots = declared.length > 0 ? declared : [`${url.origin}/sitemap.xml`]
