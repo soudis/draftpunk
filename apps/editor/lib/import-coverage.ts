@@ -195,8 +195,16 @@ export function coverage(groups: SitemapGroups, record: Record_, languages: stri
   })
 }
 
+function readable(path: string): string {
+  try {
+    return decodeURIComponent(path)
+  } catch {
+    return path
+  }
+}
+
 function examples(paths: string[], count = 3): string {
-  return `${paths.slice(0, count).join(', ')}${paths.length > count ? ', …' : ''}`
+  return `${paths.slice(0, count).map(readable).join(', ')}${paths.length > count ? ', …' : ''}`
 }
 
 /** The report the agent repeats: numbers counted here, never estimated. */
