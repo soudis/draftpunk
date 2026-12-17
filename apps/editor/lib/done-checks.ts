@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { centreOffset, gapBetween, inside, measurePage, px, type Box, type Measured } from './measure'
-import { applyState, openPreview, type PageState, type ViewportName } from './page-states'
+import { applyState, missingPage, openPreview, type PageState, type ViewportName } from './page-states'
 import { watchPositions } from './state-watch'
 
 // A done check: something about the page that must be true once a design change is made, stated before the change
@@ -182,6 +182,8 @@ export async function runDoneChecks(root: string, checks: DoneCheck[], pageFor: 
       } catch (error) {
         return { check, ok: null, detail: error instanceof Error ? error.message : 'unknown page' }
       }
+      const missing = missingPage(root, urlPath)
+      if (missing) return { check, ok: null, detail: missing }
       for (const viewport of checkWidths(check)) {
         const states = checkStates(check)
         const preview = await openPreview(root, urlPath, viewport, { reducedMotion: check.reduced_motion })

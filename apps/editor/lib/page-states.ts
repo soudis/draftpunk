@@ -90,6 +90,12 @@ export function widthLabel(viewport: ViewportName): string {
   return viewport === 'mobile' ? `phone (${VIEWPORTS.mobile.width}px)` : `desktop (${VIEWPORTS.desktop.width}px)`
 }
 
+/** Why an address cannot be looked at: no page of the built draft is there. Null when there is one. */
+export function missingPage(root: string, urlPath: string): string | null {
+  if (decideRoute(path.join(root, 'dist'), `${PREVIEW_ORIGIN}${urlPath}`).kind === 'file') return null
+  return `There is no page at ${urlPath} in the draft. list_pages gives the pages and their addresses.`
+}
+
 export type Preview = {
   page: Page
   context: BrowserContext
@@ -209,9 +215,8 @@ const OPEN_MARK = 'data-draftpunk-open'
 
 // Runs inside the page: marks the button that opens the site's menu and says what it is, or returns null. The first
 // visible one of: a button that says it is collapsed (aria-expanded="false"), the label of a checkbox (a menu opened
-// without a script), a summary of a closed details, a visible checkbox. One that names a menu (in its words, label, id,
-// class or what it controls) comes first, then one in the header or a nav, then any. A checkbox kept out of sight in a
-// 1px box is not visible: its label is what a visitor clicks.
+// without a script), a summary of a closed details, a visible checkbox; in the header or a nav before anywhere else. A
+// checkbox kept out of sight in a 1px box is not visible: its label is what a visitor clicks.
 const FIND_MENU_BUTTON = `(() => {
   const mark = ${JSON.stringify(OPEN_MARK)}
   for (const el of document.querySelectorAll('[' + mark + ']')) el.removeAttribute(mark)
@@ -224,22 +229,14 @@ const FIND_MENU_BUTTON = `(() => {
     const input = el.htmlFor ? document.getElementById(el.htmlFor) : el.querySelector('input')
     return Boolean(input && input.type === 'checkbox' && !input.checked)
   }
-  // A toggle in a list item opens a submenu, not the menu.
-  const notEntry = (el) => !el.closest('li')
   const kinds = [
-    ['a button that is collapsed', '[aria-expanded="false"]', notEntry],
+    ['a button that is collapsed', '[aria-expanded="false"]', () => true],
     ['the label of a checkbox', 'label', checkboxLabel],
-    ['a summary', 'details:not([open]) > summary', notEntry],
-    ['a checkbox', 'input[type="checkbox"]:not(:checked)', notEntry],
+    ['a summary', 'details:not([open]) > summary', () => true],
+    ['a checkbox', 'input[type="checkbox"]:not(:checked)', () => true],
   ]
   const inHead = (el) => Boolean(el.closest('header, nav, [role="banner"], [role="navigation"]'))
-  const namesMenu = (el) => {
-    const input = el.htmlFor ? document.getElementById(el.htmlFor) : null
-    const said = [el.textContent, el.getAttribute('aria-label'), el.id, el.className, el.getAttribute('aria-controls'), el.htmlFor, input && input.id]
-    return /men[uü]|nav|burger/i.test(said.filter((word) => typeof word === 'string').join(' '))
-  }
-  const ranks = [(el) => namesMenu(el), (el) => inHead(el), () => true]
-  for (const rank of ranks) {
+  for (const rank of [inHead, () => true]) {
     for (const [kind, selector, fits] of kinds) {
       const el = [...document.querySelectorAll(selector)].find((el) => rank(el) && fits(el) && shown(el))
       if (!el) continue

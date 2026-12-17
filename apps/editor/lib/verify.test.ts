@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import type { ModelMessage } from 'ai'
-import { initSite, writePage } from '@schlor/generator'
+import { generate, initSite, writePage } from '@schlor/generator'
 import { attachScreenshots } from './agent'
 import { closeBrowser } from './browser'
 import { ScreenshotStore, screenshotIds, screenshotMarker } from './screenshots'
@@ -96,14 +96,15 @@ test('after a design change the browser reports a problem once, and check_page r
     assert.match(repaired, /nothing new is wrong/)
     const checked = await toolsFor('edit', root, {}).check_page.execute!({ page: 'blass', viewport: 'mobile' }, call)
     assert.match(String(checked), /No problems found on \/blass\/ at phone width/)
-    const gone = await toolsFor('edit', root, {}).check_page.execute!({ page: 'nope', viewport: 'desktop' }, call)
-    assert.match(String(gone), /On \/nope\/ at desktop width, scrolled 0–900px:\n- desktop: The page shows almost no text\./)
+    // A page the draft does not have is refused, not audited as the "Not found" answer.
+    await assert.rejects(toolsFor('edit', root, {}).check_page.execute!({ page: 'nope', viewport: 'desktop' }, call), /There is no page at \/nope\/ in the draft/)
   })
 })
 
 test('preview_page is offered only to a model that reads pictures, and its picture is kept for the next step', { skip: CHROME ? false : 'no Chrome on this machine' }, async () => {
   await withBrowser(async () => {
     const root = newSite()
+    generate(root)
     assert.equal('preview_page' in toolsFor('edit', root, {}), false)
     const store = new ScreenshotStore()
     const tools = toolsFor('edit', root, { vision: true, screenshots: store })

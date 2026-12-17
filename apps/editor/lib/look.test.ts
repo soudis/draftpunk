@@ -8,7 +8,9 @@ import { generate, initSite, writeLayout, writePage } from '@schlor/generator'
 import { closeBrowser } from './browser'
 import { checkStates, doneCheckProblem, judge, runDoneChecks, type DoneCheck } from './done-checks'
 import { describeMeasurement, gapBetween, measurePage, relationLine, type Measured } from './measure'
-import { applyState, frameStrip, openPreview, scrollPositions, stateLabel, statesOf } from './page-states'
+import { lookTools } from './look-tools'
+import { applyState, frameStrip, missingPage, openPreview, scrollPositions, stateLabel, statesOf } from './page-states'
+import { ScreenshotStore } from './screenshots'
 import { changeBetween, describeFrames, describeStateChange, watchPositions, watchScroll, watchState, type WatchItem } from './state-watch'
 
 const CHROME = ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((file) => fs.existsSync(file))
@@ -248,6 +250,9 @@ test('in a browser: the menu behind the phone button is opened as a visitor open
       assert.equal(await applyState(phone.page, { open: 'label[for=menu-toggle]' }), null)
       assert.equal(await navShown(phone.page), true)
       assert.match((await applyState(phone.page, { open: '.nope' })) ?? '', /Nothing on the page matches \.nope/)
+      // The checkbox itself sits in a 1px box a click cannot reach; it is ticked as its label would tick it.
+      assert.equal(await applyState(phone.page, { open: '#menu-toggle' }), null)
+      assert.equal(await navShown(phone.page), true)
       // Hovering an entry of the open menu: the menu is opened first.
       const hover = await watchState(phone.page, { open: 'menu', hover: 'header nav a' })
       assert.equal(hover.problem, null)
@@ -258,6 +263,9 @@ test('in a browser: the menu behind the phone button is opened as a visitor open
     try {
       // On a wide screen the menu is shown without a button.
       assert.match((await applyState(desktop.page, { open: 'menu' })) ?? '', /No menu button was found at this width/)
+      // A click that follows a link is undone: the page looked at stays the one asked for.
+      assert.match((await applyState(desktop.page, { open: 'header nav a[href="/kontakt/"]' })) ?? '', /went to another page \(\/kontakt\/\)/)
+      assert.equal(new URL(desktop.page.url()).pathname, '/')
     } finally {
       await desktop.close()
     }
@@ -273,6 +281,13 @@ test('in a browser: the menu behind the phone button is opened as a visitor open
       results.map((result) => result.ok),
       [true, true],
     )
+    // An address with no page in the draft is refused, not looked at as "Not found".
+    assert.equal(missingPage(root, '/kontakt/'), null)
+    assert.match(missingPage(root, '/nirgends/') ?? '', /There is no page at \/nirgends\/ in the draft/)
+    const tools = lookTools(root, { screenshots: new ScreenshotStore() }) as Record<string, { execute: (input: unknown, options: unknown) => Promise<string> }>
+    await assert.rejects(tools.measure.execute({ page: '/nirgends/', selectors: ['nav'] }, { toolCallId: 'x', messages: [] }), /There is no page at \/nirgends\//)
+    const [nowhere] = await runDoneChecks(root, [{ what: 'menu shown', selector: 'nav', page: '/nirgends/', visible: true }], (page) => page ?? '/')
+    assert.equal(nowhere.ok, null)
   } finally {
     await closeBrowser()
     delete process.env.BROWSER_PATH

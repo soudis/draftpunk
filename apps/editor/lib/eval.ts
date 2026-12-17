@@ -86,6 +86,13 @@ export async function runScenario(
   const root = options.root ?? fs.mkdtempSync(path.join(os.tmpdir(), `schlor-eval-${scenario.id}-`))
   initSite(root)
   scenario.prepare(root)
+  // Built before the first turn, as the editor builds a draft it finds unbuilt, so the first look sees the site. A
+  // scenario may start from a draft that does not build; the agent finds that out itself.
+  try {
+    generate(root)
+  } catch {
+    // left unbuilt
+  }
   ensureGit(root, AUTHOR)
   commitAll(root, 'Scenario start', AUTHOR)
   const base = revision(root)

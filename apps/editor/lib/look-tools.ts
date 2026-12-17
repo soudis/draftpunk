@@ -4,7 +4,7 @@ import { slotExpectations } from '@schlor/generator'
 import { browserConfigured } from './browser'
 import { describeMeasurement, MAX_SELECTORS, MAX_STYLES, measurePage } from './measure'
 import { auditPage, DEFAULT_WATCH, pagePath } from './page-audit'
-import { applyState, frameStrip, openPreview, stateFields, stateLabel, statesOf, widthLabel, type ViewportName } from './page-states'
+import { applyState, frameStrip, missingPage, openPreview, stateFields, stateLabel, statesOf, widthLabel, type ViewportName } from './page-states'
 import { screenshotMarker, type ScreenshotStore } from './screenshots'
 import { defineTool, fail } from './tool-kit'
 
@@ -14,6 +14,14 @@ import { defineTool, fail } from './tool-kit'
 const pageFields = {
   page: z.string().describe('Required. A page slug such as home, or an address such as /kalender/.'),
   lang: z.string().optional().describe('Optional. Language id. Default is the first language.'),
+}
+
+/** The address of a page to look at; a tool fails when the draft has no page there, instead of looking at "Not found". */
+function lookAddress(root: string, page: string, lang?: string): string {
+  const urlPath = pagePath(root, page, lang)
+  const missing = missingPage(root, urlPath)
+  if (missing) fail(missing)
+  return urlPath
 }
 
 const widths = (viewport?: string): ViewportName[] => (viewport === 'mobile' ? ['mobile'] : viewport === 'desktop' ? ['desktop'] : ['mobile', 'desktop'])
@@ -31,7 +39,7 @@ export function lookTools(root: string, options: { screenshots: ScreenshotStore;
         ...stateFields,
       }),
       execute: async (input) => {
-        const urlPath = pagePath(root, input.page, input.lang)
+        const urlPath = lookAddress(root, input.page, input.lang)
         const views = widths(input.viewport)
         const ranged = input.scroll_to !== undefined && input.scroll_to !== (input.scroll ?? 0)
         const state = { ...statesOf({ ...input, scroll_to: undefined })[0], ...(ranged ? { scroll: undefined } : {}) }
@@ -56,7 +64,7 @@ export function lookTools(root: string, options: { screenshots: ScreenshotStore;
               ...stateFields,
             }),
             execute: async (input) => {
-              const urlPath = pagePath(root, input.page, input.lang)
+              const urlPath = lookAddress(root, input.page, input.lang)
               const view: ViewportName = input.viewport ?? 'desktop'
               const states = statesOf(input)
               const plain = states.length === 1 && stateLabel(states[0]) === 'at rest'
@@ -106,7 +114,7 @@ export function lookTools(root: string, options: { screenshots: ScreenshotStore;
         reduced_motion: stateFields.reduced_motion,
       }),
       execute: async (input) => {
-        const urlPath = pagePath(root, input.page, input.lang)
+        const urlPath = lookAddress(root, input.page, input.lang)
         const view: ViewportName = input.viewport ?? 'desktop'
         const state = statesOf(input)[0]
         const preview = await openPreview(root, urlPath, view, { reducedMotion: input.reduced_motion })
