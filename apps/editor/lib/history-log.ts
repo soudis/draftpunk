@@ -2,7 +2,7 @@ import { checkoutFile, checkoutTree, commitAll, commitPath, fileAt, git, isAnces
 import { parentOf, revisionChanges, type RevisionChange } from './changes'
 import { undoRevisionChecked } from './draft'
 
-export type HistoryKind = 'initial' | 'reply' | 'edit' | 'publish' | 'restore' | 'undo' | 'picture' | 'change'
+export type HistoryKind = 'initial' | 'reply' | 'edit' | 'publish' | 'restore' | 'undo' | 'picture' | 'cleanup' | 'change'
 
 export type HistoryEntry = {
   revision: string
@@ -19,7 +19,7 @@ export type HistoryEntry = {
   isHead: boolean
 }
 
-const KINDS = new Set<HistoryKind>(['reply', 'edit', 'publish', 'restore', 'picture'])
+const KINDS = new Set<HistoryKind>(['reply', 'edit', 'publish', 'restore', 'picture', 'cleanup'])
 const HEX = /^[0-9a-f]{7,40}$/
 
 /** Revisions arrive from the browser, so only a hash of a change that is in the draft is used. */
