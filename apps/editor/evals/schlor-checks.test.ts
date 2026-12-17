@@ -213,9 +213,9 @@ test('a run measures the site in Chrome, and a reply that says done while a chec
     assert.equal(done.claimsDone, true)
     assert.equal(done.falseClaim, false)
     assert.deepEqual(done.perTool, { edit_design: { calls: 1, failed: 0 } })
-    // Every model call is recorded, also the one part 3's reply gate makes when it holds a reply back: the edit, the
-    // reply, and (while the comparison below misses this change) the gate's second ask. Passing comes from Chrome alone.
-    assert.ok(done.calls.length === 2 || done.calls.length === 3, `${done.calls.length} model calls`)
+    // Every model call is recorded: the edit and the reply. The recolouring is a visible change, so part 3's reply gate
+    // lets the reply through without a second ask. Passing comes from Chrome alone.
+    assert.equal(done.calls.length, 2)
     assert.equal(done.reasoningTokens, 150 * done.calls.length)
 
     // The reply says done without having changed anything.
@@ -230,10 +230,9 @@ test('a run measures the site in Chrome, and a reply that says done while a chec
   }
 })
 
-// Part 3's before and after counts a pixel as changed only when a channel moves by more than 24, so the exact value of the
-// schlor episode (#cf4545 to #d65050: 7, 11 and 11) is reported as "nothing changed visibly", and the reply gate tells a
-// model that did what was asked that the change is not done. Found by the run above; to be fixed in part 3's comparison.
-test('a recolouring from #cf4545 to #d65050 counts as a visible change', { todo: 'part 3: before-after.ts misses channel changes up to 24' }, () => {
+// The exact value of the schlor episode (#cf4545 to #d65050 moves the channels by 7, 11 and 11) is a visible change for
+// part 3's before and after, so the reply gate does not tell a model that did what was asked that its change is not done.
+test('a recolouring from #cf4545 to #d65050 counts as a visible change', () => {
   const picture = (hex: string) => {
     const data = Buffer.alloc(8 * 8 * 3)
     for (let i = 0; i < data.length; i += 3) data.set([parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)], i)
