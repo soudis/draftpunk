@@ -4,4 +4,4 @@ Every chat starts from `design/brief.md`. On schlor it grew from 1.2 KB to 8.1 K
 
 Rejected: regenerating the brief from the code after every change, which costs a model call each time and would turn the brief into a second copy of the stylesheet; and dropping it, which loses the one place that says what the site should feel like.
 
-Decided in December 2026 from the schlor review; not built yet.
+Decided in December 2026 from the schlor review. Built in Stage H, part 4; the cleanup that rewrites the brief is part 6.

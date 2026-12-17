@@ -4,4 +4,4 @@ ADR 0014 made every design finding advice, so the agent stays free in how it bui
 
 This amends ADR 0014: tokens still advise, because refusing raw values led the agent to invent token names elsewhere, and colors on schlor stayed tokens without it. What is refused is what makes a stylesheet grow without bound and cannot be read back.
 
-Decided in December 2026 from the schlor review; not built yet.
+Decided in December 2026 from the schlor review. Built in Stage H, part 4; a copied script is advice until part 5 makes it a refusal.

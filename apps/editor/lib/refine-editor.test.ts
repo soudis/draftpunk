@@ -228,6 +228,6 @@ test('write_design refuses a blank page and keeps an image fade', async () => {
   assert.equal(fs.readFileSync(file, 'utf8'), original)
   const kept = await tools.write_design.execute!({ path: 'styles.css', content: `${original}\n.hero img { opacity: 0 }\n` }, call)
   assert.match(String(kept), /Updated design\/styles\.css/)
-  assert.match(String(kept), /rewrite design\/brief\.md/)
+  assert.match(String(kept), /change design\/brief\.md in words; never note a value/)
   assert.match(fs.readFileSync(file, 'utf8'), /\.hero img \{ opacity: 0 \}/)
 })
