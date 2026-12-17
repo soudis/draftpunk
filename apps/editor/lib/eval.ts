@@ -35,7 +35,9 @@ export type EvalResult = {
   steps: number
   toolCalls: number
   toolFailures: number
-  failures: { name: string; error: string }[]
+  failures: { name: string; error: string; input?: unknown }[]
+  /** Every tool call in order: the step it was made in (from 1, across turns), the tool, what the model sent (long text cut), and the error of a failed one. */
+  toolLog: ToolLogEntry[]
   /** What the agent said stopped it, with report_limitation. */
   limitations: { tool?: string; note: string }[]
   inputTokens: number
@@ -47,7 +49,33 @@ export type EvalResult = {
   checks: Check[]
 }
 
+export type ToolLogEntry = { step: number; name: string; input: unknown; error?: string }
+
 const AUTHOR = { name: 'eval', email: 'eval@schlor.org' }
+
+/** A tool input as the run log keeps it: text longer than `most` characters is cut, with its length. */
+export function clipInput(value: unknown, most = 1500): unknown {
+  if (typeof value === 'string') return value.length > most ? `${value.slice(0, most)} … (${value.length} characters)` : value
+  if (Array.isArray(value)) return value.map((item) => clipInput(item, most))
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, clipInput(item, most)]))
+  return value
+}
+
+type StepPart = { type: string; toolCallId?: string; toolName?: string; input?: unknown; error?: unknown }
+
+/** The tool calls of a step with what was sent: each call, and the error of one that failed. */
+export function stepToolLog(content: readonly StepPart[], step: number): ToolLogEntry[] {
+  const errors = new Map<string, string>()
+  for (const part of content) {
+    if (part.type === 'tool-error' && part.toolCallId) errors.set(part.toolCallId, part.error instanceof Error ? part.error.message : String(part.error))
+  }
+  return content
+    .filter((part) => part.type === 'tool-call' && part.toolName)
+    .map((part) => {
+      const error = part.toolCallId ? errors.get(part.toolCallId) : undefined
+      return { step, name: part.toolName as string, input: clipInput(part.input), ...(error !== undefined ? { error: error.slice(0, 2000) } : {}) }
+    })
+}
 
 export async function runScenario(
   model: LanguageModel,
@@ -64,6 +92,7 @@ export async function runScenario(
   const started = Date.now()
   const messages: ModelMessage[] = []
   const failures: EvalResult['failures'] = []
+  const toolLog: ToolLogEntry[] = []
   const limitations: EvalResult['limitations'] = []
   let steps = 0
   let calls = 0
@@ -88,9 +117,17 @@ export async function runScenario(
       input += step.usage.inputTokens ?? 0
       cached += step.usage.cachedInputTokens ?? 0
       output += step.usage.outputTokens ?? 0
+      const logged = stepToolLog(step.content as readonly StepPart[], steps)
+      toolLog.push(...logged)
+      // The failed calls of the step, in order, give each failure what was sent.
+      const failed = logged.filter((entry) => entry.error !== undefined)
       for (const tool of stepTools(step.content)) {
         calls += 1
-        if (tool.error) failures.push({ name: tool.name, error: tool.error })
+        if (tool.error) {
+          const at = failed.findIndex((entry) => entry.name === tool.name)
+          const sent = at >= 0 ? failed.splice(at, 1)[0] : undefined
+          failures.push({ name: tool.name, error: tool.error, ...(sent ? { input: sent.input } : {}) })
+        }
       }
     }
     messages.push(...result.response.messages)
@@ -108,6 +145,7 @@ export async function runScenario(
     toolCalls: calls,
     toolFailures: failures.length,
     failures,
+    toolLog,
     limitations,
     inputTokens: input,
     cachedInputTokens: cached,
@@ -134,7 +172,10 @@ export function formatEval(results: EvalResult[]): string {
       `  files changed: ${result.changed.length === 0 ? 'none' : result.changed.join(', ')}`,
     )
     for (const check of result.checks) lines.push(`  ${check.ok ? '✔' : '✖'} ${check.name}${check.detail && !check.ok ? ` — ${check.detail}` : ''}`)
-    for (const failure of result.failures.slice(0, 8)) lines.push(`  tool failure: ${failure.name}: ${failure.error.slice(0, 160)}`)
+    for (const failure of result.failures.slice(0, 8)) {
+      const sent = failure.input === undefined ? '' : ` (sent ${JSON.stringify(failure.input).slice(0, 200)})`
+      lines.push(`  tool failure: ${failure.name}: ${failure.error.slice(0, 160)}${sent}`)
+    }
     for (const limitation of result.limitations ?? []) lines.push(`  limitation${limitation.tool ? ` (${limitation.tool})` : ''}: ${limitation.note.slice(0, 300)}`)
     lines.push('')
   }

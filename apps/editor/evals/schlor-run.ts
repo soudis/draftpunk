@@ -111,6 +111,7 @@ export async function runSchlorScenario(
       toolCalls: calls.reduce((total, call) => total + call.tools.length, 0),
       toolFailures: 0,
       failures: [],
+      toolLog: [],
       limitations: [],
       inputTokens: input,
       cachedInputTokens: cached,
