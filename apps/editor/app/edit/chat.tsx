@@ -15,6 +15,7 @@ import { uiText, type EditorLanguage } from '@/lib/ui-text'
 import { useEditorLanguage } from './language'
 import { SetupStart } from './setup-start'
 import { TipsCard } from './tips'
+import { CleanupDialog } from './cleanup'
 import { ContentBrowser, ContentEditor, type OpenTarget } from './content'
 import { CommitView, HistoryList } from './history'
 import { PictureDesk } from './pictures'
@@ -95,6 +96,7 @@ export function ChatPanel({
   const [setupActive, setSetupActive] = useState(setupOpen)
   const [skipError, setSkipError] = useState('')
   const [tipsOpen, setTipsOpen] = useState(false)
+  const [cleanupOpen, setCleanupOpen] = useState(false)
   const [pages, setPages] = useState<PageEntry[]>([])
   const [shownPath, setShownPath] = useState('/preview/')
   const [device, setDevice] = useState<PreviewDevice>('desktop')
@@ -546,6 +548,7 @@ export function ChatPanel({
       onRevert={() => setRevertOpen(true)}
       onSettings={() => setSettingsOpen(true)}
       onTips={() => setTipsOpen(true)}
+      onCleanup={() => setCleanupOpen(true)}
       accountName={accountName}
       accountPicture={accountPicture}
     />
@@ -821,6 +824,17 @@ export function ChatPanel({
             </div>
           </div>
         </div>
+      )}
+      {cleanupOpen && (
+        <CleanupDialog
+          language={language}
+          onClose={() => setCleanupOpen(false)}
+          onChanged={(text) => {
+            setNotice({ text, bad: false })
+            setContentKey((key) => key + 1)
+            reloadPreview()
+          }}
+        />
       )}
       {tipsOpen && (
         <div className="modal-back" onClick={() => setTipsOpen(false)}>

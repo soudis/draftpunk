@@ -34,6 +34,7 @@ export function TopBar({
   onRevert,
   onSettings,
   onTips,
+  onCleanup,
   accountName,
   accountPicture,
 }: {
@@ -46,6 +47,7 @@ export function TopBar({
   onRevert: () => void
   onSettings: () => void
   onTips: () => void
+  onCleanup?: () => void
   accountName: string
   accountPicture?: string
 }) {
@@ -70,6 +72,7 @@ export function TopBar({
             <div className="menu-list" role="menu">
               <button type="button" role="menuitem" onClick={() => { more.setOpen(false); onTips() }}>{t('tips.button')}</button>
               <button type="button" role="menuitem" onClick={() => { more.setOpen(false); onSettings() }}>{t('bar.settings')}</button>
+              {onCleanup && <button type="button" role="menuitem" onClick={() => { more.setOpen(false); onCleanup() }}>{t('cleanup.button')}</button>}
               <button type="button" role="menuitem" className="danger" onClick={() => { more.setOpen(false); onRevert() }}>{t('bar.revert')}</button>
             </div>
           )}

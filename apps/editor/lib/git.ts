@@ -6,7 +6,7 @@ import { initSite } from '@schlor/generator'
 export type GitAuthor = { name: string; email: string }
 
 /** What made a commit, kept as a trailer so that the history can say it. Older commits have none. */
-export type CommitKind = 'reply' | 'edit' | 'publish' | 'restore' | 'picture'
+export type CommitKind = 'reply' | 'edit' | 'publish' | 'restore' | 'picture' | 'cleanup'
 export const KIND_TRAILER = 'Draftpunk-Kind'
 
 /** The first line is kept to 200 characters; a body (the person's request) goes in a paragraph of its own. */
