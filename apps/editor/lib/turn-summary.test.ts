@@ -6,7 +6,7 @@ import test from 'node:test'
 import { initSite } from '@schlor/generator'
 import type { ModelMessage, TextStreamPart, ToolSet } from 'ai'
 import { agentRun, STEP_LIMIT, STEP_WARNING } from './agent'
-import { summaryTransform, toolTarget, turnSummary } from './turn-summary'
+import { type GateVerdict, summaryTransform, toolTarget, turnSummary } from './turn-summary'
 
 test('a turn that hit the step cap gets a summary from its tool log: the changes, the failures, and that nothing was checked after', () => {
   const log = [
@@ -32,14 +32,30 @@ test('a turn that hit the step cap gets a summary from its tool log: the changes
   assert.equal(toolTarget({ slugs: ['a', 'b', 'c', 'd'] }), 'a, b, c and 1 more')
 })
 
-async function run(parts: TextStreamPart<ToolSet>[]): Promise<TextStreamPart<ToolSet>[]> {
+test('a turn cut off while the reply gate holds its last design change says that change is not done', () => {
+  const log = [
+    { tool: 'edit_design', target: 'design/styles.css' },
+    { tool: 'measure', target: '.menu' },
+  ]
+  const end = { steps: STEP_LIMIT, stepLimit: STEP_LIMIT, finishReason: 'stop', lastStepText: false }
+  const held = turnSummary(log, end, 'en', { blocking: true, unchanged: true, failing: ['menu centred in the bar'] }) ?? ''
+  assert.match(held, /The last design change is not done: the page looks the same before and after it, and this check fails: menu centred in the bar\./)
+  assert.equal(held.includes('Nothing was looked at'), false)
+  const german = turnSummary(log, end, 'de', { blocking: true, unchanged: false, failing: ['Menü mittig'] }) ?? ''
+  assert.match(german, /Die letzte Designänderung ist nicht fertig: diese Prüfung schlägt fehl: Menü mittig\./)
+  // measure counts as a check, and a gate that does not hold adds nothing.
+  const passed = turnSummary(log, end, 'en', { blocking: false, unchanged: false, failing: [] }) ?? ''
+  assert.equal(/not done|Nothing was looked at/.test(passed), false)
+})
+
+async function run(parts: TextStreamPart<ToolSet>[], gate?: () => GateVerdict): Promise<TextStreamPart<ToolSet>[]> {
   const out: TextStreamPart<ToolSet>[] = []
   const stream = new ReadableStream<TextStreamPart<ToolSet>>({
     start(controller) {
       for (const part of parts) controller.enqueue(part)
       controller.close()
     },
-  }).pipeThrough(summaryTransform({ stepLimit: 2, language: 'en' })())
+  }).pipeThrough(summaryTransform({ stepLimit: 2, language: 'en', gate })())
   for await (const part of stream as unknown as AsyncIterable<TextStreamPart<ToolSet>>) out.push(part)
   return out
 }
@@ -65,6 +81,21 @@ test('the stream of a turn that ends with no words gets the summary written in b
   const text = (parts.find((part) => part.type === 'text-delta') as { text: string }).text
   assert.match(text, /reached its limit of 2 steps/)
   assert.match(text, /- write_page crap-ateliers — failed: a page name does not start with a language/)
+})
+
+test('the stream summary reads the reply gate when the turn ends', async () => {
+  const parts = await run(
+    [
+      { type: 'start' },
+      ...step('tool-calls', [{ type: 'tool-call', toolCallId: 'c1', toolName: 'edit_design', input: { path: 'design/styles.css' } } as never]),
+      ...step('tool-calls'),
+      { type: 'finish', finishReason: 'tool-calls', totalUsage: {} as never },
+    ],
+    () => ({ blocking: true, unchanged: true, failing: [] }),
+  )
+  const text = (parts.find((part) => part.type === 'text-delta') as { text: string }).text
+  assert.match(text, /- edit_design design\/styles\.css/)
+  assert.match(text, /The last design change is not done: the page looks the same before and after it\./)
 })
 
 test('the stream of a turn that ends with an answer is passed on as it is', async () => {

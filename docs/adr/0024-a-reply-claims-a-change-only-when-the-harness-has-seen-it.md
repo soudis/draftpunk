@@ -4,4 +4,4 @@ In the schlor chats the agent said a change was done about 22 times when it was 
 
 Rejected for now: a second, sceptical model that judges the result, which Anthropic's harness research recommends. The pixel diff proves that something changed and the done checks prove that the right thing changed, both without another model call; a checker model is reconsidered when the evals show defects these two miss. Also rejected for now: rendering in Firefox as well. A check for CSS features without broad support and without a fallback covers the two breakages seen (scroll timelines and view transitions); real Firefox comes back if the evals still show misses.
 
-Decided in December 2026 from the schlor review (`docs/schlor-review-2026-12.md`); not built yet. See Stage H of the harness plan.
+Decided in December 2026 from the schlor review (`docs/schlor-review-2026-12.md`); built in Stage H, part 3. See Stage H of the harness plan.

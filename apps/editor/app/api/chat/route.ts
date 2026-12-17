@@ -11,6 +11,7 @@ import { chatDatabasePath, siteRoot } from '@/lib/site'
 import { setupAccepted } from '@schlor/generator'
 import { agentRun, STEP_LIMIT } from '@/lib/agent'
 import { summaryTransform } from '@/lib/turn-summary'
+import { createVerifier } from '@/lib/verify'
 import { replySubject, requestBody } from '@/lib/commit-message'
 import { parseEditorLanguage } from '@/lib/ui-text'
 import { withoutEmptyReplies } from '@/lib/history'
@@ -63,6 +64,8 @@ export async function POST(request: Request) {
   let step = 0
   const prepared = new Map<number, { turnChars: number; totalChars: number }>()
   let unfinished = false
+  // One verifier for the turn: the agent's design tools fill its reply gate, and the turn summary reads it.
+  const verifier = createVerifier()
   const result = streamText({
     model: modelFor(modelSettings, { model, thinking: 'on' }),
     ...agentRun(mode, root, {
@@ -71,6 +74,7 @@ export async function POST(request: Request) {
       maxOutputTokens: outputLimit(modelSettings.baseURL),
       request: lastUserText(body.messages),
       person: session.email,
+      verifier,
       image: resolveImageSettings(readStoredImageSettings(imageSettingsPath()), undefined, { baseURL: modelSettings.baseURL, apiKey: modelSettings.apiKey }),
       onPrepared: ({ stepNumber, ...sent }) => prepared.set(stepNumber + 1, sent),
       onLimitation: (report) => {
@@ -91,7 +95,7 @@ export async function POST(request: Request) {
     messages: await convertToModelMessages(body.messages),
     abortSignal: request.signal,
     // A turn that hits the step cap or stops early ends with a summary from the tool log, never an empty reply.
-    experimental_transform: summaryTransform({ stepLimit: STEP_LIMIT, language: parseEditorLanguage(body.language), onSummary: () => (unfinished = true) }),
+    experimental_transform: summaryTransform({ stepLimit: STEP_LIMIT, language: parseEditorLanguage(body.language), onSummary: () => (unfinished = true), gate: () => verifier.gate.latest }),
     onStepFinish: (finished) => {
       try {
         recordStep(editorDatabase(), {

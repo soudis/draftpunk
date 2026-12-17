@@ -90,6 +90,12 @@ const BROWSER_RULES = `## Looking at the result
 
 const VISION_RULES = `- Call preview_page to look at a page when the question is how it looks: after a redesign, or when the person wants it to match another site. You see the picture once, in the next step, so say what you see, then act on it.`
 
+// ADR 0024: a design reply claims a change only when the harness has seen it.
+const VERIFY_RULES = `## Seeing what you changed
+- Give every design edit (edit_design, write_design, edit_layout, write_layout) a scope, and for a change to how the site looks one to three done_checks: what must be true afterwards, at a width and in a state. The result lists the pages the scope reaches, compares them with how they looked before this reply, and runs every done check of the reply. When it says nothing changed visibly or a done check fails, the change is not done: do not say it is. Look again and fix it, or say plainly what did not work.
+- Look in the state the person means: preview_page, check_page and measure take scroll (preview_page and check_page also scroll_to, for frames across a range), hover, focus, and reduced_motion. A request about scrolling, hovering or motion is looked at in that state.
+- Any number about the page that you tell the person (a size, a gap, how far something is off centre) comes from measure. When the person says centred, measure both axes and say which one you changed.`
+
 /** person: the email of the person in this chat; the draft's last changes by everyone else are listed for them. */
 export type PromptFeatures = { browser?: boolean; vision?: boolean; person?: string }
 
@@ -100,7 +106,7 @@ export function systemPrompt(mode: EditorMode, root: string, now: Date = new Dat
   const site = readSiteConfig(root)
   const languages = site.languages.map((language) => `${language.id}${language.optional ? ' (optional)' : ''}`).join(', ')
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: site.timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
-  const looking = `\n\n${features.browser ? BROWSER_SITE_RULES : SITE_RULES}${features.browser ? `\n\n${BROWSER_RULES}${features.vision ? `\n${VISION_RULES}` : ''}` : ''}`
+  const looking = `\n\n${features.browser ? BROWSER_SITE_RULES : SITE_RULES}${features.browser ? `\n\n${BROWSER_RULES}${features.vision ? `\n${VISION_RULES}` : ''}\n\n${VERIFY_RULES}` : ''}`
   const rules = mode === 'setup' ? `${EDIT_RULES}${looking}\n\n${SETUP_RULES}` : `${EDIT_RULES}${looking}`
   const tokens = (() => {
     try {
