@@ -3,8 +3,7 @@ import { imageSettingsPath, readStoredImageSettings, resolveImageSettings } from
 import { convertToModelMessages, streamText, type UIMessage } from 'ai'
 import { commitAll } from '@/lib/git'
 import { chatErrorText } from '@/lib/api-error'
-import { modelFor, quietModelFor } from '@/lib/provider'
-import { classifyRequest, planRequest } from '@/lib/routing'
+import { modelFor } from '@/lib/provider'
 import { modelSupportsVision } from '@/lib/model-catalog'
 import { needsReasoningPassBack, outputLimit } from '@/lib/thinking'
 import { sessionFromRequest } from '@/lib/session'
@@ -50,16 +49,17 @@ export async function POST(request: Request) {
       ? nameFromFirstInput(firstText.text)
       : undefined
   const root = siteRoot()
-  const plan = planRequest(modelSettings, classifyRequest(body.messages, mode))
+  // Every chat turn goes to the one configured model with thinking on (ADR 0026). The step log keeps a task for
+  // reports: the editor's mode.
+  const model = modelSettings.model
   let step = 0
   const result = streamText({
-    model: modelFor(modelSettings, plan),
+    model: modelFor(modelSettings, { model, thinking: 'on' }),
     ...agentRun(mode, root, {
-      vision: modelSupportsVision(modelSettings.baseURL, plan.model, process.env.LLM_VISION),
+      vision: modelSupportsVision(modelSettings.baseURL, model, process.env.LLM_VISION),
       cacheDir: path.join(path.dirname(chatDatabasePath()), 'web-cache'),
-      keepReasoning: needsReasoningPassBack(modelSettings.baseURL) && plan.thinking === 'default',
+      keepReasoning: needsReasoningPassBack(modelSettings.baseURL),
       maxOutputTokens: outputLimit(modelSettings.baseURL),
-      quietModel: quietModelFor(modelSettings, plan),
       image: resolveImageSettings(readStoredImageSettings(imageSettingsPath()), undefined, { baseURL: modelSettings.baseURL, apiKey: modelSettings.apiKey }),
       onBadCall: (call) => {
         try {
@@ -77,8 +77,8 @@ export async function POST(request: Request) {
           sessionId,
           turn: userCount,
           step: (step += 1),
-          model: plan.model,
-          task: plan.task,
+          model,
+          task: mode,
           inputTokens: finished.usage.inputTokens ?? 0,
           cachedInputTokens: finished.usage.cachedInputTokens ?? 0,
           outputTokens: finished.usage.outputTokens ?? 0,

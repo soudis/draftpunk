@@ -1,7 +1,6 @@
 import { stepCountIs, type LanguageModel, type ModelMessage, type ToolSet } from 'ai'
 import { browserConfigured } from './browser'
 import { pruneHistory } from './history'
-import { isMechanicalStep } from './thinking'
 import type { EditorMode } from './mode'
 import { systemPrompt } from './prompt'
 import type { ResolvedImageSettings } from './image-settings'
@@ -124,8 +123,6 @@ export function agentRun(
     keepReasoning?: boolean
     maxOutputTokens?: number
     onBadCall?: (call: BadCallInfo) => void
-    /** The same model with thinking off, for the steps that only write content. */
-    quietModel?: LanguageModel
     /** The image service in force, when one is set up. */
     image?: ResolvedImageSettings
   } = {},
@@ -138,7 +135,6 @@ export function agentRun(
     maxOutputTokens: options.maxOutputTokens,
     prepareStep: ({ stepNumber, messages }) => ({
       messages: attachScreenshots(pruneHistory(messages, undefined, { keepReasoning: options.keepReasoning }), screenshots),
-      ...(options.quietModel && isMechanicalStep(messages) ? { model: options.quietModel } : {}),
       ...(stepNumber >= STEP_LIMIT - 1 ? { toolChoice: 'none' as const } : {}),
     }),
     experimental_repairToolCall: async ({ toolCall, error }) => {

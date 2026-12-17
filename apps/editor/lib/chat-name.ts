@@ -1,7 +1,6 @@
 import { generateText } from 'ai'
 import { currentModelSettings } from './model-settings'
 import { modelFor } from './provider'
-import { planRequest } from './routing'
 
 export function cleanChatName(text: string): string {
   const line = text.trim().split('\n')[0]?.replace(/^["'`]+|["'`]+$/g, '').replace(/\s+/g, ' ').trim() ?? ''
@@ -20,7 +19,7 @@ export async function nameFromFirstInput(input: string): Promise<string> {
   if (!modelSettings.apiKey || !input.trim()) return fallback
   try {
     const result = await generateText({
-      model: modelFor(modelSettings, planRequest(modelSettings, 'content')),
+      model: modelFor(modelSettings, { model: modelSettings.model, thinking: 'lowest' }),
       prompt: [
         'Name this chat from the first message.',
         'Reply with a short name only, in the language of the message, at most six words, with no quotes.',
