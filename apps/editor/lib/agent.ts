@@ -7,6 +7,7 @@ import type { ResolvedImageSettings } from './image-settings'
 import { screenshotIds, ScreenshotStore } from './screenshots'
 import { toolsFor } from './tools'
 import { createVerifier } from './verify'
+import { exactValues } from './exact-values'
 
 export const STEP_LIMIT = 40
 /** From this step on, the model is told how many steps are left, so it ends with a change it checked and a reply. */
@@ -136,12 +137,21 @@ export function agentRun(
     onBadCall?: (call: BadCallInfo) => void
     /** The image service in force, when one is set up. */
     image?: ResolvedImageSettings
+    /** The person's message this turn answers: the hex colors and sizes in it are used as given. */
+    request?: string
   } = {},
 ): AgentRun {
   const screenshots = new ScreenshotStore()
   return {
     system: systemPrompt(mode, root, new Date(), { browser: browserConfigured(), vision: options.vision }),
-    tools: toolsFor(mode, root, { vision: options.vision, screenshots, verifier: createVerifier(), cacheDir: options.cacheDir, image: options.image }),
+    tools: toolsFor(mode, root, {
+      vision: options.vision,
+      screenshots,
+      verifier: createVerifier(),
+      cacheDir: options.cacheDir,
+      image: options.image,
+      asked: exactValues(options.request ?? ''),
+    }),
     stopWhen: stepCountIs(STEP_LIMIT),
     maxOutputTokens: options.maxOutputTokens,
     prepareStep: ({ stepNumber, messages }) => ({

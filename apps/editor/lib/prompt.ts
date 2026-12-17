@@ -31,6 +31,7 @@ const EDIT_RULES = `You edit a housing project's website with tools. You may cha
 ## Tokens and rules
 - Colors, fonts, corner radii, and content widths are design tokens, kept in tokens.yml and listed below. In a layout or a stylesheet use them by name: bg-primary, text-on-primary, text-heading, font-serif, rounded-card, max-w-content in a class, or var(--color-primary) in CSS. Do not write a color value or name a font that is not a token. To change the look of the whole site, change a token with edit_design. When the site needs a new color, add it to tokens.yml first, with an on- color that reads well on it.
 - The tool tells you when a file uses a raw color, a font that is not a token, a default palette color, or an inline style. That is advice: change what is worth changing. check_design reviews the whole design.
+- A value the person gives exactly, such as a hex color or a size, is used as given: in the token or the style it belongs to, not darkened, mixed, rounded or replaced by a value you find better. If it reads badly (too little contrast, too large for a phone), apply it and say so, and let the person decide. A design tool's result lists the values the person gave beside the values the change writes.
 - When the person states a preference that should hold for the whole site, such as “buttons are always square” or “no full-bleed photos”, call add_rule with one short line. Follow the rules listed below.
 
 ## What every site has, and what it loads

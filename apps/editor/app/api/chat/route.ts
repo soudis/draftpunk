@@ -21,6 +21,11 @@ import { recordBadCall, recordStep, stepTools } from '@/lib/usage-log'
 
 export const runtime = 'nodejs'
 
+function lastUserText(messages: UIMessage[]): string {
+  const user = [...messages].reverse().find((message) => message.role === 'user')
+  return (user?.parts ?? []).flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n')
+}
+
 export async function GET(request: Request) {
   const session = await sessionFromRequest(request)
   if (!session) return Response.json({ error: 'Login required' }, { status: 401 })
@@ -62,6 +67,7 @@ export async function POST(request: Request) {
       cacheDir: path.join(path.dirname(chatDatabasePath()), 'web-cache'),
       keepReasoning: needsReasoningPassBack(modelSettings.baseURL),
       maxOutputTokens: outputLimit(modelSettings.baseURL),
+      request: lastUserText(body.messages),
       image: resolveImageSettings(readStoredImageSettings(imageSettingsPath()), undefined, { baseURL: modelSettings.baseURL, apiKey: modelSettings.apiKey }),
       onBadCall: (call) => {
         try {

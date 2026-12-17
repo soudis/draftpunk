@@ -75,6 +75,7 @@ export async function runScenario(
         vision: options.vision,
         maxOutputTokens: options.baseURL ? outputLimit(options.baseURL) : undefined,
         keepReasoning: Boolean(options.baseURL && needsReasoningPassBack(options.baseURL)),
+        request: turn,
       }),
       messages,
     })

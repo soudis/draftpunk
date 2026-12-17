@@ -28,6 +28,7 @@ import type { ResolvedImageSettings } from './image-settings'
 import { detectPicture, discardPicture, discardUnused, fitPicture, pictureByOrigin, picturesWithoutWords, readPicture, readPictureBytes, searchPictures, setPictureAlt, setPictureDescription, stemFromFilename, storePicture } from './pictures'
 import { fetchPublicBytes, readWebsite } from './read-website'
 import { screenshotMarker, ScreenshotStore } from './screenshots'
+import { exactValueReport } from './exact-values'
 import { defineTool, fail } from './tool-kit'
 import { createVerifier, verifyDesign, type Verifier } from './verify'
 import {
@@ -867,10 +868,13 @@ export type ToolOptions = {
   fetchPage?: FetchPage
   /** The image service in force, when one is set up. */
   image?: ResolvedImageSettings
+  /** The hex colors and sizes the person gave in the message this turn answers, to be used as given. */
+  asked?: string[]
 }
 
 export function designTools(root: string, options: ToolOptions = {}): ToolSet {
   const verifier = options.verifier ?? createVerifier()
+  const asked = options.asked ?? []
   const screenshots = options.screenshots ?? new ScreenshotStore()
   return {
     list_design: defineTool('list_design', {
@@ -910,7 +914,12 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
         template: z.string().describe('Required. The full template.njk.'),
         style: z.string().optional().describe('Optional. The full style.css for this layout. Omit to keep the current one.'),
       }),
-      execute: (input) => saveLayout(root, input, verifier),
+      execute: async (input) => {
+        const designDir = path.join(root, 'design')
+        const before = layoutExists(designDir, input.name) ? readLayoutFiles(designDir, input.name) : null
+        const saved = await saveLayout(root, input, verifier)
+        return `${saved}${exactValueReport(asked, `${before?.template ?? ''}\n${before?.style ?? ''}`, `${input.template}\n${input.style ?? ''}`)}`
+      },
     }),
     fork_layout: defineTool('fork_layout', {
       description: 'Copy a layout under a new name, with its slots, template, and style. Then change the copy with write_layout. Use it when a page needs something close to an existing layout.',
@@ -1044,7 +1053,11 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
         path: z.string().describe('Required. Path relative to design/, such as styles.css.'),
         content: z.string().min(1).describe('Required. The full new content of the file.'),
       }),
-      execute: ({ path: rel, content }) => saveDesignFile(root, rel, content, verifier),
+      execute: async ({ path: rel, content }) => {
+        const file = designFilePath(root, rel.trim().replaceAll('\\', '/'))
+        const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
+        return `${await saveDesignFile(root, rel, content, verifier)}${exactValueReport(asked, before, content)}`
+      },
     }),
     edit_layout: defineTool('edit_layout', {
       description:
@@ -1076,7 +1089,7 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
           },
           verifier,
         )
-        return `Replaced ${count === 1 ? 'one match' : `${count} matches`} in layouts/${name}/${file}. ${saved}`
+        return `Replaced ${count === 1 ? 'one match' : `${count} matches`} in layouts/${name}/${file}. ${saved}${exactValueReport(asked, find, replace)}`
       },
     }),
     edit_design: defineTool('edit_design', {
@@ -1091,7 +1104,7 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
       execute: async ({ path: rel, find, replace, all }) => {
         const target = rel.trim().replaceAll('\\', '/')
         const { text, count } = replaceOnce(readDesignFile(root, target), find, replace, `design/${target}`, all)
-        return `Replaced ${count === 1 ? 'one match' : `${count} matches`} in design/${target}. ${await saveDesignFile(root, target, text, verifier)}`
+        return `Replaced ${count === 1 ? 'one match' : `${count} matches`} in design/${target}. ${await saveDesignFile(root, target, text, verifier)}${exactValueReport(asked, find, replace)}`
       },
     }),
     ...(browserConfigured()
