@@ -274,8 +274,11 @@ test('the same picture under another address is found by its bytes and saved onc
   }))
   const body = (readPage(root, 'galerie')!.slots.body as Record<string, string>).de
   assert.equal(body.match(new RegExp(earlier.address.replace(/[.]/g, '\\.'), 'g'))?.length, 2)
+  // The two copies of the new picture are fetched at once, so either name may be the one that is saved; one is.
   const files = fs.readdirSync(path.join(root, 'media')).filter((file) => file.endsWith('.png'))
-  assert.deepEqual(files.sort(), ['neu.png', 'schon-da.png'])
+  assert.equal(files.length, 2)
+  assert.ok(files.includes('schon-da.png'))
+  assert.ok(files.includes('neu.png') || files.includes('neu-kopie.png'), files.join(', '))
   assert.match(text, /3 pictures were already in the site under another address/)
 })
 

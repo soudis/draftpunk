@@ -140,6 +140,21 @@ test('the cleanup is written as one change of the draft, only onto the change it
   assert.deepEqual(refused, { ok: false, error: 'The draft changed since the cleanup started. Start it again.' })
   assert.ok(fs.existsSync(path.join(root, 'design', 'layouts', 'allies')))
 
+  // A work copy that lost a file is refused before anything is written.
+  const lost = proposal(root, work, [...files, { file: 'design/gone.css', status: 'A' as const }])
+  assert.deepEqual(applyCleanup(root, lost, author), { ok: false, error: 'The copy the cleanup worked on is gone. Start it again.' })
+  assert.equal(git(root, ['status', '--porcelain']).trim(), '')
+
+  // A file that cannot be written after others were: the draft is put back as it was, nothing half done stays.
+  fs.mkdirSync(path.join(work, 'after', 'design', 'broken.css'))
+  const broken = proposal(root, work, [...files, { file: 'design/broken.css', status: 'A' as const }])
+  const failed = applyCleanup(root, broken, author)
+  assert.equal(failed.ok, false)
+  assert.match(failed.ok ? '' : failed.error, /the draft is as it was/)
+  assert.ok(fs.existsSync(path.join(root, 'design', 'layouts', 'allies', 'template.njk')))
+  assert.equal(git(root, ['status', '--porcelain']).trim(), '')
+  fs.rmSync(path.join(work, 'after', 'design', 'broken.css'), { recursive: true })
+
   const fresh = proposal(root, work, files)
   const written = applyCleanup(root, fresh, author)
   assert.ok(written.ok)
