@@ -1,0 +1,15 @@
+purpose: "A page that presents the flats and pitches of a housing project: an
+  introduction, the units as cards, a note on how living together works and a
+  notice about vacancies."
+slots:
+  footer_logo: image
+  intro: markdown
+  note: markdown
+  notice: markdown
+  units:
+    type: list
+    of:
+      type: group
+      fields:
+        text: text
+        title: text

@@ -1,0 +1,21 @@
+layout: article
+title:
+  de: Wer wir sind
+  en: Who we are
+slots:
+  body:
+    de: |-
+      SchloR ist als **Verein** organisiert und besteht im Moment aus 21 Menschen im Alter von Mitte 20 bis Mitte 40. Wir sind Menschen mit unterschiedlichen Hintergründen, die sich zusammengefunden haben, um ein kollektives Arbeits-, Wohn-, und Kulturprojekt in Wien zu realisieren. Wir kommen aus verschiedenen Bereichen, darunter Handwerk, Kunst, Medizin, Biologie, Pädagogik, Architektur, Wissenschaft, Sozialarbeit und vieles mehr.
+
+      Unser gemeinsames **Selbstverständnis** beruht auf der Idee des Nutzungseigentums statt Privateigentums:
+      Selbstverwaltet bedeutet, dass wir uns selbst organisieren und unsere Räume gemeinsam gestalten. Das Mitmachen ist nach den Prinzipien unseres Syndikats ohne finanzielle Eigenmittel – und damit ohne finanzielle Einstiegshürde – möglich. Menschen können somit unabhängig von ihrem sozialen Status Teil des Kultur- und Wohnprojekts werden.
+
+      ![Die Kerngruppe im März 2020](/media/schlor-kerngruppe-gruppenfoto-wiese-1400.webp)
+    en: |-
+      SchloR is organised as an **association** and currently consists of 21 people aged from their mid-twenties to their mid-forties. We are people with different backgrounds who have come together to realise a collective work, housing and culture project in Vienna. We come from various fields, among them craft, art, medicine, biology, education, architecture, science and social work.
+
+      Our shared **self-understanding** rests on the idea of use ownership instead of private ownership:
+      Self-organised means that we organise ourselves and shape our spaces together. Taking part is possible according to the principles of our syndicate without any equity – and therefore without a financial hurdle. People can thus become part of the culture and housing project regardless of their social status.
+
+      ![The core group in March 2020](/media/schlor-kerngruppe-gruppenfoto-wiese-1400.webp)
+  footer_logo: /media/umverteilen-logo.png

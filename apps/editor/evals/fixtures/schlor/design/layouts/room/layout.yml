@@ -1,0 +1,15 @@
+purpose: "A page for a room or space: a title, an introduction, pictures with
+  captions, and an email address to ask about it."
+slots:
+  body: markdown
+  images:
+    type: list
+    of:
+      type: group
+      fields:
+        src: image
+        caption: text
+  email:
+    type: text
+    translate: false
+  footer_logo: image

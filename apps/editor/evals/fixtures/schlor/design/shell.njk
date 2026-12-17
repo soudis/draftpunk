@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title | plain }} · {{ name }}</title>
+  <script>document.documentElement.classList.add('js');</script>
+  {% if assets.logo %}<link rel="preload" as="image" href="{{ assets.logo }}" fetchpriority="high">{% endif %}
+  <link rel="stylesheet" href="/assets/styles.css">
+  {% for item in alternates %}
+  <link rel="alternate" hreflang="{{ item.hreflang }}" href="{{ item.href }}">
+  {% endfor %}
+</head>
+<body class="bg-page text-ink font-sans">
+  <a class="skip-link" href="#main">{{ labels.skip }}</a>
+  <header class="site-header">
+    {% block above_header %}
+  <section class="home-band relative z-10">
+    <div class="mx-auto grid max-w-content gap-4 px-6 pt-4 pb-8 md:grid-cols-[auto_minmax(0,1fr)] md:items-center md:gap-20 md:pb-12">
+      <a class="home-band-inner site-logo-inner" href="{{ prefix }}/">
+        <span class="logo-mark site-logo-mark" aria-hidden="true"></span>
+        <span class="site-logo-name">{{ name }}</span>
+      </a>
+      <div class="home-band-copy">
+        <p class="font-source-sans text-sm font-bold uppercase leading-relaxed tracking-[0.1em] md:text-base">{{ labels.claim }}</p>
+        <p class="mt-2 font-source-serif text-sm font-normal leading-relaxed md:text-base">{{ labels.lede }}</p>
+      </div>
+    </div>
+  </section>
+  {% endblock %}
+    <div class="site-bar" data-site-bar>
+    <div class="mx-auto flex max-w-content flex-wrap items-center justify-between gap-4 px-6 py-3">
+      <a class="site-logo" href="{{ prefix }}/">
+        <div id="logo" class="site-logo-inner">
+          {% if assets.logo %}
+          <span class="logo-mark site-logo-mark" aria-hidden="true"></span>
+          {% endif %}
+          <span class="site-logo-wordmark">
+            <span class="site-logo-name">{{ name }}</span>
+            <span class="site-logo-tagline">{{ labels.tagline }}</span>
+          </span>
+        </div>
+      </a>
+      <input type="checkbox" id="menu-toggle" class="peer sr-only">
+      <label for="menu-toggle" class="cursor-pointer border border-border px-3 py-1 text-xs font-semibold uppercase tracking-widest md:hidden">{{ labels.menu }}</label>
+      {# One small line icon per top-level menu entry, in the order of the menu in nav.yml. #}
+      {% set menu_icons = [
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"></circle><path d="M3.5 19.5c0-3.1 2.5-5.2 5.5-5.2s5.5 2.1 5.5 5.2"></path><path d="M16 5.6a3 3 0 0 1 0 5.4"></path><path d="M17.6 14.7c2 .6 3.4 2.4 3.4 4.8"></path></svg>',
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.4 12 3.5l8.5 6.9"></path><path d="M5.6 9.5V20h12.8V9.5"></path><path d="M10 20v-5.6h4V20"></path></svg>',
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 8.2v7.6M8.2 12h7.6"></path></svg>',
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15.8 4.3l3.9 3.9-8.5 8.5-4.9 1 1-4.9z"></path><path d="M14.6 5.5l3.9 3.9"></path><path d="M6.8 17.4 4.5 19.7"></path></svg>',
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 21 20H3z"></path><path d="M12 3.5V20"></path></svg>',
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="15" rx="1.5"></rect><path d="M3.5 10h17"></path><path d="M8 3.5v4M16 3.5v4"></path></svg>'
+      ] %}
+      <nav aria-label="{{ labels.menu }}" class="hidden w-full flex-col gap-3 text-base font-semibold uppercase tracking-wide peer-checked:flex md:mt-0 md:flex md:w-auto md:flex-row md:flex-wrap md:items-center md:gap-x-7 md:gap-y-2">
+        {% for item in nav %}
+          {% set icon = menu_icons[loop.index0] %}
+          {% if item.children %}
+          <div class="menu-group">
+            <a class="inline-flex items-center gap-2 hover:text-link" href="{{ item.href }}">{% if icon %}<span class="menu-icon" aria-hidden="true">{{ icon | safe }}</span>{% endif %}{{ item.label }}</a>
+            <ul class="submenu text-lg">
+              {% for child in item.children %}
+              <li><a class="hover:text-link" href="{{ child.href }}">{{ child.label }}</a></li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% else %}
+          <a class="inline-flex items-center gap-2 hover:text-link" href="{{ item.href }}">{% if icon %}<span class="menu-icon" aria-hidden="true">{{ icon | safe }}</span>{% endif %}{{ item.label }}</a>
+          {% endif %}
+        {% endfor %}
+        <span class="lang-picker inline-flex items-center gap-1.5" aria-label="{{ labels.language }}">
+          <svg class="lang-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M3.5 12h17"></path><path d="M12 3.5c2.4 2.4 3.6 5.3 3.6 8.5s-1.2 6.1-3.6 8.5c-2.4-2.4-3.6-5.3-3.6-8.5S9.6 5.9 12 3.5z"></path></svg>
+          <span class="lang-current">{{ lang | upper }}</span>
+          {% for item in alternates %}
+          <span class="lang-sep" aria-hidden="true">|</span>
+          <a class="lang-link" href="{{ item.href }}" hreflang="{{ item.hreflang }}">{{ item.hreflang | upper }}</a>
+          {% endfor %}
+        </span>
+      </nav>
+    </div>
+    </div>
+  </header>
+  <main id="main">
+    {% block body %}{% endblock %}
+  </main>
+  <footer class="site-footer mt-20 bg-accent px-6 py-8 text-on-accent">
+    <div class="mx-auto flex max-w-content flex-wrap items-center gap-6 text-sm">
+      {% for item in footer %}
+      <a class="hover:underline" href="{{ item.href }}">{{ item.label }}</a>
+      {% endfor %}
+      <span class="ml-auto">© {{ year }} {{ name }}</span>
+      <div class="flex w-full flex-wrap items-center justify-center gap-5 pt-4">
+        <a class="footer-logo site-logo-inner" href="{{ prefix }}/">
+          <span class="logo-mark site-logo-mark" aria-hidden="true"></span>
+          <span class="site-logo-wordmark">
+            <span class="site-logo-name">{{ name }}</span>
+            <span class="site-logo-tagline">{{ labels.tagline }}</span>
+          </span>
+        </a>
+        <div class="flex flex-col items-center gap-1">
+          <span class="text-sm font-semibold">{{ labels.supported_by }}</span>
+          {% if assets['footer-logo'] %}
+          <img class="h-14 w-auto is-loaded" src="{{ assets['footer-logo'] }}" alt="{{ labels.supported_by }}">
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </footer>
+<script>
+  /* Bilder erscheinen erst, wenn sie geladen sind, und blenden dann weich ein. */
+  (function () {
+    var reveal = function (img) { img.classList.add('is-loaded'); };
+    Array.prototype.forEach.call(document.querySelectorAll('main img, .site-footer img'), function (img) {
+      if (img.complete && img.naturalWidth > 0) { reveal(img); return; }
+      img.addEventListener('load', function () { reveal(img); });
+      img.addEventListener('error', function () { reveal(img); });
+    });
+  })();
+</script>
+<script>
+  /* Die Leiste bleibt beim Scrollen oben. Sobald sie klebt, bekommt sie eine Klasse –
+     auf der Startseite blendet sich dann das Logo ein. */
+  (function () {
+    var bar = document.querySelector('[data-site-bar]');
+    if (!bar) { return; }
+    var check = function () {
+      bar.classList.toggle('is-stuck', bar.getBoundingClientRect().top <= 0.5);
+    };
+    window.addEventListener('scroll', check, { passive: true });
+    window.addEventListener('resize', check);
+    check();
+  })();
+</script>
+<script>
+  /* Untermenüs richten sich am Elterneintrag aus und weichen dem Fensterrand aus:
+     gemessen wird beim Öffnen (Maus oder Tastatur), dann wird der Kasten so weit
+     verschoben, dass er mit 16 px Abstand im Fenster bleibt, und der Pfeil auf die
+     Mitte des Elterneintrags gesetzt. */
+  (function () {
+    var margin = 16;
+    var place = function (group) {
+      var panel = group.querySelector('.submenu');
+      if (!panel) { return; }
+      panel.style.setProperty('--submenu-shift', '0px');
+      var previous = panel.style.display;
+      var hidden = window.getComputedStyle(panel).display === 'none';
+      if (hidden) { panel.style.display = 'block'; }
+      var rect = panel.getBoundingClientRect();
+      var anchor = group.getBoundingClientRect();
+      if (hidden) { panel.style.display = previous; }
+      if (!rect.width) { return; }
+      var shift = 0;
+      if (rect.right > window.innerWidth - margin) {
+        shift = (window.innerWidth - margin) - rect.right;
+      }
+      if (rect.left + shift < margin) {
+        shift = margin - rect.left;
+      }
+      panel.style.setProperty('--submenu-shift', Math.round(shift) + 'px');
+      var arrow = anchor.left + anchor.width / 2 - (rect.left + shift);
+      var limit = rect.width - 28;
+      panel.style.setProperty('--submenu-arrow', Math.round(Math.max(14, Math.min(arrow, limit))) + 'px');
+    };
+    Array.prototype.forEach.call(document.querySelectorAll('.menu-group'), function (group) {
+      group.addEventListener('pointerenter', function () { place(group); });
+      group.addEventListener('focusin', function () { place(group); });
+      window.addEventListener('resize', function () { place(group); });
+    });
+  })();
+</script>
+</body>
+</html>

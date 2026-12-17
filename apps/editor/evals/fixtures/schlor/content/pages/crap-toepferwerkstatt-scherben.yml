@@ -1,0 +1,39 @@
+layout: room
+title:
+  de: Töpferwerkstatt Scherben
+  en: Pottery workshop Scherben
+slots:
+  body:
+    de: |-
+      ## Töpferwerkstatt „Scherben“ bei [CRAP](/crap/)
+
+      ![](/media/scherben.png)
+
+      Die Töpferwerkstatt ist 20m² groß und bietet ein offenes, helles Ambiente inklusive Brennofen.
+
+      Schöne Scherben auf Instagram
+
+      ![](/media/insta-logo.jpg)
+
+      ### Kontakt
+
+      **E-Mail:** **scherben@crap.wien**
+
+      [![](/media/img-20230319-160200.jpg)](/crap-sucht/)
+    en: |-
+      ## Pottery workshop “Scherben” at [CRAP](/crap/)
+
+      ![](/media/scherben.png)
+
+      The pottery workshop is 20 m² and offers an open, bright atmosphere with a kiln.
+
+      Pretty shards on Instagram
+
+      ![](/media/insta-logo.jpg)
+
+      ### Contact
+
+      **Email:** **scherben@crap.wien**
+
+      [![](/media/img-20230319-160200.jpg)](/crap-sucht/)
+  footer_logo: /media/umverteilen-logo.png

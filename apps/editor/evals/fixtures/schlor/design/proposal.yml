@@ -1,0 +1,1795 @@
+site:
+  name: SchloR
+  id: housing
+  timezone: Europe/Vienna
+  languages:
+    - id: de
+      label: Deutsch
+    - id: en
+      label: English
+tokens:
+  colors:
+    page: "#ffffff"
+    ink: "#233452"
+    muted: "#5c6b80"
+    heading: "#317c84"
+    link: "#317c84"
+    primary: "#317c84"
+    on-primary: "#ffffff"
+    accent: "#f3cb64"
+    on-accent: "#233452"
+    surface: "#f7f4ec"
+    on-surface: "#233452"
+    dark: "#233452"
+    on-dark: "#ffffff"
+    border: "#e3e7ec"
+  fonts:
+    sans: '"Roboto", system-ui, -apple-system, sans-serif'
+    serif: '"Roboto", system-ui, -apple-system, sans-serif'
+  radius:
+    control: 0px
+    card: 0px
+  widths:
+    content: 73rem
+    text: 46rem
+labels:
+  news:
+    de: Aktuelles
+    en: News
+  upcoming:
+    de: Termine
+    en: Upcoming
+  ical:
+    de: iCal
+    en: iCal
+  skip:
+    de: Zum Inhalt springen
+    en: Skip to content
+  menu:
+    de: Menü
+    en: Menu
+  not_found_title:
+    de: Seite nicht gefunden
+    en: Page not found
+  not_found_text:
+    de: Diese Adresse gibt es nicht (mehr). Vielleicht hilft die Startseite weiter.
+    en: This address does not exist (any more). The front page may help.
+  back_home:
+    de: Zur Startseite
+    en: Back to the front page
+fields:
+  - id: categories
+    label:
+      de: Kategorien
+      en: Categories
+    show: true
+    multiple: true
+    options:
+      - id: ausstellung
+        label:
+          de: Ausstellung
+          en: Exhibition
+      - id: konzert
+        label:
+          de: Konzert
+          en: Concert
+      - id: zirkus
+        label:
+          de: Zirkus und Tanz
+          en: Circus and dance
+      - id: workshop
+        label:
+          de: Workshop
+          en: Workshop
+      - id: fest
+        label:
+          de: Fest
+          en: Party
+  - id: entry
+    label:
+      de: Eintritt
+      en: Admission
+    show: true
+    multiple: false
+    options:
+      - id: free
+        label:
+          de: Freier Eintritt
+          en: Free
+      - id: donation
+        label:
+          de: Spende
+          en: Donation
+      - id: ticket
+        label:
+          de: Ticket
+          en: Ticket
+nav:
+  menu:
+    - href: /
+      label:
+        de: Start
+        en: Home
+    - href: /ueber-uns/
+      label:
+        de: Über uns
+        en: About us
+      children:
+        - href: /wer-wir-sind/
+          label:
+            de: Wer wir sind
+            en: Who we are
+        - href: /organisation/
+          label:
+            de: Organisation
+            en: Organisation
+        - href: /rechtsstruktur/
+          label:
+            de: Rechtsstruktur
+            en: Legal structure
+        - href: /finanzierung/
+          label:
+            de: Finanzierung
+            en: Financing
+    - href: /grundstueck/
+      label:
+        de: Unser Grundstück
+        en: Our site
+      children:
+        - href: /betriebe/
+          label:
+            de: Betriebe
+            en: Businesses
+        - href: /direktkredite/
+          label:
+            de: Direktkredite
+            en: Direct loans
+    - href: /mitmachen/
+      label:
+        de: Mitmachen
+        en: Get involved
+    - href: /crap/
+      label:
+        de: CRAP
+        en: CRAP
+    - href: https://www.circus-trap.org/
+      label:
+        de: TRAP
+        en: TRAP
+    - href: /blog/
+      label:
+        de: Aktuelles
+        en: News
+    - href: /kalender/
+      label:
+        de: Kalender
+        en: Calendar
+    - href: /kontakt/
+      label:
+        de: Kontakt
+        en: Contact
+  footer:
+    - href: /impressum/
+      label:
+        de: Impressum
+        en: Imprint
+    - href: /datenschutz/
+      label:
+        de: Datenschutz
+        en: Privacy
+look:
+  styles: >
+    @import "tailwindcss";
+
+    @source "./layouts/**/*.njk";
+
+    @source "./shell.njk";
+
+
+    /* Text: one calm column, generous line height, teal headings, underlined
+    links. */
+
+    .prose {
+      font-size: 1.0625rem;
+      line-height: 1.72;
+    }
+
+    .prose :where(p, ul, ol, figure, table, blockquote) {
+      margin-top: 1.1rem;
+    }
+
+    .prose :where(h2, h3, h4) {
+      margin-top: 2.4rem;
+      font-family: var(--font-serif);
+      font-weight: 500;
+      line-height: 1.25;
+      color: var(--color-heading);
+    }
+
+    .prose :where(h2) {
+      font-size: 1.75rem;
+    }
+
+    .prose :where(h3) {
+      font-size: 1.3rem;
+    }
+
+    .prose :where(h4) {
+      font-size: 1.1rem;
+    }
+
+    .prose :where(a) {
+      color: var(--color-link);
+      text-decoration: underline;
+      text-underline-offset: 0.15em;
+    }
+
+    .prose :where(ul) {
+      list-style: disc;
+      padding-left: 1.4rem;
+    }
+
+    .prose :where(ol) {
+      list-style: decimal;
+      padding-left: 1.4rem;
+    }
+
+    .prose :where(li) {
+      margin-top: 0.4rem;
+    }
+
+    .prose :where(strong) {
+      font-weight: 600;
+    }
+
+    .prose :where(img) {
+      max-width: 100%;
+      height: auto;
+      margin-top: 1.75rem;
+    }
+
+    .prose :where(hr) {
+      margin-top: 2rem;
+      border-top: 1px solid var(--color-border);
+    }
+
+    .prose :where(table) {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .prose :where(th, td) {
+      border-bottom: 1px solid var(--color-border);
+      padding: 0.45rem 0.6rem;
+      text-align: left;
+    }
+
+
+    /* Baseline: what every page gets. */
+
+    img {
+      /* A calm block while a picture loads, so the page does not flash white and nothing jumps. */
+      background-color: var(--color-surface);
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--color-primary);
+      outline-offset: 2px;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: 0.5rem;
+      top: -4rem;
+      z-index: 10;
+      background: var(--color-primary);
+      color: var(--color-on-primary);
+      padding: 0.5rem 1rem;
+    }
+
+    .skip-link:focus {
+      top: 0.5rem;
+    }
+
+    /* A menu entry with sub-entries. On a phone, and on a screen with no
+    pointer, the sub-entries are a list under it.
+       On a wide screen with a pointer they are a panel under the entry, shown on hover and on keyboard focus. */
+    .menu-group {
+      position: relative;
+    }
+
+    .submenu {
+      margin-top: 0.5rem;
+      padding-left: 1rem;
+      display: grid;
+      gap: 0.25rem;
+      list-style: none;
+      font-weight: 400;
+      letter-spacing: normal;
+      text-transform: none;
+    }
+
+    @media (min-width: 48rem) and (hover: hover) {
+      .submenu {
+        position: absolute;
+        z-index: 20;
+        top: 100%;
+        left: -0.75rem;
+        min-width: 14rem;
+        margin: 0;
+        padding: 0.75rem;
+        background: var(--color-page);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-card);
+        box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(-4px);
+        transition: opacity 0.15s, transform 0.15s;
+      }
+      .menu-group:hover > .submenu,
+      .menu-group:focus-within > .submenu {
+        opacity: 1;
+        pointer-events: auto;
+        transform: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      /* A soft fade between pages, in browsers that support it. The others just navigate. */
+      @view-transition {
+        navigation: auto;
+      }
+      ::view-transition-group(root) {
+        animation-duration: 0.2s;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, ::before, ::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  shell: >
+    <!doctype html>
+
+    <html lang="{{ lang }}">
+
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>{{ title | plain }} · {{ name }}</title>
+      <link rel="stylesheet" href="/assets/styles.css">
+      {% for item in alternates %}
+      <link rel="alternate" hreflang="{{ item.hreflang }}" href="{{ item.href }}">
+      {% endfor %}
+    </head>
+
+    <body class="bg-page text-ink font-sans">
+      <a class="skip-link" href="#main">{{ labels.skip }}</a>
+      <header class="border-b border-border bg-page">
+        <div class="mx-auto flex max-w-content flex-wrap items-center justify-between gap-4 px-6 py-5">
+          <a class="text-xl font-bold uppercase tracking-[0.18em] text-heading" href="{{ prefix }}/">{{ name }}</a>
+          <input type="checkbox" id="menu-toggle" class="peer sr-only">
+          <label for="menu-toggle" class="cursor-pointer border border-border px-3 py-1 text-xs font-semibold uppercase tracking-widest md:hidden">{{ labels.menu }}</label>
+          <nav aria-label="{{ labels.menu }}" class="hidden w-full flex-col gap-3 text-sm font-semibold uppercase tracking-wide peer-checked:flex md:flex md:w-auto md:flex-row md:flex-wrap md:items-start md:gap-x-6 md:gap-y-2">
+            {% for item in nav %}
+              {% if item.children %}
+              <div class="menu-group">
+                <a class="hover:text-link" href="{{ item.href }}">{{ item.label }}</a>
+                <ul class="submenu normal-case tracking-normal">
+                  {% for child in item.children %}
+                  <li><a class="hover:text-link" href="{{ child.href }}">{{ child.label }}</a></li>
+                  {% endfor %}
+                </ul>
+              </div>
+              {% else %}
+              <a class="hover:text-link" href="{{ item.href }}">{{ item.label }}</a>
+              {% endif %}
+            {% endfor %}
+            {% for item in alternates %}
+            <a class="text-link" href="{{ item.href }}">{{ item.label }}</a>
+            {% endfor %}
+          </nav>
+        </div>
+      </header>
+      <main id="main">
+        {% block body %}{% endblock %}
+      </main>
+      <footer class="mt-20 bg-accent px-6 py-8 text-on-accent">
+        <div class="mx-auto flex max-w-content flex-wrap items-center gap-6 text-sm">
+          {% for item in footer %}
+          <a class="hover:underline" href="{{ item.href }}">{{ item.label }}</a>
+          {% endfor %}
+          <span class="ml-auto">© {{ year }} {{ name }}</span>
+        </div>
+      </footer>
+    </body>
+
+    </html>
+  brief: >
+    # Design brief
+
+
+    The look follows the old schlor.org: a white page, deep navy text (#233452),
+    teal headings and links (#317c84), and a warm yellow (#f3cb64) for the
+    accent band and the footer. Corners are square and cards carry no shadow.
+
+
+    Type is Roboto throughout: body 16 to 17px with a line height of about 1.7,
+    headings in a medium weight and teal, the front page title around 48px on a
+    wide screen. Menu entries are small, bold and uppercase with wide letter
+    spacing.
+
+
+    The front page starts with a white hero: title and lede on the left, one
+    picture on the right. Below it the introduction in a narrow column, then
+    three cards with a picture on top and a teal title, then the yellow band
+    with a call to action. News and upcoming events are plain link lists under a
+    hairline.
+
+
+    The header carries the project name and the main sections with their
+    sub-entries. The footer is the yellow band with the legal links and the
+    year.
+
+
+    Colors, fonts, corner radii and content widths are the design tokens in
+    tokens.yml. Layouts use them by name (bg-primary, text-on-primary,
+    font-serif, rounded-card, max-w-content), not by value. The person's lasting
+    preferences are in rules.md.
+
+
+    Each page picks one layout. Each layout is a folder with the slots it shows,
+    its markup, and its own styles. The page's content has the shape of those
+    slots. The calendar, the event page, and the archive are generated. Do not
+    invent a second calendar in a page.
+
+
+    Content may use headings, lists, links, images, figures, and tables. It may
+    not carry its own colors, classes, or scripts. When the design changes,
+    every existing page, including old news, has to follow.
+
+
+    The site's languages are listed in site.yml. The first language is the
+    default. Write every language that is not optional. An optional language may
+    be left empty.
+layouts:
+  - name: home
+    purpose: "The front page: a white hero with title, lede and one picture, the
+      introduction, cards that lead to other pages, a yellow call-to-action
+      band, then the latest news and upcoming events."
+    slots:
+      lede: text
+      hero_image: image
+      body: markdown
+      cards:
+        type: list
+        of:
+          title: text
+          text: text
+          href: link
+          image: image
+      band:
+        type: group
+        fields:
+          title: text
+          text: text
+          label: text
+          href: link
+    template: >
+      {% extends "shell.njk" %}
+
+      {% block body %}
+
+      <section class="bg-page">
+        <div class="mx-auto grid max-w-content gap-10 px-6 pt-12 pb-4 md:grid-cols-2 md:items-center">
+          <div>
+            <h1 class="text-3xl font-medium leading-tight text-heading md:text-5xl">{{ title }}</h1>
+            {% if slots.lede %}<p class="mt-5 text-lg leading-relaxed">{{ slots.lede }}</p>{% endif %}
+          </div>
+          {% if slots.hero_image %}<img class="w-full border border-border object-cover" src="{{ slots.hero_image }}" alt="">{% endif %}
+        </div>
+      </section>
+
+      {% if slots.body %}<div class="prose mx-auto mt-8 max-w-text px-6">{{
+      slots.body }}</div>{% endif %}
+
+      {% if slots.cards and slots.cards.length %}
+
+      <section class="mx-auto max-w-content px-6 py-12">
+        <ul class="grid gap-8 md:grid-cols-3">
+          {% for card in slots.cards %}
+          <li class="border border-border">
+            {% if card.image %}<a href="{{ card.href }}"><img class="h-48 w-full object-cover" src="{{ card.image }}" alt=""></a>{% endif %}
+            <div class="p-5">
+              <h2 class="text-xl font-medium leading-snug text-heading"><a class="hover:underline" href="{{ card.href }}">{{ card.title }}</a></h2>
+              {% if card.text %}<p class="mt-2 text-sm leading-relaxed">{{ card.text }}</p>{% endif %}
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+
+      {% endif %}
+
+      {% if slots.band.title %}
+
+      <section class="bg-accent px-6 py-14 text-on-accent">
+        <div class="mx-auto max-w-content">
+          <h2 class="text-3xl font-medium leading-tight md:text-4xl">{{ slots.band.title }}</h2>
+          {% if slots.band.text %}<p class="mt-3 max-w-text text-lg">{{ slots.band.text }}</p>{% endif %}
+          {% if slots.band.href %}<a class="mt-6 inline-block bg-primary px-5 py-2.5 font-semibold text-on-primary" href="{{ slots.band.href }}">{{ slots.band.label or slots.band.href }}</a>{% endif %}
+        </div>
+      </section>
+
+      {% endif %}
+
+      {% if news and news.length %}
+
+      <section class="mx-auto max-w-content px-6 py-12">
+        <h2 class="text-2xl font-medium text-heading md:text-3xl">{{ labels.news }}</h2>
+        <ul class="mt-5 space-y-3 border-t border-border pt-5">
+          {% for item in news %}
+          <li class="flex flex-wrap items-baseline gap-x-3">
+            <a class="font-medium text-link hover:underline" href="{{ item.href }}">{{ item.title }}</a>
+            <span class="text-sm text-muted">{{ item.date }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+
+      {% endif %}
+
+      {% if upcoming and upcoming.length %}
+
+      <section class="mx-auto max-w-content px-6 pb-12">
+        <h2 class="text-2xl font-medium text-heading md:text-3xl">{{ labels.upcoming }}</h2>
+        <ul class="mt-5 space-y-3 border-t border-border pt-5">
+          {% for item in upcoming %}
+          <li class="flex flex-wrap items-baseline gap-x-3">
+            <a class="font-medium text-link hover:underline" href="{{ item.href }}">{{ item.title }}</a>
+            {% if item.place %}<span class="text-sm text-muted">{{ item.place }}</span>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+
+      {% endif %}
+
+      {% endblock %}
+    style: ""
+  - name: article
+    purpose: A plain text page with a title and a body. For about, contact, imprint,
+      privacy and news items.
+    slots:
+      body:
+        type: markdown
+        required: true
+    template: >
+      {% extends "shell.njk" %}
+
+      {% block body %}
+
+      <article class="mx-auto max-w-content px-6 py-12">
+        <header class="max-w-text">
+          <h1 class="text-3xl font-medium leading-tight text-heading md:text-4xl">{{ title }}</h1>
+          {% if date %}<p class="mt-3 text-sm uppercase tracking-wide text-muted">{{ date }}</p>{% endif %}
+        </header>
+        <div class="prose mt-8 max-w-text">{{ slots.body }}</div>
+      </article>
+
+      {% endblock %}
+    style: ""
+  - name: room
+    purpose: "A page for a room or space: a title, an introduction, pictures with
+      captions, and an email address to ask about it."
+    slots:
+      body: markdown
+      images:
+        type: list
+        of:
+          src: image
+          caption: text
+      email:
+        type: text
+        translate: false
+    template: >
+      {% extends "shell.njk" %}
+
+      {% block body %}
+
+      <article class="mx-auto max-w-content px-6 py-12">
+        <header class="max-w-text">
+          <h1 class="text-3xl font-medium leading-tight text-heading md:text-4xl">{{ title }}</h1>
+          {% if date %}<p class="mt-3 text-sm uppercase tracking-wide text-muted">{{ date }}</p>{% endif %}
+        </header>
+        {% if slots.body %}<div class="prose mt-6 max-w-text">{{ slots.body }}</div>{% endif %}
+        {% if slots.images and slots.images.length %}
+        <ul class="mt-10 grid gap-6 sm:grid-cols-2">
+          {% for image in slots.images %}
+          <li>
+            <img class="w-full border border-border object-cover" src="{{ image.src }}" alt="{{ image.caption or '' }}">
+            {% if image.caption %}<p class="mt-2 text-sm text-muted">{{ image.caption }}</p>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        {% if slots.email %}
+        <p class="mt-10"><a class="inline-block bg-primary px-5 py-2.5 font-semibold text-on-primary" href="mailto:{{ slots.email }}">{{ slots.email }}</a></p>
+        {% endif %}
+      </article>
+
+      {% endblock %}
+    style: ""
+pages:
+  - slug: home
+    layout: home
+    title:
+      de: SchloR – Schöner leben in der Rappachgasse
+      en: SchloR – Living well in Rappachgasse
+    slots:
+      lede:
+        de: Ein Ort für selbstverwaltetes Wohnen und kreatives Arbeiten
+        en: A place for self-organised living and creative work
+      hero_image: /media/white-building-red-frames-courtyard-1120.webp
+      body:
+        de: >-
+          Wir sind ein selbstverwaltetes Kunst-, Kultur-, Werkstätten- und
+          Wohnprojekt. Als Teil der Dachverbände
+          [habiTAT](https://habitat.servus.at/) und
+          [Mietshäuser-Syndikat](https://www.syndikat.org/der-projektverbund/)
+          setzen wir uns für solidarische Mieten jenseits von Spekulation und
+          Immobilienmarkt ein.
+
+
+          Unser **Ziel** ist es, solidarisch zu wirtschaften und kollektiv zu
+          wohnen. Wir schaffen dadurch Räume, die für Interessierte möglichst
+          niederschwellig nutzbar sind. Dadurch möchten wir Kultur, politischen
+          Austausch und Kreativität in Wien-Simmering und darüber hinaus stärken
+          und fördern.
+
+
+          Unser Projekt gliedert sich in [Betriebswohnungen
+          (SchloR)](/betriebe/), [Creatives@Rappachgasse (CRAP)](/crap/) und
+          [Trainingszentrum Rappachgasse (TRAP)](https://www.circus-trap.org/)
+          für zeitgenössischen Zirkus und andere Körperkünste.
+        en: >-
+          We are a self-organised art, culture, workshop and housing project. As
+          part of the umbrella organisations
+          [habiTAT](https://habitat.servus.at/) and
+          [Mietshäuser-Syndikat](https://www.syndikat.org/der-projektverbund/)
+          we work for solidarity-based rents beyond speculation and the property
+          market.
+
+
+          Our **aim** is to run our economy in solidarity and to live
+          collectively. In this way we create spaces that are as easy to use as
+          possible for anyone interested. We want to strengthen culture,
+          political exchange and creativity in Vienna-Simmering and beyond.
+
+
+          Our project is made up of [business flats (SchloR)](/betriebe/),
+          [Creatives@Rappachgasse (CRAP)](/crap/) and the [training centre
+          Rappachgasse (TRAP)](https://www.circus-trap.org/) for contemporary
+          circus and other body arts.
+      cards:
+        - title:
+            de: Über uns
+            en: About us
+          text:
+            de: "»Schöner leben« (SchloR) ist ein Zusammenschluss von Aktivist*innen mit
+              einer klaren Vision: Langfristig abgesicherte und leistbare Räume
+              für ein solidarisches, selbstverwaltetes und gemeinschaftliches
+              Arbeiten und Wohnen in Wien zu schaffen."
+            en: "»Schöner leben« (SchloR) is a coming together of activists with a clear
+              vision: to create long-term secure and affordable spaces for
+              solidarity-based, self-organised and communal work and living in
+              Vienna."
+          href: /ueber-uns/
+          image: /media/schlor-kerngruppe-gruppenfoto-wiese-720.webp
+        - title:
+            de: CRAP – Creatives @ Rappachgasse
+            en: CRAP – Creatives @ Rappachgasse
+          text:
+            de: Die CRAP GmbH verwaltet verschiedene kreative Räume. Dazu zählen
+              Seminarraum, Veranstaltungsraum, Werkstatt, Proberäume, Ateliers
+              und Studio – sprich alle Flächen bei SchloR, die gewerblich und
+              für kreative Zwecke genutzt werden können. Das alles nicht
+              gewinnorientiert!
+            en: "The CRAP GmbH manages various creative spaces: seminar room, event room,
+              workshop, rehearsal rooms, studios and atelier – in short, all
+              areas at SchloR that can be used commercially and for creative
+              purposes. All of it not for profit!"
+          href: /crap/
+          image: /media/feminismus-gebaeude.jpg
+        - title:
+            de: TRAP – Trainingszentrum Rappachgasse
+            en: TRAP – Training centre Rappachgasse
+          text:
+            de: Der gemeinnützige Verein TRAP betreibt unsere 500m² große Trainingshalle für
+              zeitgenössischen Zirkus und andere Körperkünste.
+            en: The non-profit association TRAP runs our 500m² training hall for
+              contemporary circus and other body arts.
+          href: https://www.circus-trap.org/
+          image: /media/halle-innen-2023-720.webp
+      band:
+        title:
+          de: Termine, Termine, Termine
+          en: Dates, dates, dates
+        text:
+          de: In unserem Kalender findest du alle Termine, was bei und rund um SchloR
+            passiert. Wir freuen uns auf dich!
+          en: Our calendar lists every date, everything happening at and around SchloR. We
+            look forward to seeing you!
+        label:
+          de: Zum Kalender
+          en: To the calendar
+        href: /kalender/
+  - slug: ueber-uns
+    layout: article
+    title:
+      de: Über uns
+      en: About us
+    slots:
+      body:
+        de: >-
+          ## Unsere Geschichte
+
+
+          »Schöner leben« (SchloR) ist ein Zusammenschluss von Aktivist*innen
+          mit einer klaren Vision: Langfristig abgesicherte und leistbare Räume
+          für ein solidarisches, selbstverwaltetes und gemeinschaftliches
+          Arbeiten und Wohnen in Wien zu schaffen. 2015 haben wir begonnen
+          diesem Traum zu folgen. Es wurde konkret: Gemeinsam wurden erste
+          Schritte gegen hohe Mieten und Immobilienspekulation gesetzt.
+
+
+          ## Unser Erfolg
+
+
+          Dank der Unterstützung vieler Menschen, einer klugen
+          Organisationsstruktur und innovativer Finanzierung konnten wir im
+          Sommer 2019 ein 3.100m² großes Grundstück in Wien-Simmering für
+          solidarisches Wohnen und Arbeiten kaufen. Ab 2020 begannen die Um- und
+          Neubauarbeiten auf dem Gelände einer ehemaligen Großtischlerei. So
+          konnte 2021 unser Betrieb [CRAP](/crap/) seine kreativen Räume
+          eröffnen. 2023 war es schließlich so weit und auch unsere
+          Trainingshalle [TRAP](https://www.circus-trap.org/) für
+          zeitgenössischen Zirkus und andere Körperkünste konnte saniert
+          wiedereröffnet werden. Im Herbst 2023 konnte überdies die Kerngruppe
+          nach rund 10 Jahren Projektphase das [neue Wohnhaus](/betriebe/)
+          beziehen.
+
+
+          ## Unsere Ziele
+
+
+          Wir setzen uns für die gemeinwohlorientierte Nutzung unseres
+          Grundstücks ein. Unser Ziel ist solidarisches Wohnen und Wirtschaften
+          unter einem Dach. Wir streben nicht nach persönlichem Eigentum oder
+          hohen Gewinnen, so sind wir Mitglied von
+          [habiTAT](https://habitat.servus.at/), dem [Mietshäuser Syndikat in
+          Österreich](https://www.syndikat.org/de/). Als Teil dieser beiden
+          Dachverbände geht es uns nicht nur um ein schöneres Leben für uns,
+          sondern wir wollen einen Beitrag für ein gutes Leben für alle leisten!
+
+
+          ## Mehr erfahren
+
+
+          - [Wer wir sind](/wer-wir-sind/)
+
+          - [Organisation](/organisation/)
+
+          - [Rechtsstruktur](/rechtsstruktur/)
+
+          - [Finanzierung](/finanzierung/)
+        en: >-
+          ## Our history
+
+
+          »Schöner leben« (SchloR) is a coming together of activists with a
+          clear vision: to create long-term secure and affordable spaces for
+          solidarity-based, self-organised and communal work and living in
+          Vienna. In 2015 we began to follow this dream. It became concrete:
+          together we took the first steps against high rents and property
+          speculation.
+
+
+          ## Our success
+
+
+          Thanks to the support of many people, a clever organisational
+          structure and innovative financing, we were able to buy a 3,100m² plot
+          in Vienna-Simmering for solidarity-based living and working in summer
+          2019. From 2020 the conversion and new building work began on the site
+          of a former large joinery. In 2021 our business [CRAP](/crap/) was
+          able to open its creative spaces. In 2023 the time had come and our
+          [TRAP](https://www.circus-trap.org/) training hall for contemporary
+          circus and other body arts reopened after renovation. In autumn 2023
+          the core group was also able to move into the [new residential
+          building](/betriebe/) after around 10 years of project phase.
+
+
+          ## Our goals
+
+
+          We work for the common-good use of our plot. Our goal is
+          solidarity-based living and working under one roof. We do not strive
+          for personal property or high profits, which is why we are a member of
+          [habiTAT](https://habitat.servus.at/) and the [Mietshäuser Syndikat in
+          Austria](https://www.syndikat.org/de/). As part of these two umbrella
+          organisations it is not only about a better life for us, but we want
+          to contribute to a good life for all!
+
+
+          ## Find out more
+
+
+          - [Who we are](/wer-wir-sind/)
+
+          - [Organisation](/organisation/)
+
+          - [Legal structure](/rechtsstruktur/)
+
+          - [Financing](/finanzierung/)
+  - slug: wer-wir-sind
+    layout: article
+    title:
+      de: Wer wir sind
+      en: Who we are
+    slots:
+      body:
+        de: >-
+          SchloR ist als **Verein** organisiert und besteht im Moment aus 21
+          Menschen im Alter von Mitte 20 bis Mitte 40. Wir sind Menschen mit
+          unterschiedlichen Hintergründen, die sich zusammengefunden haben, um
+          ein kollektives Arbeits-, Wohn-, und Kulturprojekt in Wien zu
+          realisieren. Wir kommen aus verschiedenen Bereichen, darunter
+          Handwerk, Kunst, Medizin, Biologie, Pädagogik, Architektur,
+          Wissenschaft, Sozialarbeit und vieles mehr.
+
+
+          Unser gemeinsames **Selbstverständnis** beruht auf der Idee des
+          Nutzungseigentums statt Privateigentums:
+
+          Selbstverwaltet bedeutet, dass wir uns selbst organisieren und unsere
+          Räume gemeinsam gestalten. Das Mitmachen ist nach den Prinzipien
+          unseres Syndikats ohne finanzielle Eigenmittel – und damit ohne
+          finanzielle Einstiegshürde – möglich. Menschen können somit unabhängig
+          von ihrem sozialen Status Teil des Kultur- und Wohnprojekts werden.
+
+
+          ![Die Kerngruppe im März
+          2020](/media/schlor-kerngruppe-gruppenfoto-wiese-1400.webp)
+        en: >-
+          SchloR is organised as an **association** and currently consists of 21
+          people aged from their mid-twenties to their mid-forties. We are
+          people with different backgrounds who have come together to realise a
+          collective work, housing and culture project in Vienna. We come from
+          various fields, among them craft, art, medicine, biology, education,
+          architecture, science and social work.
+
+
+          Our shared **self-understanding** rests on the idea of use ownership
+          instead of private ownership:
+
+          Self-organised means that we organise ourselves and shape our spaces
+          together. Taking part is possible according to the principles of our
+          syndicate without any equity – and therefore without a financial
+          hurdle. People can thus become part of the culture and housing project
+          regardless of their social status.
+
+
+          ![The core group in March
+          2020](/media/schlor-kerngruppe-gruppenfoto-wiese-1400.webp)
+  - slug: organisation
+    layout: article
+    title:
+      de: Organisation
+      en: Organisation
+    slots:
+      body:
+        de: >-
+          SchloR ist als **Verein** organisiert und basiert weitgehend auf
+          Selbstorganisation der Bewohner*innen.
+
+
+          **Selbstorganisation** bedeutet für uns das Teilen von
+          Verantwortlichkeiten, Ideen, Wissen und Fähigkeiten, um soziale und
+          solidarische Beziehungen zu schaffen. Maßgebliche Entscheidungen über
+          das Zusammenleben und die Verwaltung des Hauses werden in regelmäßigen
+          Plena gemeinsam getroffen. Ein Hierarchieverhältnis zu eine*m
+          Vermieter*in gibt es somit nicht.
+
+
+          Unser **Ziel** ist es, den verfügbaren Raum nach den Bedürfnissen der
+          Bewohner*innen zu gestalten, gemeinsam zu beleben und unser
+          Hausprojekt zu einem lebendigen Teil der Nachbarschaft in Simmering zu
+          machen.
+        en: >-
+          SchloR is organised as an **association** and is based largely on the
+          self-organisation of its residents.
+
+
+          For us, **self-organisation** means sharing responsibilities, ideas,
+          knowledge and skills in order to build social and solidarity-based
+          relationships. Key decisions about living together and running the
+          house are taken together in regular plenary meetings. There is
+          therefore no hierarchy towards a landlord.
+
+
+          Our **goal** is to shape the available space according to the needs of
+          the residents, to bring it to life together and to make our housing
+          project a lively part of the neighbourhood in Simmering.
+  - slug: rechtsstruktur
+    layout: article
+    title:
+      de: Rechtsstruktur
+      en: Legal structure
+    slots:
+      body:
+        de: >-
+          Wohnen ist keine Ware. Wir setzen uns gegen Immobilienspekulation ein.
+          Es war unser Ziel, langfristig bezahlbaren und selbstverwalteten Wohn-
+          und Projektraum in Wien zu schaffen. Deshalb funktioniert SchloR nach
+          dem Modell des [Mietshäuser Syndikats](https://www.syndikat.org/de/)
+          bzw. des österreichischen Schwesterverbundes
+          [habiTAT](https://habitat.servus.at/).
+
+
+          Als SchloR sind wir Teil beider Dachverbünde. Diese …
+
+
+          - beraten selbstorganisierte Hausprojekte, die sich für das
+          Syndikatsmodell interessieren
+
+          - beteiligen sich an Projekten, damit diese dem Immobilienmarkt
+          entzogen werden
+
+          - helfen mit Know How bei der Projektfinanzierung und initiieren neue
+          Projekte
+
+
+          ## Unser Syndikats-Modell im Detail
+
+
+          **Selbstorganisiert wohnen, solidarisch wirtschaften im
+          Gemeineigentum** Unser Syndikats-Modell ist eine Weiterentwicklung des
+          Genossenschaftsgedankens. So wird bei uns die Nutzung vom Eigentum
+          getrennt. Das Grundstückseigentum wird im Netzwerk verteilt. Das
+          bedeutet konkret, alle beteiligten Projekte sind über den gemeinsamen
+          Dachverein [habiTAT](https://habitat.servus.at/) Miteigentümer*innen
+          aller Immobilien im gemeinsamen Netzwerk. Der Verein der jeweiligen
+          Bewohner*innen einer Immobilie darf dabei jedoch weiterhin 100% über
+          die Nutzung des Grundstücks entscheiden. Gemeinsam sind beide Vereine
+          (Bewohner*innen und habiTAT) Gesellschafter einer GmbH für den Besitz
+          jeder einzelnen Immobilie. Ein Verkauf des Grundstücks oder Profite
+          mit der Miete zu machen, sind dabei nicht vorgesehen.
+
+
+          **Soziale Niederschwelligkeit** Im Gegensatz zu einer herkömmlichen
+          Genossenschaft brauchen Bewohner*innen in unserem Syndikats-Modell
+          keine finanziellen Eigenmittel einzubringen. Wir finanzieren die
+          Eigenmittel über [Direktkredite](/direktkredite/). Dies gewährleistet
+          eine soziale Niederschwelligkeit.
+
+
+          **Miete ohne Profite** Nutzer*innen müssen – wie sonst auch üblich –
+          Miete zahlen. Da im Syndikat keine Profite gemacht werden dürfen, ist
+          diese jedoch besonders niedrig. Ein Teil der Miete aller Nutzer*innen
+          fließt in einen gemeinsamen Solidarfonds aller beteiligten
+          habiTAT-Projekte. Darüber werden in Zukunft neue Projekte angekauft
+          und finanziell unterstützt.
+
+
+          ![](/media/gha-habitat-prinzip-schaubild-1400.webp)
+        en: >-
+          Living is not a commodity. We work against property speculation. It
+          was our goal to create affordable and self-organised housing and
+          project space in Vienna in the long term. That is why SchloR works on
+          the model of the [Mietshäuser Syndikat](https://www.syndikat.org/de/)
+          and its Austrian sister network [habiTAT](https://habitat.servus.at/).
+
+
+          As SchloR we are part of both umbrella organisations. They …
+
+
+          - advise self-organised housing projects that are interested in the
+          syndicate model
+
+          - take part in projects so that they are withdrawn from the property
+          market
+
+          - help with know-how in project financing and initiate new projects
+
+
+          ## Our syndicate model in detail
+
+
+          **Self-organised living, solidarity-based economy in common
+          ownership** Our syndicate model is a further development of the
+          cooperative idea. With us, use is separated from ownership. Ownership
+          of the land is spread across the network. Concretely, all
+          participating projects are co-owners of all properties in the network
+          through the joint umbrella association
+          [habiTAT](https://habitat.servus.at/). The association of the
+          residents of a property may still decide 100% about the use of the
+          plot. Together both associations (residents and habiTAT) are partners
+          in a limited company for the ownership of each property. Selling the
+          plot or making profits with the rent is not intended.
+
+
+          **Socially low-threshold** Unlike a conventional cooperative,
+          residents in our syndicate model do not need to contribute equity. We
+          finance the equity through [direct loans](/direktkredite/). This
+          guarantees social low-threshold access.
+
+
+          **Rent without profits** Users have to pay rent, as usual. Since no
+          profits may be made in the syndicate, this rent is particularly low.
+          Part of the rent of all users goes into a joint solidarity fund of all
+          participating habiTAT projects. In future, new projects will be bought
+          and supported financially from it.
+
+
+          ![](/media/gha-habitat-prinzip-schaubild-1400.webp)
+  - slug: finanzierung
+    layout: article
+    title:
+      de: Finanzierung
+      en: Financing
+    slots:
+      body:
+        de: >-
+          Unser Finanzierungsmodell orientiert sich am habiTAT bzw. Mietshäuser
+          Syndikat. Damit wurden in den letzten 40 Jahren rund 200 erfolgreiche
+          Hausprojekte in Österreich und Deutschland umgesetzt. Die Finanzierung
+          wird dabei über eine Mischung aus Privat- und Bankdarlehen gestellt.
+          Der Eigenkapitalanteil für den Kauf und Umbau einer Immobilie wird
+          durch **Direktkredite** – in Österreich Privatdarlehen – aufgebracht.
+          Diese kleinen Kredite bleiben zeitlich unterschiedlich lange im
+          Projekt, können von Kreditgeber*innen jederzeit gekündigt und
+          zurückgefordert werden.
+
+
+          Das Prinzip wird in der folgenden Grafik kurz erklärt:
+
+
+          ![](/media/gha-habitat-prinzip-schaubild-1400.webp)
+
+
+          **Finanzierungsbedarf**
+
+
+          Unser Finanzierungsmodell liegt bei etwa **6 Millionen Euro**. Von den
+          Gesamtkosten haben wir – mit der Hilfe von über 400 Unterstützer*innen
+          – über die Hälfte mittels Direktkrediten aufgebracht. Etwa 1,3
+          Millionen Euro hat uns der Ankauf unseres Grundstücks inklusive
+          Nebenkosten gekostet. Diesen Ankauf konnten wir also zur Gänze über
+          Direktkredite finanzieren. Die restlichen 4,7 Millionen Euro habe wir
+          für Adaptierung, Um- und Neubau verwendet. Die Berliner Stiftung
+          [»Umverteilen! Stiftung für eine, solidarische
+          Welt.«](https://www.umverteilen.de/) unterstützt uns mit einem Kredit
+          über 2,5 Millionen.
+
+
+          Du interessierst dich für die Unterstützung des Projekts via
+          Direktkredit? [Hier](/direktkredite/) findest du alle Informationen!
+        en: >-
+          Our financing model follows the habiTAT and Mietshäuser Syndikat.
+          Around 200 successful housing projects have been realised in Austria
+          and Germany with it over the last 40 years. The financing is a mixture
+          of private and bank loans. The equity for buying and converting a
+          property is raised through **direct loans** – private loans in
+          Austria. These small loans stay in the project for different lengths
+          of time and can be cancelled and reclaimed by the lenders at any time.
+
+
+          The principle is explained briefly in the following graphic:
+
+
+          ![](/media/gha-habitat-prinzip-schaubild-1400.webp)
+
+
+          **Financing need**
+
+
+          Our financing model comes to about **6 million euros**. Of the total
+          costs we have raised more than half through direct loans – with the
+          help of over 400 supporters. The purchase of our plot including
+          ancillary costs cost us about 1.3 million euros. We were able to
+          finance this purchase entirely through direct loans. We used the
+          remaining 4.7 million euros for adaptation, conversion and new
+          building. The Berlin foundation [»Umverteilen! Stiftung für eine,
+          solidarische Welt.«](https://www.umverteilen.de/) supports us with a
+          loan of 2.5 million.
+
+
+          Are you interested in supporting the project with a direct loan?
+          [Here](/direktkredite/) you find all the information!
+  - slug: grundstueck
+    layout: article
+    title:
+      de: Unser Grundstück in der Rappachgasse
+      en: Our plot in the Rappachgasse
+    slots:
+      body:
+        de: >-
+          Im Juni 2019 haben wir uns mit Unterstützung von zahlreichen
+          [Direktkreditgeber*innen](/direktkredite/) unseren Traum verwirklicht
+          und ein ehemaliges Zirkustrainingsgelände gekauft. Das Grundstück
+          befindet sich in Wien Simmering in der Rappachgasse 26.
+
+
+          Die Widmung des Grundstücks als **Betriebsbaugebiet** bietet uns die
+          Möglichkeit, künstlerisch, handwerklich, sportlich und kulturell tätig
+          zu sein.
+
+
+          Auf dem rund **3100m² großen Grundstück** gibt es:
+
+
+          - einen 614m² Wohnbereich
+
+          - eine 500m² große Turn- und Mehrzweckhalle
+
+          - 500m² für Kunst-, Kultur-, Werkstätten
+
+          - einen Alttrakt
+
+
+          ## Mehr erfahren
+
+
+          - [Projektbereiche](/betriebe/)
+        en: >-
+          In June 2019, with the support of numerous [direct
+          lenders](/direktkredite/), we realised our dream and bought a former
+          circus training site. The plot is in Vienna Simmering, Rappachgasse
+          26.
+
+
+          The zoning of the plot as a **business building area** gives us the
+          possibility to work artistically, in crafts, in sports and culturally.
+
+
+          On the roughly **3100m² large plot** there are:
+
+
+          - a 614m² residential area
+
+          - a 500m² gym and multi-purpose hall
+
+          - 500m² for art, culture and workshops
+
+          - an old building wing
+
+
+          ## Find out more
+
+
+          - [Businesses](/betriebe/)
+  - slug: betriebe
+    layout: article
+    title:
+      de: Betriebe
+      en: Businesses
+    slots:
+      body:
+        de: >-
+          Unser Projekt gliedert sich in folgende Betriebe:
+
+
+          - Creatives@Rappachgasse (CRAP)
+
+          - Trainingszentrum Rappachgasse (TRAP)
+
+          - Betriebswohnungen (SchloR)
+
+
+          ## Creatives@ Rappachgasse (CRAP)
+
+
+          bedeutet wir stellen Flächen zur Verfügung, die gewerblich und für
+          kreative Zwecke genützt werden können:
+
+
+          - Ateliers
+
+          - Proberäume und Tonstudio
+
+          - Seminarraum
+
+          - Veranstaltungsraum
+
+          - Werkstatt
+
+
+          Weitere Informationen zu CRAP und wie du die einzelnen Räume nützen
+          kannst, findest du [**hier.**](/crap/)
+
+
+          ![](/media/feminismus-gebaeude.jpg)
+
+
+          ## Trainingszentrum Rappachgasse (TRAP)
+
+
+          Das Herzstück von **TRAP** ist die sanierte 500m² große Halle. Diese
+          mietet „TRAP – Verein zur Förderung des zeitgenössischen Zirkus, der
+          Artistik und der darstellenden Künste“ und wird im Zuge dessen von
+          unterschiedlichen Künstler*innen und Gruppen für zirzensische und
+          andere Bewegungskünste rege genutzt. Es handelt sich um nicht weniger
+          als Wiens erstes Zirkuszentrum! Weitere Informationen zu TRAP findest
+          du [hier](https://www.circus-trap.org/).
+
+
+          Die umfassende Sanierung der TRAP-Halle wurde aus Mitteln des [Klima-
+          und Energiefonds](https://www.klimafonds.gv.at/) gefördert und im
+          Rahmen des Programms „klimafitte Kulturbetriebe“ durchgeführt.
+
+
+          ## Betriebswohnungen (SchloR)
+
+
+          Unser **Wohnbereich (SchloR)** besteht aus:
+
+
+          - 3-Zimmer-Betriebswohnung (80m²)
+
+          - Neubau Wohntrakt (614m²) mit drei Betriebswohnungen (für ca. 15
+          Personen)
+
+          - Wagenplatz für drei Bauwägen bzw. LKWs
+
+
+          Alle Betriebswohnungen sind als Wohngemeinschaften (WGs) konzipiert,
+          um ein gemeinschaftliches und interaktives Wohnen zu schaffen.
+        en: >-
+          Our project is made up of the following businesses:
+
+
+          - Creatives@Rappachgasse (CRAP)
+
+          - Training centre Rappachgasse (TRAP)
+
+          - Business flats (SchloR)
+
+
+          ## Creatives@ Rappachgasse (CRAP)
+
+
+          means that we provide spaces that can be used commercially and for
+          creative purposes:
+
+
+          - Ateliers
+
+          - Rehearsal rooms and recording studio
+
+          - Seminar room
+
+          - Event room
+
+          - Workshop
+
+
+          Further information on CRAP and how you can use the individual rooms
+          is [**here.**](/crap/)
+
+
+          ![](/media/feminismus-gebaeude.jpg)
+
+
+          ## Training centre Rappachgasse (TRAP)
+
+
+          The heart of **TRAP** is the renovated 500m² hall. It is rented by
+          „TRAP – Verein zur Förderung des zeitgenössischen Zirkus, der Artistik
+          und der darstellenden Künste“ and is used intensively by various
+          artists and groups for circus and other movement arts. It is nothing
+          less than Vienna's first circus centre! Further information on TRAP is
+          [here](https://www.circus-trap.org/).
+
+
+          The comprehensive renovation of the TRAP hall was funded by the
+          [Climate and Energy Fund](https://www.klimafonds.gv.at/) and carried
+          out within the programme „klimafitte Kulturbetriebe“.
+
+
+          ## Business flats (SchloR)
+
+
+          Our **residential area (SchloR)** consists of:
+
+
+          - a 3-room business flat (80m²)
+
+          - a new residential wing (614m²) with three business flats (for about
+          15 people)
+
+          - a wagon site for three construction wagons or lorries
+
+
+          All business flats are designed as shared flats (WGs) in order to
+          create communal and interactive living.
+  - slug: mitmachen
+    layout: article
+    title:
+      de: Mitmachen
+      en: Get involved
+    slots:
+      body:
+        de: >-
+          Es gibt viele Möglichkeiten, wie du dich bei SchloR einbringen kannst.
+          [Direktkredite](/direktkredite/) sind immer wichtig, da dieses Geld
+          direkt für den Kauf und die Instandhaltung des Wohnprojekts verwendet
+          wird. So brauchen wir auch immer wieder neue Kredite, um die
+          bestehenden abzulösen und das Projekt am Laufen zu halten.
+
+
+          Wenn dir das nötige Kleingeld dazu fehlt, kannst du dich auch anders
+          einbringen. SchloR braucht viele Unterstützer*innen, die dabei helfen,
+          unser Projekt bekannt zu machen. Teile uns auf deinen
+          Social-Media-Kanälen und erzähle Freund*innen und Familie von uns.
+
+
+          Wenn du dich kreativ betätigen magst, sind unsere beiden Initiativen:
+          [**Creatives@Rappachgasse (CRAP)**](/crap/) und [**Trainingszentrum
+          Rappachgasse (TRAP)**](https://www.circus-trap.org/) mögliche
+          Anlaufstellen für dich! Und unter der Rubrik Wohnen erfährst du, ob
+          wir gerade auf der Suche nach neuen Mitbewohner*innen sind.
+
+
+          **Wir freuen uns über deine Unterstützung und Solidarität!**
+        en: >-
+          There are many ways to get involved with SchloR. [Direct
+          loans](/direktkredite/) are always important, because this money is
+          used directly for buying and maintaining the housing project. That is
+          why we repeatedly need new loans to repay existing ones and to keep
+          the project running.
+
+
+          If you lack the necessary spare cash, you can also get involved in
+          other ways. SchloR needs many supporters who help to make our project
+          known. Share us on your social media channels and tell friends and
+          family about us.
+
+
+          If you would like to be creative, our two initiatives –
+          [**Creatives@Rappachgasse (CRAP)**](/crap/) and [**Training centre
+          Rappachgasse (TRAP)**](https://www.circus-trap.org/) – are possible
+          places to start! And under the heading housing you can find out
+          whether we are currently looking for new flatmates.
+
+
+          **We look forward to your support and solidarity!**
+  - slug: direktkredite
+    layout: article
+    title:
+      de: Direktkredite
+      en: Direct loans
+    slots:
+      body:
+        de: >-
+          ## SchloR jetzt unterstützen!
+
+
+          **Lieber 1000 Freund*innen im Rücken als eine Bank im Nacken…**
+
+
+          …lautet unser Motto. Du möchtest dein Geld in einem sinnvollen Projekt
+          anlegen und dabei auch Zinsen bekommen? Kein Problem! Bei SchloR
+          werden laufend Direktkreditgeber*innen gesucht.
+
+
+          Das bringt folgende Vorteile:
+
+
+          - Du kannst den Zinssatz zwischen 0% bis 1,5% frei wählen
+
+          - Keine Fixe Laufzeiten - der Direktkredit ist jederzeit kündbar
+          (Rückzahlungsfrist max. 6 Monate)
+
+          - Direktkredite kannst du ab €500 und bis zu €50.000 geben
+
+          - Du bekommst regelmäßige Informationen über die Entwicklung des
+          Projekts
+
+          - Du kannst jederzeit vor Ort sehen, wo dein Geld steckt und was damit
+          geschieht
+
+          - Du setzt dein Geld für soziale Zwecke ein und nicht für
+          Bankinteressen
+
+
+          Möchtest du uns mit einem Direktkredit unterstützen oder einfach mehr
+          Informationen erhalten? Wir senden sie dir gerne!
+
+
+          Du kannst uns aber auch gerne per Email an
+          [direktkredit@schlor.org](mailto:direktkredit@schlor.org) schreiben.
+
+
+          ---
+
+
+          ## FAQs Direktkredite
+
+
+          **Was ist ein Direktkredit?**
+
+
+          Bankkreditzinsen treiben die Mieten in die Höhe. Zudem stellt die Bank
+          in der Regel nur einen Teil der Investitionkosten zur Verfügung und
+          setzt voraus, dass der andere Teil als Eigenkapital vorhanden ist. Als
+          Ausweg bietet sich eine Art Abkürzung an – der Direktkredit. Damit
+          kannst du deine Ersparnisse direkt bei unserer SchloR GmbH anlegen,
+          ohne Umweg über eine Bank. Eine ausreichende Zahl von Direktkrediten
+          hält die Mieten auf einem erträglichen Niveau, da sie im
+          Finanzierungs- und Nutzungsplan eine zinsgünstige Alternative zu
+          teuren Bankkrediten darstellen.
+
+
+          **Was hast du davon?**
+
+
+          Was wir bieten können, ist die Gewissheit, dass dein Geld für einen
+          sozialen Zweck statt für eine Bank „arbeitet“. Wir spekulieren nicht
+          mit Wohn- und Gewerberaum, sondern stellen ihn zu erschwinglichen
+          Preisen zur Verfügung. Bei uns kannst du überdies jederzeit
+          vorbeischaun, um zu sehen, was dein Geld gerade macht.
+
+
+          **Welche Konditionen gibt es?**
+
+
+          Du kannst uns einen Kredit zwischen 500€ und 50.000€ zur Verfügung
+          stellen. Kredite unter 500€ sind wegen des Verwaltungsaufwands
+          ungünstig. Die Zinsen können von 0 bis 1,5% frei gewählt werden, das
+          ist mehr als derzeit durch eine Anlage in Sparbüchern oder
+          Tagesgeldkonten möglich ist. Die Zinsen bleiben stehen und werden am
+          Ende der Laufzeit ausbezahlt.
+
+
+          **Welche Kündigungsfrist und Laufzeit gibt es?**
+
+
+          Das Darlehen ist jederzeit mittels schriftlicher Aufforderung
+          rückforderbar. Danach wird der Betrag innerhalb einer sechsmonatigen
+          Kündigungsfrist auf das im Darlehensvertrag angegebene Konto
+          zurückbezahlt. Der ständige Austausch von auslaufenden Darlehen ist
+          ein Kern unseres Modells.
+
+
+          **Wieviel Sicherheit gibt es?**
+
+
+          Für den Fall eines ökonomischen Engpasses des Projekts können
+          Direktkredite nicht sofort zurückgezahlt werden, wenn also dadurch das
+          Projekt bedroht und zahlungsunfähig gemacht werden würde. Gesetzlich
+          werden dabei private Kreditgeber*innen im Fall einer Insolvenz
+          nachrangig bedient. Das bedeutet, dass zuerst andere Gläubiger, in dem
+          Fall die Bank, ihr Geld zurück bekommen würden. Jedoch übersteigen die
+          Gesamtschulden den Wert des Hauses nicht. Somit steht den Schulden ein
+          realer Wert gegenüber und sorgt dadurch für eine Sicherheit.
+          Zusätzlich profitieren wir durch den Erfahrungstransfer des großen
+          Kooperationsnetzwerks unseres Hausprojekts:
+
+
+          **Wie realistisch ist eure Finanzplanung?**
+
+
+          Unser Finanzierungsplan wurde in enger Zusammenarbeit mit Expert*innen
+          des Mietshäuser Syndikats erstellt und von den Projektinitiativen des
+          HabiTats, sowie von einer Bank geprüft. Die Kalkulationen sind solide
+          und berücksichtigen Instandhaltungskosten, Mietausfälle und die
+          realistische Ertragskraft des Wohnprojektes. Diese ergibt sich aus den
+          Mieteinnahmen, die das Fundament zur Tilgung der Kredite bilden
+          werden. Mit zunehmender Tilgung sinkt die Verschuldung, entsprechend
+          erhöht sich die Stabilität.
+
+
+          **Wie kann ich sehen, was mit meinem Geld passiert?**
+
+
+          Du kannst jederzeit vor Ort sehen, wo dein Geld steckt und was damit
+          geschieht. Du bekommst regelmäßige Informationen über die Entwicklung
+          des Projekts. So bleibt die Verwendung deiner Geldanlage transparent.
+
+
+          **Wie werde ich von euch als Anleger_in informiert?**
+
+
+          Jeweils nach dem Jahreswechsel erhältst du deinen Kontoausszug. Wir
+          informieren dich über die Entwicklung des Wohnprojektes und laden dich
+          zu unseren Veranstaltungen und Festen ein.
+
+
+          **Kann ich auch aus Deutschland einen Direktkredit geben?**
+
+
+          Wir nehmen Vermögensanlagen von Menschen, die uns aus Deutschland aus
+          einen Direktkredit gewähren möchten, entgegen solange innerhalb von 12
+          Monaten ein Gesamtwert von 100.000€ pro Zinssatz nicht überschritten
+          wird. Im Rahmen des deutschen Rechts bzw. gemäß dem
+          Vermögensanlagengesetz sind wir demnach mit diesen Einschränkungen
+          nicht prospektpflichtig.
+        en: >-
+          ## Support SchloR now!
+
+
+          **Better 1000 friends behind us than a bank on our back…**
+
+
+          …is our motto. Would you like to invest your money in a meaningful
+          project and earn interest at the same time? No problem! SchloR is
+          always looking for direct lenders.
+
+
+          This brings the following advantages:
+
+
+          - You can freely choose the interest rate between 0% and 1.5%
+
+          - No fixed terms – the direct loan can be cancelled at any time
+          (repayment period max. 6 months)
+
+          - You can give direct loans from €500 up to €50,000
+
+          - You receive regular information about the development of the project
+
+          - You can see on site at any time where your money is and what happens
+          with it
+
+          - You use your money for social purposes and not for bank interests
+
+
+          Would you like to support us with a direct loan or simply receive more
+          information? We are happy to send it to you!
+
+
+          You can also write to us by email at
+          [direktkredit@schlor.org](mailto:direktkredit@schlor.org).
+
+
+          ---
+
+
+          ## FAQs direct loans
+
+
+          **What is a direct loan?**
+
+
+          Bank loan interest drives rents up. In addition, the bank usually
+          provides only part of the investment costs and requires the other part
+          to be available as equity. One way out is a kind of short cut – the
+          direct loan. With it you can invest your savings directly in our
+          SchloR GmbH, without going through a bank. A sufficient number of
+          direct loans keeps rents at a bearable level, since in the financing
+          and use plan they are a low-interest alternative to expensive bank
+          loans.
+
+
+          **What do you get out of it?**
+
+
+          What we can offer is the certainty that your money "works" for a
+          social purpose instead of for a bank. We do not speculate with
+          residential and commercial space but provide it at affordable prices.
+          You can also drop by at any time to see what your money is doing.
+
+
+          **What conditions are there?**
+
+
+          You can provide us with a loan between €500 and €50,000. Loans under
+          €500 are unfavourable because of the administrative effort. The
+          interest can be freely chosen between 0 and 1.5%, which is more than
+          is currently possible with savings books or overnight money accounts.
+          The interest remains and is paid out at the end of the term.
+
+
+          **What notice period and term are there?**
+
+
+          The loan can be reclaimed at any time by written request. The amount
+          is then repaid within a six-month notice period to the account stated
+          in the loan agreement. The constant exchange of expiring loans is a
+          core part of our model.
+
+
+          **How much security is there?**
+
+
+          In the event of an economic bottleneck of the project, direct loans
+          cannot be repaid immediately if this would threaten the project and
+          make it insolvent. By law, private lenders are subordinated in the
+          event of insolvency. This means that other creditors, in this case the
+          bank, would get their money back first. However, the total debt does
+          not exceed the value of the house. The debt thus faces a real value,
+          which provides security. In addition, we benefit from the transfer of
+          experience of the large cooperation network of our housing project:
+
+
+          **How realistic is your financial planning?**
+
+
+          Our financing plan was drawn up in close cooperation with experts of
+          the Mietshäuser Syndikat and checked by the project initiatives of
+          habiTAT as well as by a bank. The calculations are solid and take
+          maintenance costs, rent losses and the realistic earning power of the
+          housing project into account. This arises from the rental income,
+          which will form the foundation for repaying the loans. As repayment
+          increases, debt falls and stability rises accordingly.
+
+
+          **How can I see what happens with my money?**
+
+
+          You can see on site at any time where your money is and what happens
+          with it. You receive regular information about the development of the
+          project. This keeps the use of your investment transparent.
+
+
+          **How am I informed as an investor?**
+
+
+          After each turn of the year you receive your account statement. We
+          inform you about the development of the housing project and invite you
+          to our events and parties.
+
+
+          **Can I also give a direct loan from Germany?**
+
+
+          We accept investments from people who wish to grant us a direct loan
+          from Germany as long as a total value of €100,000 per interest rate is
+          not exceeded within 12 months. Under German law and according to the
+          German Investment Products Act (Vermögensanlagengesetz) we are
+          therefore not subject to the prospectus requirement with these
+          restrictions.
+  - slug: kontakt
+    layout: article
+    title:
+      de: Kontakt
+      en: Contact
+    slots:
+      body:
+        de: >-
+          Du möchtest bei uns selber ein Event (Lesung, Party, Filmscreening…)
+          veranstalten oder bist einfach auf der Suche nach einem Raum für ein
+          Treffen deiner Gruppe? Dann nimm gerne mit uns Kontakt auf!
+
+
+          **Trainingshallennutzung:** [trap@schlor.org](mailto:trap@schlor.org)
+
+
+          **Raumnutzung:** [anfrage@schlor.org](mailto:anfrage@schlor.org)
+
+
+          **Sonstige Anfragen:** [contact@schlor.org](mailto:contact@schlor.org)
+
+
+          ## Social Media
+
+
+          - [Instagram](https://www.instagram.com/schlor_/)
+
+          - [Twitter](https://twitter.com/schlorrr)
+
+          - [Facebook](https://www.facebook.com/schlor.org/)
+
+
+          ## Postanschrift
+
+
+          **SchloR GmbH** (FN 486488z)
+
+
+          Rappachgasse 26, A-1110 Wien
+
+
+          Konto (Direktkredite):
+
+          IBAN: AT32 2011 1838 4416 0800
+
+          BIC: GIBAATWWXXX
+
+
+          **Verein zur Förderung kollektiven Wohnens und kreativer
+          Lebensvisionen** (ZVR 236108850)
+
+
+          Rappachgasse 26, A-1110 Wien
+
+
+          **Schlorina – Verein für Kultur-, Unterstützungs- und Bildungsarbeit**
+          (ZVR 1642359787)
+
+
+          Rappachgasse 26, A-1110 Wien
+        en: >-
+          Would you like to organise an event yourself with us (reading, party,
+          film screening…) or are you simply looking for a room for a meeting of
+          your group? Then get in touch with us!
+
+
+          **Training hall use:** [trap@schlor.org](mailto:trap@schlor.org)
+
+
+          **Room use:** [anfrage@schlor.org](mailto:anfrage@schlor.org)
+
+
+          **Other enquiries:** [contact@schlor.org](mailto:contact@schlor.org)
+
+
+          ## Social media
+
+
+          - [Instagram](https://www.instagram.com/schlor_/)
+
+          - [Twitter](https://twitter.com/schlorrr)
+
+          - [Facebook](https://www.facebook.com/schlor.org/)
+
+
+          ## Postal address
+
+
+          **SchloR GmbH** (FN 486488z)
+
+
+          Rappachgasse 26, A-1110 Wien
+
+
+          Account (direct loans):
+
+          IBAN: AT32 2011 1838 4416 0800
+
+          BIC: GIBAATWWXXX
+
+
+          **Verein zur Förderung kollektiven Wohnens und kreativer
+          Lebensvisionen** (ZVR 236108850)
+
+
+          Rappachgasse 26, A-1110 Wien
+
+
+          **Schlorina – Verein für Kultur-, Unterstützungs- und Bildungsarbeit**
+          (ZVR 1642359787)
+
+
+          Rappachgasse 26, A-1110 Wien
+  - slug: impressum
+    layout: article
+    title:
+      de: Impressum
+      en: Imprint
+    slots:
+      body:
+        de: |-
+          ## Medieninhaber, Herausgeber, Hersteller
+
+          **SchloR GmbH** (FN 486488z)
+
+          Rappachgasse 26, A-1110 Wien
+        en: |-
+          ## Media owner, publisher, producer
+
+          **SchloR GmbH** (FN 486488z)
+
+          Rappachgasse 26, A-1110 Wien
+places:
+  - slug: schlor
+    name:
+      de: SchloR, Rappachgasse 26
+      en: SchloR, Rappachgasse 26
+    address: Rappachgasse 26, 1110 Wien
+    onPremises: true

@@ -1,0 +1,224 @@
+layout: access
+title:
+  de: Barrierearmut
+  en: Accessibility information
+slots:
+  footer_logo: /media/umverteilen-logo.png
+  intro:
+    de: |-
+      Barrierearmut ist ein zentraler Teil von kultureller Teilhabe. Das Gelände in der Rappachgasse 26 sowie die Räume von CRAP und TRAP sind noch nicht vollständig barrierefrei. Mit Unterstützung von Expert:innen und durch Rückmeldungen von Besucher:innen arbeiten wir Schritt für Schritt daran, Hindernisse abzubauen und Zugänge zu erleichtern.
+
+      Auf dieser Seite findet ihr eine Übersicht über den aktuellen Stand – was möglich ist, welche Barrieren bestehen und wo Verbesserungen geplant sind. Wir möchten damit transparent machen, wie zugänglich unsere Räume aktuell sind und wo wir noch dazulernen.
+    en: |-
+      Accessibility is a central part of cultural participation. The site at Rappachgasse 26 and the rooms of CRAP and TRAP are not yet fully barrier-free. With the support of experts and through feedback from visitors, we work step by step to remove obstacles and make access easier.
+
+      On this page you will find an overview of the current situation – what is possible, which barriers exist and where improvements are planned. We want to be transparent about how accessible our rooms are at present and where we are still learning.
+  areas:
+    - entries: []
+      images:
+        - alt:
+            de: Zufahrtsstraße zur Rappachgasse 26 mit leichter Steigung und unebenem Asphalt.
+            en: Access road to Rappachgasse 26 with a slight slope and uneven asphalt.
+          src: /media/zufahrtstrasse-rappachgasse.jpg
+      intro:
+        de: |-
+          Die Zufahrtsstraße (Rappachgasse) ist in einem schlechten Zustand und hat eine spürbare Steigung. Der Weg zum Gelände kann daher für Menschen mit Mobilitätseinschränkungen herausfordernd sein.
+
+          Es gibt derzeit noch keine fix ausgewiesenen Behindertenparkplätze. Wir planen aber, mindestens 1–2 Parkplätze direkt beim Gelände einzurichten.
+        en: |-
+          The access road (Rappachgasse) is in poor condition and has a noticeable slope. The way to the site can therefore be challenging for people with limited mobility.
+
+          There are no permanently marked accessible parking spaces yet. We do plan to provide at least 1–2 parking spaces directly at the site.
+      title:
+        de: Zugang zur Rappachgasse 26
+        en: Access to Rappachgasse 26
+    - entries:
+        - body:
+            de: Die Türen sind sehr schwer. Hier sorgen wir auf Anfrage für Unterstützung durch unsere Kollektivmitglieder.
+            en: The doors are very heavy. On request we arrange support from members of our collective.
+          title:
+            de: Proberäume und Studio
+            en: Rehearsal rooms and studio
+        - body:
+            de: Die Türschwelle erschwert den Zugang. Eine Anpassung durch Gummikeile ist in Planung.
+            en: The threshold makes access difficult. An adjustment with rubber wedges is planned.
+          images:
+            - alt:
+                de: Türschwelle mit leichter Erhöhung zwischen Innenraum und gepflastertem Außenbereich.
+                en: Threshold with a slight rise between the interior and the paved outdoor area.
+              src: /media/werkstatt-innen.jpg
+            - alt:
+                de: Eingang mit niedriger Türschwelle und Doppeltür, Übergang vom Pflasterboden zum Innenraum.
+                en: Entrance with a low threshold and double door, transition from the paved floor to the interior.
+              src: /media/werkstatt-aussen.jpg
+          measures:
+            de: "Maße Türschwelle: Schwellenhöhe außen 2,8 cm / innen 2 cm, Türbreite 85 cm/186 cm (Doppeltür)"
+            en: "Threshold dimensions: height outside 2.8 cm / inside 2 cm, door width 85 cm/186 cm (double door)"
+          title:
+            de: Werkstatt
+            en: Workshop
+        - body:
+            de: |-
+              Die Türschwelle erschwert den Zugang. Eine Anpassung durch Gummikeile ist in Planung.
+
+              **Ton- und Lichttechnik** sind nicht barrierefrei erreichbar. Nach Absprache können Licht- und Tonpult zugänglich gemacht werden.
+
+              **Bar und Waschbecken** sind zu hoch für Rollstuhlnutzer:innen. Derzeit sind keine Anpassungen geplant.
+
+              **Bühnenzugang** ist derzeit nur über Stufen möglich. Eine Rampe (min. 200 kg Traglast, ca. 1,1 m breit) ist geplant.
+            en: |-
+              The threshold makes access difficult. An adjustment with rubber wedges is planned.
+
+              **Sound and lighting equipment** is not accessible. By arrangement the lighting and sound desk can be made accessible.
+
+              **The bar and washbasin** are too high for wheelchair users. No adjustments are planned at present.
+
+              **Stage access** is only possible via steps at the moment. A ramp (min. 200 kg load, about 1.1 m wide) is planned.
+          images:
+            - alt:
+                de: Türschwelle mit leichter Erhöhung zwischen Innenraum und gepflastertem Außenbereich.
+                en: Threshold with a slight rise between the interior and the paved outdoor area.
+              src: /media/veranstaltungsraum-innen.jpg
+            - alt:
+                de: Eingang mit niedriger Türschwelle, Übergang vom Pflasterboden zum Innenraum.
+                en: Entrance with a low threshold, transition from the paved floor to the interior.
+              src: /media/veranstaltungsraum-aussen.jpg
+          measures:
+            de: "Maße Türschwelle: Schwellenhöhe außen 2–2,3 cm / innen 1,8 cm, Türbreite 95 cm"
+            en: "Threshold dimensions: height outside 2–2.3 cm / inside 1.8 cm, door width 95 cm"
+          title:
+            de: Veranstaltungsraum
+            en: Event room
+        - body:
+            de: |-
+              Die Türschwelle erschwert den Zugang. Eine Anpassung durch Gummikeile ist in Planung.
+
+              Die Türe ist schwer zu öffnen – steht aber bei Veranstaltungen offen.
+            en: |-
+              The threshold makes access difficult. An adjustment with rubber wedges is planned.
+
+              The door is hard to open – but it stands open during events.
+          images:
+            - alt:
+                de: Türschwelle mit leichter Erhöhung zwischen Innenraum und gepflastertem Außenbereich.
+                en: Threshold with a slight rise between the interior and the paved outdoor area.
+              src: /media/eingang-zu-seminarraum-und-veranstaltungsraum-innen.jpg
+            - alt:
+                de: Eingang mit niedriger Türschwelle, Übergang vom Pflasterboden zum Innenraum.
+                en: Entrance with a low threshold, transition from the paved floor to the interior.
+              src: /media/eingang-zu-seminarraum-und-veranstaltungsraum.jpg
+          measures:
+            de: "Maße Türschwelle: Schwellenhöhe außen 3,3 cm / innen 1,5 cm, Türbreite 90 cm"
+            en: "Threshold dimensions: height outside 3.3 cm / inside 1.5 cm, door width 90 cm"
+          title:
+            de: Eingang zu Seminarraum und Veranstaltungsraum
+            en: Entrance to seminar room and event room
+        - body:
+            de: |-
+              Die Türschwelle erschwert den Zugang zur Terrasse. Eine Anpassung durch Gummikeile ist in Planung.
+
+              Die **Teeküche** ist momentan zu hoch für Rollstuhlnutzer:innen. Derzeit ist keine Anpassung geplant.
+            en: |-
+              The threshold makes access to the terrace difficult. An adjustment with rubber wedges is planned.
+
+              **The kitchenette** is currently too high for wheelchair users. No adjustment is planned at present.
+          images:
+            - alt:
+                de: Türschwelle mit leichter Erhöhung zwischen Innenraum und Seminarraumterrasse
+                en: Threshold with a slight rise between the interior and the seminar room terrace
+              src: /media/seminarraum-terrasse-innen.jpg
+            - alt:
+                de: Eingang mit niedriger Türschwelle, Übergang von der Seminarraumterrasse zum Innenraum.
+                en: Entrance with a low threshold, transition from the seminar room terrace to the interior.
+              src: /media/seminarraum-terrasse-aussen.jpg
+          measures:
+            de: "Maße Türschwelle: Schwellenhöhe außen 3,3 cm / innen 1,9 cm, Türbreite 85 cm/186 cm (Doppeltür)"
+            en: "Threshold dimensions: height outside 3.3 cm / inside 1.9 cm, door width 85 cm/186 cm (double door)"
+          title:
+            de: Seminarraum
+            en: Seminar room
+        - body:
+            de: Diese sind im ersten Stock und nur über eine Stiege zu erreichen. Aus Kostengründen ist derzeit kein Aufzug in Planung.
+            en: They are on the first floor and can only be reached via a staircase. For cost reasons no lift is planned at present.
+          title:
+            de: Ateliers
+            en: Studios
+      title:
+        de: CRAP
+        en: CRAP
+    - entries:
+        - body:
+            de: Der Vorplatz vor der Halle hat teilweise Schwellen zwischen Straße und Grundstück, die das Befahren erschweren können.
+            en: The forecourt in front of the hall has some thresholds between the street and the site that can make access difficult.
+          images:
+            - alt:
+                de: Vorplatz vor der Halle mit dem Übergang von der Straße zum Grundstück.
+                en: Forecourt in front of the hall with the transition from the street to the site.
+              src: /media/vorplatz-halle.jpg
+          title:
+            de: Vorplatz
+            en: Forecourt
+        - body:
+            de: Die Türschwelle erschwert den Zugang. Eine Anpassung durch Gummikeile ist in Planung.
+            en: The threshold makes access difficult. An adjustment with rubber wedges is planned.
+          images:
+            - alt:
+                de: Türschwelle mit leichter Erhöhung zwischen Innenraum und Außenbereich
+                en: Threshold with a slight rise between the interior and the outdoor area
+              src: /media/halleneingang-innen.jpg
+            - alt:
+                de: Eingang mit niedriger Türschwelle, Übergang vom Außenbereich zum Innenraum.
+                en: Entrance with a low threshold, transition from the outdoor area to the interior.
+              src: /media/halleneingang-aussen.jpg
+          measures:
+            de: "Maße Türschwelle: Schwellenhöhe außen 2,5 cm / innen 2,0 cm, Türbreite 105 cm"
+            en: "Threshold dimensions: height outside 2.5 cm / inside 2.0 cm, door width 105 cm"
+          title:
+            de: Haupteingang
+            en: Main entrance
+        - body:
+            de: Derzeit keine Sitzmöglichkeit und Haltegriffe. Haltegriffe werden demnächst angebracht und eine Sitzmöglichkeit zur Verfügung gestellt.
+            en: Currently no seating and no grab rails. Grab rails will be fitted soon and a seat will be provided.
+          title:
+            de: Dusche
+            en: Shower
+        - body:
+            de: Die Hakenleisten sind zu hoch. Niedrigere Haken werden demnächst angebracht.
+            en: The hooks are too high. Lower hooks will be fitted soon.
+          title:
+            de: Umkleiden
+            en: Changing rooms
+        - body:
+            de: Die Türschwelle erschwert den Zugang. Eine Anpassung durch Gummikeile ist in Planung.
+            en: The threshold makes access difficult. An adjustment with rubber wedges is planned.
+          title:
+            de: Flinta-Umkleidebereich
+            en: Flinta changing area
+      title:
+        de: TRAP
+        en: TRAP
+    - entries: []
+      intro:
+        de: |-
+          Bitte beachtet, dass viele Türen aktuell noch schwer zu öffnen sind. Wir versuchen, diese leichter einzustellen.
+
+          Bei Veranstaltungen bemühen wir uns, zusätzliche Hilfsmittel wie Rampen und Hilfspersonen bereitzustellen.
+
+          Wenn ihr spezifische Bedürfnisse habt (z. B. Unterstützung beim Öffnen von Türen oder Bedarf nach der mobilen Rampe), meldet euch bei uns, damit wir euch bestmöglich unterstützen können.
+
+          Wir wissen, dass noch vieles zu tun ist, und verstehen dieses Statement als Teil eines laufenden Prozesses. Barrierearmut ist für uns ein kontinuierliches Ziel.
+
+          Wenn ihr Fragen, Anregungen oder konkrete Bedürfnisse habt, meldet euch bitte bei uns per E-Mail an [contact@schlor.org](mailto:contact@schlor.org). Wir möchten dass alle die Räume gut nutzen können und freuen uns über Rückmeldungen!
+        en: |-
+          Please note that many doors are still hard to open at the moment. We are trying to adjust them to make them lighter.
+
+          At events we try to provide additional aids such as ramps and helpers.
+
+          If you have specific needs (e.g. help opening doors or the mobile ramp), please contact us so that we can support you as well as possible.
+
+          We know that much remains to be done and see this statement as part of an ongoing process. Accessibility is a continuous goal for us.
+
+          If you have questions, suggestions or concrete needs, please write to us at [contact@schlor.org](mailto:contact@schlor.org). We want everyone to be able to use the rooms well and we welcome feedback!
+      title:
+        de: Allgemeines
+        en: General

@@ -1,0 +1,34 @@
+layout: housing
+title:
+  de: Betriebswohnungen
+  en: Business flats
+slots:
+  footer_logo: /media/umverteilen-logo.png
+  intro:
+    de: "Unser **Wohnbereich (SchloR)** besteht aus:"
+    en: "Our **residential area (SchloR)** consists of:"
+  note:
+    de: Alle Betriebswohnungen sind als Wohngemeinschaften (WGs) konzipiert, um ein gemeinschaftliches und interaktives Wohnen zu schaffen. Das heißt es stehen keine einzelnen Wohnungen als Wohnraum zur Verfügung.
+    en: All business flats are designed as shared flats to create communal and interactive living. That means no individual flats are available as living space.
+  notice:
+    de: Zur Zeit sind keine Zimmer oder Standplätze bei uns frei. Wenn du am Laufenden bleiben möchtest, trage dich bitte in unseren [Newsletter](https://schlor.news.habidat.org/subscription/form) ein. Sobald ein Zimmer frei ist, kündigen wir es dort an.
+    en: At the moment no rooms or pitches are free. If you would like to stay up to date, please subscribe to our [newsletter](https://schlor.news.habidat.org/subscription/form). As soon as a room is free, we will announce it there.
+  units:
+    - text:
+        de: 80 m², im CRAP-Trakt
+        en: 80 m², in the CRAP wing
+      title:
+        de: 3-Zimmer-Betriebswohnung
+        en: Three-room business flat
+    - text:
+        de: 614 m² mit drei Betriebswohnungen (ca. 15 Personen)
+        en: 614 m² with three business flats (about 15 people)
+      title:
+        de: Neubau Wohntrakt
+        en: New residential building
+    - text:
+        de: für drei Bauwägen bzw. LKWs (der Platz wird im Frühjahr 2024 fertiggestellt)
+        en: for three construction trailers or lorries (the pitch will be finished in spring 2024)
+      title:
+        de: Wagenplatz
+        en: Vehicle pitch

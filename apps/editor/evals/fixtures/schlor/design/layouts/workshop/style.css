@@ -1,0 +1,11 @@
+/* Text and links on the teal block stay light. */
+.notice a {
+  color: var(--color-on-primary);
+  text-decoration-color: var(--color-on-primary);
+  font-weight: 600;
+}
+
+.prose-sm {
+  font-size: 0.95rem;
+  line-height: 1.65;
+}

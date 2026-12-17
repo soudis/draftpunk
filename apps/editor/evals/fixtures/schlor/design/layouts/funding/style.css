@@ -1,0 +1,16 @@
+/* Kleiner gesetzter Text in den FAQ-Karten, damit die Antworten die Fragen nicht überstrahlen. */
+.prose-sm {
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+
+/* Links auf der hellen Fläche bekommen eine rote Unterstreichung, damit sie sich vom Fließtext abheben. */
+.prose-sm a {
+  text-decoration-color: var(--color-red);
+}
+
+/* Im Kontaktkasten reicht Petrol auf der hellen Fläche nicht für den Kontrast: Navy mit roter Linie. */
+.contact-box .prose a {
+  color: var(--color-ink);
+  text-decoration-color: var(--color-red);
+}

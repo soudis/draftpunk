@@ -1,0 +1,23 @@
+layout: article
+title:
+  de: Impressum
+  en: Imprint
+slots:
+  body:
+    de: |-
+      ## Medieninhaber, Herausgeber, Hersteller
+
+      **SchloR GmbH** (FN 486488z)
+
+      Rappachgasse 26, A-1110 Wien
+
+      E-Mail: [contact@schlor.org](mailto:contact@schlor.org)
+    en: |-
+      ## Media owner, publisher, producer
+
+      **SchloR GmbH** (FN 486488z)
+
+      Rappachgasse 26, A-1110 Wien
+
+      Email: [contact@schlor.org](mailto:contact@schlor.org)
+  footer_logo: /media/umverteilen-logo.png

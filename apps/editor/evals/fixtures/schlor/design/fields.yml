@@ -1,0 +1,54 @@
+- id: categories
+  label:
+    de: Kategorien
+    en: Categories
+  show: true
+  multiple: true
+  options:
+    - id: beisl
+      label:
+        de: Café/Beisl
+        en: Café/pub
+    - id: ausstellung
+      label:
+        de: Ausstellung
+        en: Exhibition
+    - id: konzert
+      label:
+        de: Konzert
+        en: Concert
+    - id: zirkus
+      label:
+        de: Zirkus und Tanz
+        en: Circus and dance
+    - id: workshop
+      label:
+        de: Workshop
+        en: Workshop
+    - id: mitmachen
+      label:
+        de: Mitmachen
+        en: Hands-on
+    - id: fest
+      label:
+        de: Fest
+        en: Party
+- id: entry
+  label:
+    de: Eintritt
+    en: Admission
+  show: true
+  multiple: false
+  options:
+    - id: free
+      label:
+        de: Freier Eintritt
+        en: Free
+    - id: donation
+      label:
+        de: Spende
+        en: Donation
+    - id: ticket
+      label:
+        de: Ticket
+        en: Ticket

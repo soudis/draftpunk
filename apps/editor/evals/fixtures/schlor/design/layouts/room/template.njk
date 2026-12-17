@@ -1,0 +1,23 @@
+{% extends "shell.njk" %}
+{% block body %}
+<article class="mx-auto max-w-content px-6 py-12">
+  <header class="max-w-text">
+    <h1 class="text-3xl font-medium leading-tight text-heading md:text-4xl">{{ title }}</h1>
+    {% if date %}<p class="mt-3 text-sm uppercase tracking-wide text-muted">{{ date }}</p>{% endif %}
+  </header>
+  {% if slots.body %}<div class="prose mt-6 max-w-text">{{ slots.body }}</div>{% endif %}
+  {% if slots.images and slots.images.length %}
+  <ul class="mt-10 grid gap-6 sm:grid-cols-2">
+    {% for image in slots.images %}
+    <li>
+      <img class="w-full border border-border object-cover" src="{{ image.src }}" alt="{{ image.caption or '' }}">
+      {% if image.caption %}<p class="mt-2 text-sm text-muted">{{ image.caption }}</p>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if slots.email %}
+  <p class="mt-10"><a class="inline-block bg-primary px-5 py-2.5 font-semibold text-on-primary" href="mailto:{{ slots.email }}">{{ slots.email }}</a></p>
+  {% endif %}
+</article>
+{% endblock %}

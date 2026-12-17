@@ -1,0 +1,21 @@
+purpose: "A page that presents the businesses or branches of a project: an
+  introduction, then one block per business with a role, a name, text, key items
+  as chips, a picture and a link onward."
+slots:
+  intro: markdown
+  units:
+    type: list
+    of:
+      type: group
+      fields:
+        kicker: text
+        title: text
+        text: markdown
+        items:
+          type: list
+          of: text
+        note: markdown
+        href: link
+        link_label: text
+        image: image
+  footer_logo: image

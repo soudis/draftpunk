@@ -1,0 +1,31 @@
+layout: housing
+title:
+  de: Ateliers
+  en: Studios
+slots:
+  footer_logo: /media/umverteilen-logo.png
+  intro:
+    de: "CRAP verfügt über:"
+    en: "CRAP has:"
+  note:
+    de: Diese befinden sich alle im Obergeschoss des CRAP-Traktes. Alle Ateliers werden durch eine gemeinschaftliche Teeküche (20 m², voll ausgestattet) und den Laubengang und die Terrasse verbunden.
+    en: They are all on the upper floor of the CRAP wing. All studios are connected by a shared kitchenette (20 m², fully equipped) and the arcade and terrace.
+  units:
+    - text:
+        de: 12 m² und 21,5 m²
+        en: 12 m² and 21.5 m²
+      title:
+        de: Zwei Einzelateliers
+        en: Two single studios
+    - text:
+        de: 28,5 m²
+        en: 28.5 m²
+      title:
+        de: Gemeinschaftsatelier
+        en: Shared studio
+    - text:
+        de: 20 m²
+        en: 20 m²
+      title:
+        de: Töpferwerkstatt
+        en: Pottery workshop

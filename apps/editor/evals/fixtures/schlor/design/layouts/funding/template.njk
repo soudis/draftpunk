@@ -1,0 +1,52 @@
+{% extends "shell.njk" %}
+{% block body %}
+<article class="mx-auto max-w-content px-6 py-12">
+  <h1 class="max-w-text text-3xl font-medium leading-tight text-heading md:text-4xl">{{ title }}</h1>
+
+  {% if slots.claim_heading %}
+  <h2 class="mt-8 max-w-text text-2xl font-medium text-heading md:text-3xl">{{ slots.claim_heading }}</h2>
+  {% endif %}
+
+  {% if slots.claim %}
+  <section class="cta mt-5 px-6 py-9 md:px-10 md:py-12">
+    <p class="cta-text max-w-[46rem] text-2xl leading-snug md:text-4xl">{{ slots.claim }}</p>
+  </section>
+  {% endif %}
+
+  {% if slots.lede %}<div class="prose mt-10 max-w-text">{{ slots.lede }}</div>{% endif %}
+
+  {% if slots.benefits and slots.benefits.length %}
+  <section class="mt-14">
+    {% if slots.benefits_heading %}<h2 class="max-w-text text-2xl font-medium text-heading md:text-3xl">{{ slots.benefits_heading }}</h2>{% endif %}
+    <ol class="mt-6 border-t border-border">
+      {% for item in slots.benefits %}
+      <li class="flex items-start gap-4 border-b border-border py-5 transition-colors duration-150 hover:bg-surface">
+        <span class="mt-2 h-3 w-3 shrink-0 bg-primary" aria-hidden="true"></span>
+        <span class="flex-1 text-lg leading-relaxed text-ink md:text-xl">{{ item }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% endif %}
+
+  {% if slots.contact %}
+  <div class="card contact-box mt-12 max-w-text px-6 py-6">
+    <div class="prose">{{ slots.contact }}</div>
+  </div>
+  {% endif %}
+
+  {% if slots.faq and slots.faq.length %}
+  <section class="mt-16">
+    {% if slots.faq_heading %}<h2 class="text-2xl font-medium text-heading md:text-3xl">{{ slots.faq_heading }}</h2>{% endif %}
+    <div class="mt-8 grid gap-x-12 gap-y-10 md:grid-cols-2">
+      {% for entry in slots.faq %}
+      <div class="border-t-2 border-t-accent pt-4">
+        <h3 class="text-lg font-semibold leading-snug text-ink">{{ entry.q }}</h3>
+        <div class="prose prose-sm mt-2">{{ entry.a }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</article>
+{% endblock %}

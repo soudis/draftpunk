@@ -1,0 +1,36 @@
+colors:
+  page: "#ffffff"
+  ink: "#233452"
+  muted: "#5c6b80"
+  heading: "#317c84"
+  link: "#317c84"
+  primary: "#d65050"
+  on-primary: "#ffffff"
+  accent: "#f3cb64"
+  secondary: "#f3cb64"
+  on-secondary: "#233452"
+  on-accent: "#233452"
+  pink: "#ff9191"
+  on-pink: "#233452"
+  pink-strong: "#e8496e"
+  on-pink-strong: "#ffffff"
+  red: "#d65050"
+  on-red: "#ffffff"
+  surface: "#f7f4ec"
+  on-surface: "#233452"
+  dark: "#233452"
+  on-dark: "#ffffff"
+  border: "#e3e7ec"
+fonts:
+  sans: '"Roboto", ui-sans-serif, system-ui, sans-serif'
+  serif: '"Roboto", system-ui, -apple-system, sans-serif'
+  display: '"Bungee", ui-sans-serif, system-ui, sans-serif'
+  source-serif: '"Source Serif 4", ui-serif, Georgia, serif'
+  source-sans: '"Source Sans 3", ui-sans-serif, system-ui, sans-serif'
+  archivo: '"Archivo", ui-sans-serif, system-ui, sans-serif'
+radius:
+  control: 0.25rem
+  card: 0.75rem
+widths:
+  content: 73rem
+  text: 46rem

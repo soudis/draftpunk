@@ -1,0 +1,164 @@
+{% extends "shell.njk" %}
+{% block above_header %}
+<section class="home-band relative z-10">
+  <div class="mx-auto grid max-w-content gap-4 px-6 pt-4 pb-8 md:grid-cols-[auto_minmax(0,1fr)] md:items-center md:gap-20 md:pt-4 md:pb-12">
+    <a class="home-band-inner site-logo-inner" href="{{ prefix }}/">
+      <span class="logo-mark site-logo-mark" aria-hidden="true"></span>
+      <h1 class="site-logo-name">{{ title.split(' – ')[0] }}</h1>
+    </a>
+    <div class="home-band-copy">
+      {% if title.split(' – ').length > 1 %}<p class="font-source-sans text-sm font-bold uppercase leading-relaxed tracking-[0.1em] md:text-base">{{ title.split(' – ')[1] }}</p>{% endif %}
+      {% if slots.lede %}<p class="mt-2 font-source-serif text-base font-normal leading-[1.45] md:text-lg">{{ slots.lede }}</p>{% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block body %}
+{% set count = slots.slides.length if slots.slides else 0 %}
+{% set shown = 6 if count > 6 else count %}
+<section class="mx-auto max-w-content px-6 pt-4">
+  <div class="slides aspect-[3/4] sm:aspect-[4/3] md:aspect-video" data-slideshow>
+    {% for slide in slots.slides %}
+    <img class="slide{{ ' is-active' if loop.first }}" src="{{ slide }}" alt="" loading="{{ 'eager' if loop.first else 'lazy' }}">
+    {% endfor %}
+  </div>
+</section>
+{% if slots.slides and slots.slides.length > 1 %}
+<script>
+  /* Einmal pro Seitenaufruf wird die Reihenfolge gemischt und dann genau so durchgespielt.
+     Da eine Mischung jedes Bild nur einmal enthält, folgt nie zweimal dasselbe.
+     Wer Bewegung reduziert haben will, sieht das erste Bild dieser Reihenfolge ruhig stehen. */
+  (function () {
+    var box = document.querySelector('[data-slideshow]');
+    if (!box) { return; }
+    var slides = Array.prototype.slice.call(box.querySelectorAll('.slide'));
+    if (slides.length < 2) { return; }
+
+    for (var i = slides.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var keep = slides[i];
+      slides[i] = slides[j];
+      slides[j] = keep;
+    }
+
+    slides.forEach(function (slide) { slide.classList.remove('is-active'); });
+    slides[0].classList.add('is-active');
+
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { return; }
+
+    var index = 0;
+    window.setInterval(function () {
+      slides[index].classList.remove('is-active');
+      index = (index + 1) % slides.length;
+      slides[index].classList.add('is-active');
+    }, 6000);
+  })();
+</script>
+{% endif %}
+{% if slots.body %}<div class="mx-auto max-w-content px-6"><div class="prose mt-10 max-w-text">{{ slots.body }}</div></div>{% endif %}
+{% if slots.cards and slots.cards.length %}
+<section class="mx-auto max-w-content px-6 py-12">
+  <ul class="grid gap-8 md:grid-cols-3">
+    {% for card in slots.cards %}
+    <li class="card">
+      <a class="card-link" href="{{ card.href }}">
+        {% if card.image %}<span class="card-media"><img class="card-image h-full w-full object-cover" src="{{ card.image }}" alt=""></span>{% endif %}
+        <div class="p-5">
+          <h2 class="card-title text-xl">{{ card.title }}</h2>
+          {% if card.text %}<p class="card-text mt-2 text-sm">{{ card.text }}</p>{% endif %}
+        </div>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if slots.band.title %}
+<section class="mx-auto max-w-content px-6">
+  <div class="relative z-10 rounded-card bg-red px-6 py-12 text-on-red md:px-12 md:py-14">
+  <div class="grid gap-10 md:grid-cols-2 md:items-start">
+    <div>
+      <h2 class="font-source-sans text-2xl font-bold uppercase leading-snug tracking-[0.14em] md:text-3xl">{{ slots.band.title }}</h2>
+      {% if slots.band.text %}<p class="mt-4 max-w-text font-source-serif text-xl leading-[1.45] md:text-2xl">{{ slots.band.text }}</p>{% endif %}
+      {% if slots.band.href %}<a class="mt-6 inline-block bg-page px-5 py-2.5 font-semibold text-ink hover:bg-surface" href="{{ slots.band.href }}">{{ slots.band.label or slots.band.href }}</a>{% endif %}
+    </div>
+    <div class="text-ink">
+      {% if upcoming and upcoming.length %}
+      <ul class="space-y-3" data-dates>
+      {% for item in upcoming %}
+      <li class="flex items-start gap-4 bg-page px-4 py-4" data-start="{{ item.start }}" data-key="{{ item.href }}">
+        <span class="w-12 shrink-0 text-center">
+          <span class="block text-2xl font-bold leading-none text-red" data-day>{{ item.start.slice(8,10) }}</span>
+          <span class="mt-1 block text-xs font-semibold uppercase tracking-wide text-muted" data-month>{{ item.start.slice(5,7) }}</span>
+        </span>
+        <span class="min-w-0">
+          <a class="block font-semibold leading-snug text-ink underline decoration-red underline-offset-4 hover:decoration-ink" href="{{ item.href }}">{{ item.title }}</a>
+          <span class="mt-1 block text-sm text-muted" data-time>{% if item.start.length > 10 %}{{ item.start.slice(11,16) }}{% endif %}</span>
+        </span>
+      </li>
+      {% endfor %}
+      </ul>
+    <script>
+      /* Eine Reihe wie das Ping-Pong-Beisl hat viele Abende; gezeigt wird der nächste.
+         Ohne JavaScript stehen alle kommenden Abende untereinander. */
+      (function () {
+        var list = document.querySelector('[data-dates]');
+        if (!list) { return; }
+        var d = new Date();
+        var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+        var now = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+        var seen = {};
+        var lang = document.documentElement.lang || 'de';
+        Array.prototype.forEach.call(list.querySelectorAll('[data-start]'), function (row) {
+          var start = row.getAttribute('data-start') || '';
+          var key = row.getAttribute('data-key') || '';
+          if ((start && start < now) || seen[key]) { row.remove(); return; }
+          seen[key] = true;
+          var when = new Date(start);
+          if (isNaN(when.getTime())) { return; }
+          var day = row.querySelector('[data-day]');
+          var month = row.querySelector('[data-month]');
+          var time = row.querySelector('[data-time]');
+          if (day) { day.textContent = when.getDate(); }
+          if (month) { month.textContent = when.toLocaleDateString(lang, { month: 'short' }).replace('.', ''); }
+          if (time) { time.textContent = when.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }); }
+        });
+      })();
+      </script>
+      {% else %}
+      <p class="bg-page px-6 py-8 text-center text-lg font-semibold text-ink">{{ labels.no_dates }}</p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endif %}
+{% if news and news.length %}
+<section class="mx-auto max-w-content px-6 py-12" data-news-block>
+  <h2 class="text-2xl font-medium text-heading md:text-3xl">{{ labels.news }}</h2>
+  <ul class="mt-5 space-y-3 border-t border-border pt-5">
+    {% for item in news %}
+    <li class="flex flex-wrap items-baseline gap-x-3" data-news-date="{{ item.date }}">
+      <a class="font-medium text-link hover:underline" href="{{ item.href }}">{{ item.title }}</a>
+      <span class="text-sm text-muted">{{ item.date }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<script>
+  /* Aktuelles zeigt nur Beiträge der letzten sechs Monate. Die Vorlage bekommt vom Generator kein
+     heutiges Datum, deshalb filtert der Browser die Liste; ohne JavaScript bleibt sie vollständig. */
+  (function () {
+    var cutoff = new Date();
+    cutoff.setMonth(cutoff.getMonth() - 6);
+    var limit = cutoff.toISOString().slice(0, 10);
+    document.querySelectorAll('[data-news-date]').forEach(function (item) {
+      if ((item.getAttribute('data-news-date') || '') < limit) { item.remove(); }
+    });
+    document.querySelectorAll('[data-news-block]').forEach(function (block) {
+      if (!block.querySelector('[data-news-date]')) { block.remove(); }
+    });
+  })();
+</script>
+{% endblock %}

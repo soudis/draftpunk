@@ -1,0 +1,1420 @@
+@import "tailwindcss";
+@source "./layouts/**/*.njk";
+@source "./shell.njk";
+
+/* Text: one calm column, generous line height, teal headings, underlined links. */
+.prose {
+  font-size: 1.0625rem;
+  line-height: 1.72;
+  /* A long link or an address may never push a page sideways on a phone. */
+  overflow-wrap: anywhere;
+}
+.prose :where(p, ul, ol, figure, table, blockquote) {
+  margin-top: 1.1rem;
+}
+/* No stray space at the top or bottom of a block, so a box around text stays even. */
+.prose > :first-child {
+  margin-top: 0;
+}
+.prose > :last-child {
+  margin-bottom: 0;
+}
+.prose :where(h2, h3, h4) {
+  margin-top: 2.4rem;
+  font-family: var(--font-serif);
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--color-heading);
+}
+.prose :where(h2) {
+  font-size: 1.75rem;
+}
+.prose :where(h3) {
+  font-size: 1.3rem;
+}
+.prose :where(h4) {
+  font-size: 1.1rem;
+}
+.prose :where(a) {
+  color: var(--color-link);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.prose :where(ul) {
+  list-style: disc;
+  padding-left: 1.4rem;
+}
+.prose :where(ol) {
+  list-style: decimal;
+  padding-left: 1.4rem;
+}
+.prose :where(li) {
+  margin-top: 0.4rem;
+}
+.prose :where(strong) {
+  font-weight: 600;
+}
+.prose :where(img) {
+  max-width: 100%;
+  height: auto;
+  margin-top: 1.75rem;
+}
+.prose :where(hr) {
+  margin-top: 2rem;
+  border-top: 1px solid var(--color-border);
+}
+.prose :where(table) {
+  width: 100%;
+  border-collapse: collapse;
+}
+.prose :where(th, td) {
+  border-bottom: 1px solid var(--color-border);
+  padding: 0.45rem 0.6rem;
+  text-align: left;
+}
+
+/* Baseline: what every page gets. */
+/* Pictures keep their own background: no fill behind transparent areas. */
+
+/* A short page still ends the footer at the bottom of the window: the page is a column
+   and the content takes the space that is left over. */
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+main {
+  flex: 1 0 auto;
+}
+/* Bilder im Inhalt blenden weich ein, statt Zeile für Zeile aufgebaut zu werden.
+   Ohne JavaScript bleibt alles sichtbar – die Regel greift nur mit der Klasse .js. */
+.js main img:not(.slide) {
+  opacity: 0;
+  transition: opacity 0.5s ease-out;
+}
+.js main img:not(.slide).is-loaded {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .js main img:not(.slide) {
+    opacity: 1;
+    transition: none;
+  }
+}
+
+/* Der Inhalt kommt weich an: ein kurzer Hauch von Transparenz und ein kleiner Aufwärtsweg.
+   Nur wenn keine Bewegung gewünscht ist, steht er sofort. */
+@media (prefers-reduced-motion: no-preference) {
+  main {
+    animation: content-arrive 0.26s ease-out both;
+  }
+}
+@keyframes content-arrive {
+  from {
+    transform: translateY(6px);
+  }
+  to {
+    transform: none;
+  }
+}
+:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.skip-link {
+  position: absolute;
+  left: 0.5rem;
+  top: -4rem;
+  z-index: 10;
+  background: color-mix(in srgb, var(--color-primary) 88%, var(--color-dark));
+  color: var(--color-on-primary);
+  padding: 0.5rem 1rem;
+}
+.skip-link:focus {
+  top: 0.5rem;
+}
+
+/* Untermenü: Die ganze Zeile ist Klickziel, nicht nur die Schrift,
+   und sie reagiert auf Maus und Tastatur. */
+.submenu li {
+  display: block;
+}
+.submenu a {
+  display: block;
+  padding: 0.5rem 1.1rem;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+/* Die Panelränder werden für die Zeilen aufgehoben: der Hover läuft bis zur Kante. */
+.menu-group .submenu {
+  padding: 0;
+  gap: 0;
+}
+.menu-group .submenu a {
+  padding: 0.5rem 1.1rem;
+}
+.submenu a:hover,
+.submenu a:focus-visible {
+  background-color: var(--color-surface);
+  color: var(--color-link);
+}
+/* Der Kopf hat keine eigene Fläche mehr – so kann die Leiste darin über die ganze Seite kleben. */
+.site-header {
+  display: contents;
+}
+.site-bar {
+  position: sticky;
+  top: 0;
+  /* Kein Scroll-Anchoring: das Band ändert beim Zuklappen seine Höhe, und der Browser
+     würde die Scrollposition nachziehen — das ließ die Wortmarke flackern. */
+  overflow-anchor: none;
+  z-index: 50;
+  background-color: color-mix(in srgb, var(--color-primary) 88%, var(--color-dark));
+  color: var(--color-on-primary);
+  view-transition-name: site-bar;
+}
+::view-transition-old(site-bar),
+::view-transition-new(site-bar) {
+  animation: none;
+}
+/* Der Token bleibt der CI-Wert #d65050. Weiß kommt darauf aber nur auf 4,1:1, deshalb
+   tragen Flächen mit weißer Schrift eine Spur tiefer auf: 88 % Primär, 12 % Dunkel.
+   Die Mischung gilt für jede Primärfläche mit Text (Knöpfe, Sprungmarke, Kopf). */
+.bg-primary.bg-primary {
+  background-color: color-mix(in srgb, var(--color-primary) 88%, var(--color-dark));
+}
+/* A menu entry with sub-entries. On a phone, and on a screen with no pointer, the sub-entries are a list under it.
+   On a wide screen with a pointer they are a panel under the entry, shown on hover and on keyboard focus. */
+.menu-group {
+  position: relative;
+}
+.submenu {
+  margin-top: 0.5rem;
+  padding-left: 1rem;
+  display: grid;
+  gap: 0.25rem;
+  list-style: none;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+@media (min-width: 48rem) and (hover: hover) {
+  .submenu {
+    position: absolute;
+    z-index: 20;
+    top: 100%;
+    right: -0.75rem;
+    left: auto;
+    min-width: 19rem;
+    margin: 0;
+    padding: 0.75rem;
+    background: var(--color-page);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(-4px);
+    transition: opacity 0.15s, transform 0.15s;
+  }
+  .menu-group:hover > .submenu,
+  .menu-group:focus-within > .submenu {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: none;
+  }
+}
+/* Page to page: the header and the footer hold still, the content fades in with a small rise.
+   Browsers without cross-document view transitions simply navigate. */
+@view-transition {
+  navigation: auto;
+}
+/* The small line icons in front of the menu entries. */
+.menu-icon svg {
+  display: block;
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.menu-icon {
+  opacity: 0.75;
+}
+a:hover > .menu-icon,
+a:focus-visible > .menu-icon {
+  opacity: 1;
+}
+
+.site-header {
+  view-transition-name: site-header;
+  /* The named group makes the header its own stack; the z-index keeps it above the page content,
+     so the submenus are never covered by a picture or a slideshow. */
+  position: relative;
+  z-index: 50;
+  /* Das Primärrot als Fläche, eine Spur tiefer gemischt: Weiß auf #d65050 kommt nur
+     auf 4,1:1, und die Menüeinträge sind kleine Schrift. Der Token bleibt der CI-Wert. */
+  background-color: color-mix(in srgb, var(--color-primary) 88%, var(--color-dark));
+  color: var(--color-on-primary);
+  box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--color-dark) 40%, transparent);
+}
+/* Alles, was direkt auf dem roten Kopf steht, wird weiß: Wortmarke, Untertitel,
+   Menüeinträge und der Menüknopf. */
+.site-header a,
+.site-header button,
+.site-header .site-logo-name,
+.site-header .site-logo-tagline {
+  color: var(--color-on-primary);
+}
+.site-header .site-logo-mark {
+  background-color: var(--color-on-primary);
+  /* Auf dem roten Kopf trägt die Zeichnung als Luminanz-Maske zu dünn auf:
+     als geschlossene weiße Fläche steht sie klar neben der Wortmarke. */
+  -webkit-mask-source-type: alpha;
+  mask-mode: alpha;
+}
+/* Die Untermenüs bleiben ein heller Kasten mit dunkler Schrift. */
+.site-header .submenu,
+.site-header .submenu a {
+  color: var(--color-ink);
+}
+
+/* Startseite: der Kopf bleibt beim Scrollen stehen, und der große Schriftzug oben übergibt
+   seine Sichtbarkeit an die Wortmarke im Kopf. Beim Laden steht nur das Band, nach den
+   ersten 200 Pixeln nur noch die Wortmarke. Der Verlauf hängt allein an der Scroll-Position
+   (Scroll-Timeline), nicht an einem Skript. Browser ohne Scroll-Timelines zeigen den Kopf
+   wie bisher: nicht klebend, Band und Wortmarke beide sichtbar. */
+@supports (animation-timeline: scroll()) {
+  body:has(.home-band) .site-header {
+    position: sticky;
+    top: 0;
+  }
+  /* Der Inhalt des Bands wandert in die Wortmarke: kleiner, nach oben, an dieselbe
+     Stelle. Das Band selbst wird nicht transformiert; es verliert nur Höhe, damit
+     unter dem Kopf keine leere rote Fläche stehen bleibt. */
+  body:has(.home-band) .home-band {
+    overflow: hidden;
+    animation: band-fold linear both;
+    animation-duration: auto;
+    animation-timeline: scroll(root block);
+    animation-range: 0px 130px;
+  }
+  body:has(.home-band) .home-band-inner {
+    animation: logo-handover linear both;
+    animation-duration: auto;
+    animation-timeline: scroll(root block);
+    animation-range: 0px 140px;
+  }
+  /* Slogan und Lede haben kein Gegenüber im Kopf und blenden deshalb früh aus. */
+  body:has(.home-band) .home-band-copy {
+    animation: copy-handover linear both;
+    animation-duration: auto;
+    animation-timeline: scroll(root block);
+    animation-range: 0px 60px;
+  }
+  /* Das Ziel: die Wortmarke im Kopf ist am Anfang unsichtbar und kommt zum Schluss. */
+  body:has(.home-band) #logo {
+    animation: logo-arrive linear both;
+    animation-duration: auto;
+    animation-timeline: scroll(root block);
+    /* Erst wenn der Inhalt des Bands gelandet ist, übernimmt die Wortmarke im Kopf:
+       nur ein kurzer Überlapp, damit nie zwei Fassungen nebeneinander stehen. */
+    animation-range: 128px 140px;
+  }
+}
+/* Der Inhalt zieht vom linken oberen Rand aus in die Wortmarke: Lage (x und y) und
+   Größe stecken in einer Transformation, die Stellschrauben stehen am Band. */
+@keyframes logo-handover {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  /* Erst im letzten Zehntel ausblenden: bis dahin steht der Inhalt sichtbar an der
+     Stelle, an der gleich die Wortmarke erscheint. */
+  96% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--morph-x, 0), var(--morph-y, -0.6rem)) scale(var(--morph-s, 0.52));
+  }
+}
+@keyframes copy-handover {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes logo-arrive {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* Das Band klappt in der Höhe zu: keine Transformation der Box, nur weniger Platz. */
+@keyframes band-fold {
+  from {
+    max-height: var(--band-h, 20rem);
+  }
+  to {
+    max-height: 0;
+  }
+}
+/* Ohne Bewegungswunsch kein Übergang: dann steht von Anfang an beides. */
+@media (prefers-reduced-motion: reduce) {
+  body:has(.home-band) .home-band,
+  body:has(.home-band) .home-band-inner,
+  body:has(.home-band) .home-band-copy,
+  body:has(.home-band) #logo {
+    animation: none;
+    opacity: 1;
+    transform: none;
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+/* Zeichen und Wortmarke in einer Reihe. Die Wortmarke ist gesetzt: „SchloR" in der
+   Display-Schrift, darunter der Untertitel in kleinen, gesperrten Versalien.
+   Im Kopf liefert die Regel weiter unten die weiße Fassung auf dem Primärrot. */
+.site-logo {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.6rem;
+  line-height: 1;
+}
+/* In der Menüleiste steht alles mittig auf einer Linie: Logo, Einträge und Menüknopf.
+   Die Menügruppe selbst bleibt unangetastet – sie trägt das Untermenü. */
+.site-bar > div,
+.site-bar nav,
+.site-bar .menu {
+  align-items: center;
+}
+/* Alles, was das Logo ausmacht, in einem Kasten – im Kopf wie im Band dieselbe Form.
+   Alle Maße hängen an dieser Schriftgröße; das Band setzt sie auf das Doppelte,
+   damit der Übergang der Größe genau auf halber Größe landet. */
+.site-logo-inner {
+  display: flex;
+  align-items: center;
+  gap: 0.32em;
+  font-size: 1.65rem;
+  line-height: 1;
+  transform-origin: left center;
+}
+/* Ein paar Pixel Luft über und unter der Wortmarke, damit sie nicht am Rand der
+   Navigationsleiste klebt. */
+.site-logo {
+  padding-block: 0.25rem;
+}
+/* Die Zeichnung steht nicht als Bild auf der Seite, sondern wirkt als Maske:
+   sichtbar ist die Fläche darunter. So nimmt das Zeichen überall die Farbe
+   seiner Umgebung an und bleibt dieselbe Form. */
+.logo-mark {
+  display: block;
+  flex: none;
+  -webkit-mask-image: var(--asset-mark);
+  mask-image: var(--asset-mark);
+  /* Luminanz statt Alpha: die hellen Partien der Zeichnung tragen die Farbe,
+     die dunklen Linien bleiben als feine Durchbrüche stehen. Browser ohne
+     mask-mode fallen auf die Alpha-Maske zurück (geschlossene Silhouette). */
+  -webkit-mask-source-type: luminance;
+  mask-mode: luminance;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+/* Das Zeichen trägt in beiden Fassungen Weiß – beide stehen auf dem Primärrot –
+   und ist als geschlossene Fläche gesetzt, damit es neben der Schrift besteht. */
+.site-logo-mark {
+  /* So hoch wie beide Textzeilen zusammen (Schriftzug 1 em + Abstand + Untertitel)
+     und ein Stück größer; 3 px Luft an allen Seiten, damit die Maske die Zeichnung
+     nicht anschneidet. */
+  width: 1.75em;
+  height: 1.75em;
+  padding: 3px;
+  box-sizing: border-box;
+  -webkit-mask-origin: content-box;
+  mask-origin: content-box;
+  -webkit-mask-clip: content-box;
+  mask-clip: content-box;
+  background-color: var(--color-on-primary);
+  -webkit-mask-source-type: alpha;
+  mask-mode: alpha;
+}
+/* Das Rot liegt auf der Kopfzeile, nicht auf dem Band: so deckt es den ganzen Kopf
+   samt großem Schriftzug. Das Band legt nur einen Hauch Navy darüber, damit die
+   Menüleiste darunter einen Schritt heller wirkt — die Trennung entsteht also durch
+   Abdunkeln des Bandfelds, nicht durch Aufhellen der Navigation: Weiß auf hellem Rot
+   fiele unter 4,5:1. */
+.home-band {
+  --band-h: 20rem;
+  --morph-s: 0.4;
+  --morph-y: -0.75rem;
+  background-color: color-mix(in srgb, var(--color-dark) 20%, transparent);
+  color: var(--color-on-primary);
+}
+/* Derselbe Kasten wie das Logo im Kopf, nur doppelt so groß. */
+.home-band .home-band-inner {
+  font-size: 3rem;
+  transform-origin: left top;
+  /* Der Kasten ist ein Link zur Startseite und muss klickbar bleiben. Am Ende des
+     Übergangs deckt er nur die Logo-Fläche der Leiste ab, die zum selben Ziel führt. */
+  pointer-events: auto;
+}
+.home-band .site-logo-name {
+  color: var(--color-on-primary);
+}
+@media (min-width: 48rem) {
+  .home-band {
+    --band-h: 11rem;
+    --morph-s: 0.38;
+    --morph-y: -1.25rem;
+  }
+  .home-band .home-band-inner {
+    font-size: 5rem;
+  }
+}
+.site-logo-wordmark {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.2em;
+}
+/* Die Wortmarke hängt an der Schriftgröße ihres Kastens – als h1 im Band wie als
+   Spanne im Kopf. Deshalb hier kein fester Wert. */
+.site-logo-name {
+  font-family: var(--font-display);
+  font-size: 1em;
+  font-weight: 400;
+  line-height: 1;
+  margin: 0;
+  color: var(--color-primary);
+}
+.site-logo-tagline {
+  font-size: 0.385em;
+  font-weight: 700;
+  text-transform: uppercase;
+  /* So gesperrt, dass die Zeile genau so breit wird wie „SchloR" darüber. */
+  letter-spacing: 0.18em;
+  white-space: nowrap;
+  /* Der letzte Buchstabe trägt keine Sperrung, sonst steht rechts ein Loch. */
+  margin-right: -0.36em;
+  color: var(--color-muted);
+}
+@media (min-width: 48rem) {
+  .site-logo-inner {
+    font-size: 2.1rem;
+  }
+}
+.site-footer {
+  view-transition-name: site-footer;
+}
+::view-transition-old(site-header),
+::view-transition-new(site-header),
+::view-transition-old(site-footer),
+::view-transition-new(site-footer) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+  animation: page-fade-out 0.16s ease-in both;
+}
+::view-transition-new(root) {
+  animation: page-fade-in 0.3s ease-out both;
+}
+@keyframes page-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+/* Kein Scroll-Anchoring: das Band klappt beim Scrollen zu und ändert damit seine Höhe.
+   Zog der Browser die Scrollposition nach, sprang die daran gebundene Animation zurück
+   und die Wortmarke flackerte. Ohne Anker bleibt die Position ruhig. */
+main,
+.home-band,
+.site-bar {
+  overflow-anchor: none;
+}
+
+/* Übergabe: Der Inhalt des Bands wandert sichtbar nach unten in die Menüleiste.
+   Der Scrollweg ist die Höhe des Bands, damit das Zuklappen und die Bewegung im
+   selben Takt enden. Die Verschiebung ist deshalb: Bandhöhe minus Innenabstand
+   plus Höhe der Menüleiste — dann steht der Schriftzug am Ende genau auf dem Logo. */
+.home-band,
+body:has(.home-band) .home-band-inner {
+  animation-range: 0px 7.8rem;
+}
+.home-band {
+  --band-h: 7.8rem;
+  --band-pad: 1.5rem;
+}
+.home-band.home-band {
+  --morph-s: 0.4;
+  --morph-y: calc(20rem - 1.5rem + 0.75rem);
+  overflow: visible;
+  /* Über der Menüleiste: sonst verschwindet der wandernde Schriftzug hinter deren
+     Fläche. Das Band selbst überlappt sie nicht – es ist genau dann auf Höhe null,
+     wenn die Leiste oben ankommt. */
+  z-index: 60;
+}
+body:has(.home-band) .home-band-copy {
+  animation-range: 0px 60px;
+}
+body:has(.home-band) #logo {
+  animation-range: 18.75rem 20rem;
+}
+@media (min-width: 48rem) {
+  .home-band,
+  body:has(.home-band) .home-band-inner {
+    animation-range: 0px 11rem;
+  }
+  .home-band.home-band {
+    --morph-s: 0.38;
+    --morph-y: calc(11rem - 2rem + 0.75rem);
+  }
+  body:has(.home-band) #logo {
+    animation-range: 10.25rem 11rem;
+  }
+}
+
+/* Ein einziger wandernder Schriftzug: Die Wortmarke im Kopf startet groß über dem Band
+   und schrumpft von dort in die Leiste. Sie liegt in der Leiste selbst und kann deshalb
+   nie von ihr verdeckt werden. Der Schriftzug im Band steht exakt darunter und blendet
+   sofort aus, damit nie zwei zu sehen sind. */
+body:has(.home-band) {
+  --logo-start-y: -6.5rem;
+  --logo-start-s: 2;
+}
+body:has(.home-band) #logo {
+  transform-origin: left top;
+  animation: logo-travel linear both;
+  animation-duration: auto;
+  animation-timeline: scroll(root block);
+  animation-range: 0px 7.25rem;
+}
+body:has(.home-band) .home-band-inner {
+  animation: band-away linear both;
+  animation-duration: auto;
+  animation-timeline: scroll(root block);
+  animation-range: 0px 2.5rem;
+}
+@keyframes logo-travel {
+  from {
+    translate: 0 var(--logo-start-y);
+    scale: var(--logo-start-s);
+  }
+  to {
+    translate: 0 0;
+    scale: 1;
+  }
+}
+@keyframes band-away {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (min-width: 48rem) {
+  body:has(.home-band) {
+    --logo-start-y: -9.75rem;
+    --logo-start-s: 2.63;
+  }
+  body:has(.home-band) #logo {
+    animation-range: 0px 11rem;
+  }
+}
+
+/* Mehr Luft über und unter der Menüleiste; alles steht mittig auf einer Linie. */
+.site-bar > div {
+  padding-block: 1.25rem;
+  align-items: center;
+}
+/* Mehr Tiefe an der Unterkante, damit der durchlaufende Inhalt sich klar absetzt. */
+.site-bar {
+  box-shadow: 0 10px 26px -10px color-mix(in srgb, var(--color-dark) 55%, transparent);
+}
+.site-bar nav {
+  margin-inline: auto;
+}
+/* Kein Raster mehr: die Leistenzeile ist wieder eine einfache Reihe. */
+.site-bar > div {
+  display: flex;
+}
+/* Die Sperrung hängt auch hinter dem letzten Buchstaben; der negative Rand nimmt sie
+   wieder weg, damit der Untertitel an derselben Kante endet wie „SchloR". */
+.site-logo-tagline {
+  margin-right: -0.18em;
+}
+/* Der Bandinhalt darf über die zuklappende Fläche hinaus sichtbar bleiben. */
+body:has(.home-band) .home-band {
+  overflow: visible;
+}
+
+/* Die senkrechte Mitte der Menüeinträge.
+   Gemessen am Bild: Die Leistenzeile hat 1.25 rem Innenabstand, die Leiste ist damit
+   rund 88 px hoch; ihre Achse liegt bei 44 px. Die Navigation hat eine Zeilenhöhe von
+   1.5 (24 px) über einer Schrift von 16 px, der Text füllt davon nur rund 12 px. Mit
+   align-items: center wird die *Zeilenbox* zentriert, der Text sitzt dadurch sichtbar
+   zu hoch. Deshalb wird hier die Zeilenhöhe am Menüpunkt entfernt (line-height: 1) und
+   die Höhe über Innenabstand hergestellt: dann ist die Box so hoch wie das Symbol
+   (1.05 rem), und ihre Mitte ist die Mitte der Schrift. */
+.site-bar nav > a,
+.site-bar nav > .menu-group > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  line-height: 1;
+  /* Zwei Pixel tiefer: oben zwei mehr, unten zwei weniger – die Box bleibt gleich hoch,
+     der Text wandert um die Differenz nach unten. */
+  padding-top: calc(0.5rem + 4px);
+  padding-bottom: calc(0.5rem - 4px);
+}
+.site-bar nav {
+  align-items: center;
+  line-height: 1;
+}
+/* Maße des Übergangs, aus den echten Größen gerechnet: Bandhöhe = zweimal
+   Innenabstand plus Zeichenhöhe (1,75 em), Startversatz = Bandhöhe plus
+   Leistenabstand minus Bandinnenabstand. */
+.home-band {
+  --band-h: 12rem;
+}
+.home-band,
+body:has(.home-band) #logo {
+  animation-range: 0px 12rem;
+}
+body:has(.home-band) {
+  --logo-start-y: -12rem;
+  --logo-start-s: 1.82;
+}
+@media (min-width: 48rem) {
+  .home-band {
+    --band-h: 12.75rem;
+  }
+  .home-band,
+  body:has(.home-band) #logo {
+    animation-range: 0px 12.75rem;
+  }
+  body:has(.home-band) {
+    --logo-start-y: -12.25rem;
+    --logo-start-s: 2.38;
+  }
+}
+
+/* Großes Logo im Band: eigenes Zeichenmaß und eigene Bewegung.
+   Bisher war das Band-Logo nur die hochskalierte Kopf-Fassung – dadurch wuchs das
+   Zeichen mit dem Schriftzug mit und wurde doppelt so hoch wie „SCHLOR". Jetzt hat
+   das Band sein eigenes Maß: das Zeichen ist nur etwas höher als der Schriftzug. */
+.home-band .site-logo-mark {
+  width: 1.15em;
+  height: 1.15em;
+}
+.home-band.home-band {
+  --band-h: 6.44rem;
+  --morph-s: 0.55;
+  --morph-y: 6.44rem;
+}
+body:has(.home-band) .home-band-inner {
+  animation: band-into-logo linear both;
+  animation-duration: auto;
+  animation-timeline: scroll(root block);
+  animation-range: 0px 6.44rem;
+  transform-origin: left top;
+}
+body:has(.home-band) #logo {
+  animation: logo-arrive linear both;
+  animation-duration: auto;
+  animation-timeline: scroll(root block);
+  animation-range: 5.44rem 6.44rem;
+}
+@keyframes band-into-logo {
+  from {
+    translate: 0 0;
+    scale: 1;
+    opacity: 1;
+  }
+  to {
+    translate: 0 var(--morph-y);
+    scale: var(--morph-s);
+    opacity: 0;
+  }
+}
+@keyframes logo-arrive {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (min-width: 48rem) {
+  .home-band.home-band {
+    --band-h: 9.75rem;
+    --morph-s: 0.42;
+    --morph-y: 9.25rem;
+  }
+  body:has(.home-band) .home-band-inner {
+    animation-range: 0px 9.75rem;
+  }
+  body:has(.home-band) #logo {
+    animation-range: 8.75rem 9.75rem;
+  }
+}
+
+/* Untermenüs: Der Kasten hängt am Elterneintrag – dafür braucht die Gruppe einen
+   eigenen Bezugsrahmen; ohne ihn schwebte das Menü irgendwo unter der Leiste, und
+   beim Weg mit der Maus dorthin war die Gruppe nicht mehr überfahren. Der Pfeil oben
+   zeigt auf die Mitte des Elterneintrags, die Verschiebung (--submenu-shift) und die
+   Pfeillage (--submenu-arrow) setzt ein kleines Skript je nach Platz im Fenster. */
+.menu-group {
+  position: relative;
+}
+.menu-group > .submenu {
+  top: calc(100% + 0.55rem);
+  left: 50%;
+  min-width: 15rem;
+  max-width: min(22rem, calc(100vw - 2rem));
+  translate: calc(-50% + var(--submenu-shift, 0px)) 0;
+}
+/* Eine unsichtbare Brücke über die Lücke: Wer mit der Maus vom Eintrag zum Kasten
+   fährt, bleibt dabei in der Menügruppe – das Untermenü klappt nicht zu. */
+.menu-group > .submenu::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 0.7rem;
+}
+.menu-group > .submenu::before {
+  content: "";
+  position: absolute;
+  top: -0.42rem;
+  left: var(--submenu-arrow, 1.5rem);
+  width: 0.85rem;
+  height: 0.85rem;
+  rotate: 45deg;
+  background-color: inherit;
+  pointer-events: none;
+}
+
+/* Die Primärfarbe erscheint überall genau so, wie sie im Termine-Band steht:
+   reines #d65050, ohne die bisherige Abdunklung um 12 % Dunkelblau. */
+.site-header {
+  background-color: var(--color-primary);
+}
+/* Wo kleine weiße Schrift auf der Primärfarbe steht, ist reines #d65050 zu hell:
+   Weiß erreicht darauf nur 4,1:1, nötig sind 4,5:1. Deshalb bekommen nur diese
+   Flächen eine Spur Dunkelblau – 10 %, das ist das Minimum für 4,6:1. Die großen
+   Bänder (Termine, Call to Action) behalten den reinen Ton. */
+.site-bar {
+  background-color: var(--color-primary);
+}
+.skip-link,
+.bg-primary,
+.bg-primary.bg-primary {
+  background-color: color-mix(in srgb, var(--color-primary) 90%, var(--color-dark));
+}
+
+   /* Die Leiste trägt denselben Ton wie die Kopffläche; abgesetzt wird sie nur durch
+   Licht – eine feine helle Kante oben, darunter ein weicher Innenschatten. */
+.site-bar {
+  border-top: 1px solid color-mix(in srgb, var(--color-page) 24%, transparent);
+  box-shadow:
+    inset 0 12px 18px -16px color-mix(in srgb, var(--color-dark) 85%, transparent),
+    0 10px 26px -10px color-mix(in srgb, var(--color-dark) 55%, transparent);
+}
+/* Der Textblock im Band atmet: Slogan und Lede stehen in ruhigerem Satz, die Lede
+   bleibt bei 34 Zeichen pro Zeile lesbar. */
+.home-band-copy {
+  max-width: 40rem;
+}
+
+/* Höhe und Übergang des Bands: Die Kappung gibt dem Inhalt Luft – oben weniger,
+   unten mehr, damit der Abstand zur Menüleiste nicht knapp wirkt. Der Übergang
+   rechnet mit derselben Höhe. */
+.home-band.home-band {
+  --band-h: 9rem;
+  --morph-s: 0.55;
+  --morph-y: 8.75rem;
+}
+body:has(.home-band) .home-band-inner {
+  animation-range: 0px 9rem;
+}
+body:has(.home-band) #logo {
+  animation-range: 8rem 9rem;
+}
+@media (min-width: 48rem) {
+  .home-band.home-band {
+    --band-h: 10rem;
+    --morph-s: 0.42;
+    --morph-y: 9.25rem;
+  }
+  body:has(.home-band) .home-band-inner {
+    animation-range: 0px 10rem;
+  }
+  body:has(.home-band) #logo {
+    animation-range: 9rem 10rem;
+  }
+}
+
+/* Der Untertitel der Wortmarke steht im selben Schnitt wie der Slogan im Band
+   (Source Sans 3) und bleibt in der Breite auf „SCHLOR" gerechnet. */
+.site-logo-tagline {
+  font-family: var(--font-source-sans);
+  font-size: 0.422em;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  margin-right: -0.18em;
+}
+
+/* Alle Blöcke mit Fläche oder Rahmen tragen denselben Radius (Token rounded-card).
+   Der Schließe des Termine-Blocks folgt weiter unten. */
+.rounded-card,
+.bg-primary,
+.bg-red,
+.bg-accent,
+.bg-secondary,
+.bg-surface,
+.bg-dark,
+.bg-pink,
+.border.border-border,
+.bg-page,
+.card,
+.dates li {
+  border-radius: var(--radius-card);
+}
+
+/* Source Sans für jede Zeile in gesperrten Versalien – Kicker, Datumszeilen,
+   Fußbereich. Dieselbe Stimme wie Slogan und Logo-Untertitel im Kopf. */
+main p.uppercase,
+main span.uppercase,
+footer p.uppercase,
+footer span.uppercase,
+footer h2,
+footer h3 {
+  font-family: var(--font-source-sans);
+}
+
+/* Kartentitel sind Wegweiser, keine Prosa: Sans, halbfett, normal gesetzt. */
+main li h2,
+main h3 {
+  font-family: var(--font-source-sans);
+  font-weight: 600;
+}
+
+/* Karten schneiden ihren Inhalt an der Rundung ab – sonst stehen Fotos eckig
+   über die gerundeten Ecken hinaus. */
+main li.border,
+main li.border-border {
+  overflow: hidden;
+}
+
+/* Fotos tragen dieselbe Rundung wie die Flächen – auch die Bildstrecke, die ihren
+   Inhalt an der Rundung abschneidet, damit beim Wechsel nichts über die Ecke läuft. */
+main img,
+main figure,
+.slides {
+  border-radius: var(--radius-card);
+}
+.slides {
+  overflow: hidden;
+}
+.slides .slide {
+  border-radius: 0;
+}
+
+/* Der erste Absatz des ersten Textblocks spricht in der Serife – die Lede jeder Seite.
+   Spätere Textblöcke (Notizen, Einheiten) bleiben im Fließtextschnitt. */
+.prose:first-of-type > p:first-child {
+  font-family: var(--font-source-serif);
+  font-size: 1.2rem;
+  line-height: 1.5;
+}
+
+/* Der Logo-Block im gelben Fußbereich: kleiner als im Kopf, Schrift in Tinte
+   (8,6:1 auf Gelb), das Zeichen im Primärrot. */
+.footer-logo.site-logo-inner {
+  font-size: 2.4rem;
+  margin-right: 1rem;
+}
+.footer-logo .site-logo-name,
+.footer-logo .site-logo-tagline {
+  color: var(--color-ink);
+}
+/* Haus und Schriftzug tragen im Fuß dieselbe Farbe. */
+.footer-logo .site-logo-mark {
+  background-color: var(--color-ink);
+}
+
+/* Der Kopf beginnt umgekehrt: helle Fläche, rote Schrift. Beim Scrollen dreht er
+   in Rot mit weißer Schrift – so bleibt die Menüleiste oben, wie sie unten ist.
+   Das Rot für die Schrift ist eine Spur tiefer, damit sie auf hellem Grund lesbar bleibt. */
+@keyframes plate-band-reverse {
+  from { background-color: var(--color-page); }
+  to { background-color: var(--color-primary); }
+}
+@keyframes plate-bar-reverse {
+  from { background-color: var(--color-page); }
+  to { background-color: var(--color-primary); }
+}
+@keyframes type-reverse {
+  from { color: var(--color-primary); }
+  to { color: var(--color-on-primary); }
+}
+body:has(.home-band) .home-band {
+  animation: plate-band-reverse linear both, type-reverse linear both;
+  animation-duration: auto, auto;
+  animation-timeline: scroll(root block), scroll(root block);
+  animation-range: 0px 10rem, 0px 10rem;
+}
+body:has(.home-band) .site-bar {
+  animation: plate-bar-reverse linear both, type-reverse linear both;
+  animation-duration: auto, auto;
+  animation-timeline: scroll(root block), scroll(root block);
+  animation-range: 0px 10rem, 0px 10rem;
+}
+/* Menü und Untermenü sprechen die weichere Source Sans: halbfett statt fett,
+   Sperrung von 0,18 auf 0,1 em – dieselbe Stimme wie Slogan und Fußbereich. */
+.site-bar nav a,
+.site-bar nav button,
+.site-bar nav .menu-group > a {
+  font-family: var(--font-source-sans);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+.menu-group > .submenu a {
+  font-family: var(--font-source-sans);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+/* Untermenü: Primärfläche mit weißer Schrift. Größe und Abstände folgen dem
+   Verhältnis der Menüleiste – kleiner als die Seitentitel, größer als nichts. */
+.menu-group > .submenu {
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+  min-width: 12rem;
+  max-width: min(20rem, calc(100vw - 2rem));
+  padding: 0.35rem 0;
+  font-size: 0.82rem;
+}
+.menu-group > .submenu::before {
+  background-color: var(--color-primary);
+  box-shadow: none;
+}
+.menu-group > .submenu a {
+  display: block;
+  padding: 0.6rem 1.25rem;
+  color: inherit;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  letter-spacing: 0.05em;
+  white-space: normal;
+}
+.menu-group > .submenu a:hover,
+.menu-group > .submenu a:focus-visible {
+  background-color: color-mix(in srgb, var(--color-dark) 22%, transparent);
+  color: var(--color-on-primary);
+}
+
+/* Die Menüeinträge stehen rechts am Rand der Leiste, das Logo bleibt links. */
+.site-bar nav {
+  margin-left: auto;
+  margin-right: 0;
+}
+
+/* Die Menüleiste steht oben ohne Schatten und ohne Kante; erst wenn sie über dem
+   Inhalt klebt, wirft sie den weichen Schatten nach unten. */
+.site-bar {
+  box-shadow: none;
+}
+.site-bar::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 1.25rem;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--color-dark) 26%, transparent), transparent);
+  pointer-events: none;
+  opacity: 1;
+}
+body:has(.home-band) .site-bar::after {
+  animation: bar-shadow-in linear both;
+  animation-duration: auto;
+  animation-timeline: scroll(root block);
+  animation-range: 0px 10rem;
+}
+@keyframes bar-shadow-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Schrift und Zeichen folgen der Fläche, statt eigene Farben zu behalten. */
+body:has(.home-band) .site-header a,
+body:has(.home-band) .site-header button,
+body:has(.home-band) .site-logo-name,
+body:has(.home-band) .site-logo-tagline {
+  color: inherit;
+}
+body:has(.home-band) .site-logo-mark {
+  background-color: currentColor;
+}
+/* Ein senkrechter Strich links vor dem Textblock trennt ihn von der Wortmarke –
+   in der Farbe der Schrift, damit er in beiden Kopfzuständen stimmt. */
+body:has(.home-band) .home-band-copy {
+  max-width: 36rem;
+  padding-left: 1.5rem;
+  border-left: 1px solid currentColor;
+  border-left-color: color-mix(in srgb, currentColor 55%, transparent);
+}
+body:has(.home-band) .home-band-copy p + p {
+  margin-top: 0.5rem;
+  /* Zeilen gleichmäßig brechen, damit kein einzelnes Wort allein steht. */
+  text-wrap: balance;
+}
+
+/* Fußbereich: Logo eine Spur kleiner als zuvor. */
+.footer-logo.site-logo-inner {
+  font-size: 2rem;
+}
+
+/* Kärtchen, die auf Inhalte verlinken, stehen auf der Sekundärfarbe; Schrift in Tinte,
+   damit sie auf dem Gelb gut lesbar bleibt. */
+main ul > li.border {
+  background-color: var(--color-secondary);
+  border-color: color-mix(in srgb, var(--color-dark) 10%, transparent);
+}
+main ul > li.border h2,
+main ul > li.border h3,
+main ul > li.border p {
+  color: var(--color-ink);
+}
+
+/* Sprachwahl: Symbol, aktive Sprache fett, die andere als dezenter Link. */
+.lang-picker {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.lang-current {
+  font-weight: 700;
+}
+.lang-link {
+  font-weight: 400;
+}
+.lang-link:hover,
+.lang-link:focus-visible {
+  text-decoration: underline;
+}
+.lang-sep {
+  opacity: 0.4;
+}
+.lang-icon {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+/* Die Bildunterschrift der Bildstrecke steht im Foto selbst. Ein Verlauf über den
+   unteren Rand gibt ihr auf hellen Bildern Halt, ohne das Bild abzudunkeln. */
+.slides {
+  position: relative;
+}
+.slides::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 2;
+  height: 42%;
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--color-dark) 66%, transparent),
+    color-mix(in srgb, var(--color-dark) 26%, transparent) 45%,
+    transparent
+  );
+  pointer-events: none;
+}
+
+/* Sprachwahl und Menüeinträge bekommen dieselbe Box: gleiche Schriftgröße, gleiche
+   Zeilenhöhe, gleicher Innenabstand. Damit liegt ihre Mitte zwangsläufig auf
+   derselben waagerechten Linie – unabhängig davon, was das Markup mitbringt. */
+.site-bar nav > a,
+.site-bar nav > .menu-group > a,
+.site-bar nav > .lang-picker {
+  display: inline-flex;
+  align-items: center;
+  font-size: 1rem;
+  line-height: 1;
+  padding-block: 0.5rem;
+}
+.site-bar nav > .lang-picker {
+  gap: 0.35rem;
+  font-family: var(--font-source-sans);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.site-bar nav > .lang-picker .lang-icon {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex: none;
+}
+
+/* Das Förderlogo steht außerhalb von main und bekommt deshalb nie die Klasse
+   „is-loaded", mit der Bilder eingeblendet werden – es bleibt sonst unsichtbar. */
+.site-footer img,
+.footer-logo .site-logo-mark {
+  /* Die Einblende-Regel für Bilder in main greift hier nicht – das Förderlogo steht
+     außerhalb und muss ohne die Klasse „is-loaded" sichtbar sein. */
+  opacity: 1 !important;
+  visibility: visible !important;
+  height: 3.5rem;
+  width: auto;
+}
+
+/* Untermenü bleibt eine Spur unter der Menügröße, damit die Hierarchie sichtbar ist. */
+.site-bar .submenu a {
+  font-size: 0.95rem;
+}
+
+/* Fußbereich: mehr Luft zwischen Logo-Block und Förderzeile. */
+.footer-logo {
+  margin-right: 2.5rem;
+}
+
+/* Kärtchen: ein warmes Sand aus der Sekundärfarbe statt des vollen Gelbs – so sitzen
+   sie in derselben Familie wie Creme-Flächen und Fußbereich, ohne zu leuchten.
+   Titel in der Source Sans, Text in Tinte mit ruhiger Zeilenhöhe. */
+/* ==========================================================================
+   Komponenten – einmal hier definiert, damit alle Seiten dasselbe Bild sprechen.
+   Farben und Rundungen kommen ausschließlich aus den Tokens (tokens.yml).
+   ========================================================================== */
+
+/* Kärtchen: helle Fläche aus der Sekundärfarbe, Rahmen in der Sekundärfarbe,
+   Ecken aus radius.card, Titel in Source Sans, Text in Tinte. */
+.card {
+  background-color: color-mix(in srgb, var(--color-secondary) 30%, var(--color-page));
+  border: 1px solid var(--color-secondary);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  transition: border-color 260ms ease, box-shadow 300ms ease;
+}
+/* Nur Kärtchen mit Link reagieren auf die Maus. */
+.card:has(a):hover {
+  border-color: color-mix(in srgb, var(--color-secondary) 70%, var(--color-dark));
+  box-shadow: 0 10px 22px -18px color-mix(in srgb, var(--color-dark) 70%, transparent);
+}
+.card:has(a):hover .card-title {
+  color: var(--color-primary);
+}
+.card-title {
+  font-family: var(--font-source-sans);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+  color: var(--color-ink);
+}
+.card-text {
+  color: color-mix(in srgb, var(--color-ink) 88%, var(--color-page));
+  line-height: 1.65;
+}
+.card a:not(.card-link) {
+  color: color-mix(in srgb, var(--color-link) 68%, var(--color-dark));
+}
+
+/* Call to Action: Primärfläche, weiße Schrift, gerundete Ecken, Behauptung in
+   gesperrten Versalien, Fließtext in der Serife. */
+.cta {
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+  border-radius: var(--radius-card);
+}
+.cta-claim {
+  font-family: var(--font-source-sans);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  line-height: 1.25;
+}
+.cta-text {
+  font-family: var(--font-source-serif);
+  line-height: 1.45;
+}
+
+/* Die Wortmarke im Band ist ein Link zur Startseite. Sie stand früher als ausblendende
+   Fläche über der Leiste und war deshalb für Klicks gesperrt – das ist aufgehoben.
+   Am Ende des Übergangs deckt sie nur noch die Logo-Fläche der Leiste ab, die zum
+   selben Ziel führt. */
+.home-band,
+.home-band-inner,
+.home-band-copy,
+body:has(.home-band) .home-band,
+body:has(.home-band) .home-band-inner,
+body:has(.home-band) .home-band-copy,
+body:has(.home-band) .site-bar .site-logo {
+  pointer-events: auto;
+}
+
+/* Chip: kleine Markierung für Stichworte in Reihen. */
+.chip {
+  display: inline-block;
+  padding: 0.3rem 0.7rem;
+  border-radius: var(--radius-control);
+  background-color: color-mix(in srgb, var(--color-secondary) 55%, var(--color-page));
+  color: var(--color-ink);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+/* Das ganze Kärtchen ist ein Link – der Text bleibt dabei in der Textfarbe. */
+.card-link {
+  display: block;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+}
+/* Das Foto sitzt in einem eigenen, fest hohen Rahmen. Beim Überfahren zoomt nur der
+   Bildinhalt darin – die Höhe der Karte und die Lage des Textes bleiben unverändert. */
+.card-media {
+  display: block;
+  overflow: hidden;
+  height: 12rem;
+}
+.card-image {
+  display: block;
+  border-radius: 0;
+  transform-origin: center;
+  /* Eine Sekunde bis zum Endbild, mit ruhigem Auslauf – der Zoom soll sich
+     entfalten, nicht springen. */
+  transition: transform 1000ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+main ul > li.border h2,
+main ul > li.border h3 {
+  font-family: var(--font-source-sans);
+  font-weight: 700;
+  color: var(--color-ink);
+  letter-spacing: 0.01em;
+  transition: color 180ms ease;
+}
+main ul > li.border p {
+  color: color-mix(in srgb, var(--color-ink) 88%, var(--color-page));
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+/* Links auf dem warmen Grund brauchen einen tieferen Ton: Petrol allein kommt dort
+   nur auf 4:1, der gemischte Ton auf über 6:1. Karten-Links bleiben ausgenommen,
+   weil sie den ganzen Kasten umfassen und die Textfarbe erben. */
+main ul > li.border a:not(.card-link) {
+  color: color-mix(in srgb, var(--color-link) 68%, var(--color-dark));
+}
+/* Beim Überfahren bleibt das Kärtchen stehen: der Rahmen wird tiefer, ein weicher
+   Schatten legt sich darunter und das Bild wächst eine Spur. Das ist ruhiger als
+   ein Sprung nach oben. */
+main ul > li.border:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 78%, var(--color-dark));
+  box-shadow: 0 10px 22px -18px color-mix(in srgb, var(--color-dark) 70%, transparent);
+}
+main ul > li.border:hover .card-image {
+  transform: scale(1.07);
+}
+main ul > li.border:hover h2,
+main ul > li.border:hover h3 {
+  color: var(--color-primary);
+}
+
+/* Sprachwahl in derselben Zeile wie die Menüpunkte: gleiche Größe, gleiche
+   Zeilenhöhe, Symbol mittig. */
+.lang-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--font-source-sans);
+  font-size: inherit;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* Der Kartenzoom ist ausdrücklich gewünscht: Er bleibt auch dann langsam, wenn im
+     Betriebssystem „Bewegung reduzieren" gesetzt ist. Alles andere folgt weiterhin
+     der Einstellung. */
+  .card .card-media > img {
+    transition-duration: 1s !important;
+  }
+}
+
+/* Der Zoom mit voller Spezifität, damit keine allgemeine Bildregel ihn überschreibt. */
+.card .card-media > img {
+  transition: transform 1s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.card:has(a):hover .card-media > img {
+  transform: scale(1.07);
+}
+
+/* Browser ohne Scroll-Timelines (derzeit Firefox) kennen `animation-timeline` nicht.
+   Für sie läuft die Übergabe am Band sonst als gewöhnliche Animation mit der Dauer
+   `auto` ab – also sofort, und zwar in ihren Endzustand: Band und Schriftzug wären
+   unsichtbar. Hier wird die Übergabe deshalb abgeschaltet und das Band steht still;
+   die Wortmarke im Kopf erscheint erst, wenn die Leiste oben klebt. */
+/* Am Handy stapelt sich das Band (Zeichen, Schriftzug, Untertitel, Zeile darunter).
+   Die feste Höhe aus dem breiten Entwurf ist dafür zu knapp – der Inhalt lief unten
+   heraus und verschwand unter der Slideshow. Hier darf das Band mitwachsen. */
+@media (max-width: 47.9375rem) {
+  body:has(.home-band) .home-band,
+  body:has(.home-band) .home-band > div,
+  body:has(.home-band) .home-band-inner,
+  body:has(.home-band) .home-band-copy {
+    animation: none !important;
+    opacity: 1 !important;
+    translate: none !important;
+    scale: none !important;
+    transform: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    clip-path: none !important;
+  }
+  body:has(.home-band) .home-band {
+    padding-block: 1rem 1.25rem !important;
+  }
+}
+
+@supports not (animation-timeline: scroll()) {
+  body:has(.home-band) .home-band,
+  body:has(.home-band) .home-band-inner,
+  body:has(.home-band) .home-band-copy {
+    animation: none;
+    opacity: 1;
+    translate: none;
+    scale: none;
+    transform: none;
+    max-height: none;
+    overflow: visible;
+  }
+  body:has(.home-band) #logo {
+    animation: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s ease-out, visibility 0.3s;
+  }
+  body:has(.home-band) .site-bar.is-stuck #logo {
+    opacity: 1;
+    visibility: visible;
+  }
+}
