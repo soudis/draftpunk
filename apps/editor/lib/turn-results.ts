@@ -7,7 +7,7 @@ import { screenshotIds, screenshotMarker } from './screenshots'
 // once each, up to about 1.5k characters; the whole result is kept here for the turn and read_result gives it back.
 
 /** Tools whose results come from a browser and are summarized. Add a new browser tool here. */
-export const SUMMARIZED_TOOLS = new Set(['check_page', 'check_site', 'inspect_website', 'preview_page', 'measure', 'compare_pages', 'run_done_checks'])
+export const SUMMARIZED_TOOLS = new Set(['check_page', 'check_site', 'inspect_website', 'preview_page', 'measure'])
 /** A result at most this long goes into the history as it is. */
 export const SUMMARY_OVER = 1_500
 const RESULT_READ_LIMIT = 24_000

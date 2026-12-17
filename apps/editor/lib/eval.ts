@@ -217,7 +217,16 @@ function normalize(value: string): string {
  */
 export function proposalAccepts(root: string): Check[] {
   const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'schlor-accept-'))
-  fs.cpSync(root, copy, { recursive: true })
+  try {
+    fs.cpSync(root, copy, { recursive: true })
+    return acceptedCopyChecks(copy)
+  } finally {
+    // The copy is only for looking: left behind, one per check, they filled the disk.
+    fs.rmSync(copy, { recursive: true, force: true })
+  }
+}
+
+function acceptedCopyChecks(copy: string): Check[] {
   const proposal = readProposal(copy)
   if (Object.keys(proposal).length === 0) return [{ name: 'a proposal was recorded', ok: false, detail: 'nothing was recorded' }]
   const checks: Check[] = [{ name: 'a proposal was recorded', ok: true }]
