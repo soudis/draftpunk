@@ -40,20 +40,31 @@ export function applyCleanup(root: string, proposal: CleanupProposal, author: Gi
   if (head !== proposal.base) return { ok: false, error: 'The draft changed since the cleanup started. Start it again.' }
   if (proposal.files.length === 0) return { ok: false, error: 'The cleanup found nothing to change.' }
   const after = path.join(proposal.workDir, 'after')
+  // Everything is checked before anything is written, so a refusal leaves the draft as it was.
   for (const { file, status } of proposal.files) {
     if (file.startsWith('/') || file.split('/').includes('..')) return { ok: false, error: 'The cleanup holds a file outside the site.' }
-    const target = path.join(root, file)
-    if (status === 'D') fs.rmSync(target, { force: true })
-    else {
-      fs.mkdirSync(path.dirname(target), { recursive: true })
-      fs.copyFileSync(path.join(after, file), target)
-    }
+    if (status !== 'D' && !fs.existsSync(path.join(after, file))) return { ok: false, error: 'The copy the cleanup worked on is gone. Start it again.' }
   }
-  // A layout folder the cleanup emptied goes too.
-  for (const { file, status } of proposal.files) {
-    if (status !== 'D') continue
-    const folder = path.dirname(path.join(root, file))
-    if (fs.existsSync(folder) && fs.readdirSync(folder).length === 0) fs.rmSync(folder, { recursive: true })
+  try {
+    for (const { file, status } of proposal.files) {
+      const target = path.join(root, file)
+      if (status === 'D') fs.rmSync(target, { force: true })
+      else {
+        fs.mkdirSync(path.dirname(target), { recursive: true })
+        fs.copyFileSync(path.join(after, file), target)
+      }
+    }
+    // A layout folder the cleanup emptied goes too.
+    for (const { file, status } of proposal.files) {
+      if (status !== 'D') continue
+      const folder = path.dirname(path.join(root, file))
+      if (fs.existsSync(folder) && fs.readdirSync(folder).length === 0) fs.rmSync(folder, { recursive: true })
+    }
+  } catch (error) {
+    // Half a cleanup is never left in the draft, where the next reply would save it as its own.
+    git(root, ['read-tree', '-u', '--reset', 'HEAD'])
+    for (const { file, status } of proposal.files) if (status === 'A') fs.rmSync(path.join(root, file), { force: true })
+    return { ok: false, error: `The cleanup could not be written, and the draft is as it was: ${error instanceof Error ? error.message.split('\n')[0] : 'unknown error'}` }
   }
   const made = commitAll(root, cleanupMessage(proposal), author, 'cleanup')
   if (!made) return { ok: false, error: 'The draft is already like that.' }

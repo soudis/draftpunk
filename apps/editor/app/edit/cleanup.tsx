@@ -43,7 +43,7 @@ export function CleanupDialog({ language, onClose, onChanged }: { language: Edit
     if (job?.status === 'ready') setChosen(new Set(job.proposal?.pictures.map((picture) => picture.file) ?? []))
   }, [job?.status, job?.proposal])
 
-  async function act(body: Record<string, unknown>): Promise<{ ok?: boolean; job?: Job | null; error?: string; discarded?: string[] } | null> {
+  async function act(body: Record<string, unknown>): Promise<{ ok?: boolean; job?: Job | null; error?: string; warning?: string; discarded?: string[] } | null> {
     setBusy(true)
     setError('')
     try {
@@ -67,7 +67,7 @@ export function CleanupDialog({ language, onClose, onChanged }: { language: Edit
   async function apply() {
     const data = await act({ action: 'apply' })
     if (!data) return
-    onChanged(t('cleanup.applied'))
+    onChanged(data.warning ?? t('cleanup.applied'))
     onClose()
   }
 

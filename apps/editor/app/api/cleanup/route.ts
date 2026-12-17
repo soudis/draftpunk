@@ -38,8 +38,13 @@ export async function POST(request: Request) {
       if (!job?.proposal) return Response.json({ error: 'There is no cleanup to write.' }, { status: 400 })
       const result = applyCleanup(root, job.proposal, author)
       if (!result.ok) return Response.json({ error: result.error }, { status: 400 })
-      generate(root)
+      // The change is saved: from here on the cleanup is done, even when the build of the draft fails.
       forgetCleanup()
+      try {
+        generate(root)
+      } catch (error) {
+        return Response.json({ ok: true, revision: result.revision, warning: `The cleanup is saved, but the draft could not be built: ${error instanceof Error ? error.message.split('\n')[0] : 'unknown error'}` })
+      }
       return Response.json({ ok: true, revision: result.revision })
     }
     if (body.action === 'discard') {

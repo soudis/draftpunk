@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
-import { layoutExists, listLayoutNames, listPageSlugs, pagesByLayout, pageUrl, readSiteConfig, sectionExists } from '@schlor/generator'
+import { layoutExists, listLayoutNames, listPageSlugs, listSectionNames, pagesByLayout, pageUrl, readSiteConfig, sectionExists } from '@schlor/generator'
 import { sectionShownBy } from './section-tools'
 import { fail } from './tool-kit'
 import { pagesToCheck } from './verify'
@@ -51,14 +51,36 @@ function read(file: string): string {
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
 }
 
-/** The layouts whose own files mention a name, and whether the shell or the shared styles do. */
+/**
+ * The layouts whose own files mention a name, and whether the shell or the shared styles do. A section that mentions it
+ * counts for the layouts that show the section, or for the whole site when the shell does.
+ */
 function mentions(root: string, pattern: RegExp): { site: boolean; layouts: string[] } {
   const design = path.join(root, 'design')
-  const site = pattern.test(read(path.join(design, 'shell.njk'))) || pattern.test(read(path.join(design, 'styles.css')))
-  const layouts = listLayoutNames(design).filter((name) =>
-    ['template.njk', 'style.css'].some((file) => pattern.test(read(path.join(design, 'layouts', name, file)))),
-  )
-  return { site, layouts }
+  const inFiles = (dir: string) => ['template.njk', 'style.css'].some((file) => pattern.test(read(path.join(dir, file))))
+  let site = pattern.test(read(path.join(design, 'shell.njk'))) || pattern.test(read(path.join(design, 'styles.css')))
+  const layouts = new Set(listLayoutNames(design).filter((name) => inFiles(path.join(design, 'layouts', name))))
+  for (const section of listSectionNames(design)) {
+    if (!inFiles(path.join(design, 'sections', section))) continue
+    const shown = sectionShownBy(design, section)
+    if (shown.shell) site = true
+    for (const layout of shown.layouts) layouts.add(layout)
+  }
+  return { site, layouts: [...layouts].sort() }
+}
+
+/**
+ * A page given by its address, as the draft has it: with the slash a page address ends with. Null when the draft is
+ * built and has no such page. Before the first build every address is taken as given.
+ */
+function draftAddress(root: string, address: string): string | null {
+  const clean = address.split(/[?#]/)[0]
+  const normal = clean.endsWith('/') || /\.[a-z0-9]+$/i.test(clean) ? clean : `${clean}/`
+  const dist = path.join(root, 'dist')
+  if (!fs.existsSync(dist)) return normal
+  const file = path.join(dist, normal.endsWith('/') ? `${normal}index.html` : normal)
+  if (path.relative(dist, file).startsWith('..')) return null
+  return fs.existsSync(file) ? normal : null
 }
 
 const escapePattern = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -90,7 +112,7 @@ export function scopeReach(root: string, scope: Scope, target?: string): Reach {
       const site = readSiteConfig(root)
       const slug = (name as string).replace(/^\/+|\/+$/g, '') || 'home'
       const known = listPageSlugs(root)
-      const url = (name as string).startsWith('/') ? (name as string) : known.includes(slug) ? pageUrl(slug, site.languages[0]?.id ?? 'de', site) : null
+      const url = (name as string).startsWith('/') ? draftAddress(root, name as string) : known.includes(slug) ? pageUrl(slug, site.languages[0]?.id ?? 'de', site) : null
       if (!url) fail(`There is no page ${name}. Name a page by slug, as list_pages shows it, or by address. Nothing was written.`)
       reach = { scope, label: `page ${name}`, pages: [url], checked: [url] }
       break
