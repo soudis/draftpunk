@@ -14,7 +14,7 @@ import { listReferences, readReference, saveReference } from './references'
 import { formatProfile, PROFILE_SOURCE, type RawProfile } from './site-profile'
 import { DATE_SOURCE, formatText, TEXT_SOURCE, type RawText } from './site-text'
 import { collectPaths, siteMap } from './site-map'
-import { forgetImported, importedFrom, importPages, normalPath, DEFAULT_BATCH, MAX_BATCH } from './import-pages'
+import { forgetImported, forgetRedirects, importedFrom, importPages, normalPath, DEFAULT_BATCH, MAX_BATCH } from './import-pages'
 import { buildNav, MENU_SOURCE, resolverFor, writeMenu, type MenuEntry } from './source-menu'
 import { safeFetch } from './safe-fetch'
 import { resolveAddress, SITE_VIEWPORTS, withSitePage, type FetchPage, type SiteViewport } from './web-render'
@@ -25,7 +25,7 @@ import { documentOpacityRefusal } from './page-opacity'
 import { pictureForVision, suggestPicture } from './picture-vision'
 import { pictureTools } from './picture-tools'
 import type { ResolvedImageSettings } from './image-settings'
-import { detectPicture, discardPicture, fitPicture, pictureByOrigin, picturesWithoutWords, readPicture, readPictureBytes, searchPictures, setPictureAlt, setPictureDescription, stemFromFilename, storePicture } from './pictures'
+import { detectPicture, discardPicture, discardUnused, fitPicture, pictureByOrigin, picturesWithoutWords, readPicture, readPictureBytes, searchPictures, setPictureAlt, setPictureDescription, stemFromFilename, storePicture } from './pictures'
 import { fetchPublicBytes, readWebsite } from './read-website'
 import { screenshotMarker, ScreenshotStore } from './screenshots'
 import { defineTool, fail } from './tool-kit'
@@ -127,16 +127,24 @@ function removePages(root: string, input: { slugs?: string[]; source_prefix?: st
   if (names.size === 0) fail('Name the pages in slugs, or give source_prefix such as /events/ for the pages an import took from there.')
   const removed: string[] = []
   const missing: string[] = []
+  const pictures = new Set<string>()
   for (const slug of names) {
     if (slug === 'home') continue
     assertSlug(slug)
+    const page = readPage(root, slug)
+    if (page) for (const match of JSON.stringify(page.slots).matchAll(/\/media\/[^\s"'<>)\\]+/g)) pictures.add(match[0].replace(/[.,;:]+$/, ''))
     if (deletePage(root, slug)) removed.push(slug)
     else missing.push(slug)
   }
   forgetImported(root, removed)
+  const unlinked = forgetRedirects(root, removed)
+  // The pictures only these pages showed go with them; a picture another page, an event or the design uses stays.
+  const discarded = discardUnused(root, [...pictures])
   const lines = [`Removed ${removed.length} page${removed.length === 1 ? '' : 's'}${removed.length > 0 ? `: ${removed.slice(0, 12).join(', ')}${removed.length > 12 ? `, and ${removed.length - 12} more` : ''}` : ''}.`]
   if (missing.length > 0) lines.push(`Not found: ${missing.slice(0, 8).join(', ')}${missing.length > 8 ? `, and ${missing.length - 8} more` : ''}.`)
-  lines.push('Pictures stay in the media library, and links to these pages on other pages now lead nowhere.')
+  if (discarded.length > 0) lines.push(`Discarded ${discarded.length} picture${discarded.length === 1 ? '' : 's'} that only these pages showed.`)
+  if (unlinked > 0) lines.push(`Took out ${unlinked} redirect${unlinked === 1 ? '' : 's'} that led to these pages.`)
+  lines.push('Pictures that other content uses stay, and links to these pages on other pages now lead nowhere.')
   return finish(root, lines.join(' '))
 }
 
@@ -349,7 +357,7 @@ export function contentTools(root: string, options: ToolOptions = {}): ToolSet {
     }),
     delete_pages: defineTool('delete_pages', {
       description:
-        'Remove many pages at once, in every language: name them in slugs, or give source_prefix such as /events/ for every page that import_pages took from that part of the source site. The home page is never removed. Use it to take back part of an import instead of removing pages one by one. They are taken out of the import record, so they can be imported again. Pictures stay.',
+        'Remove many pages at once, in every language: name them in slugs, or give source_prefix such as /events/ for every page that import_pages took from that part of the source site. The home page is never removed. Use it to take back part of an import instead of removing pages one by one. They are taken out of the import record, so they can be imported again. Pictures that only these pages showed are discarded; pictures other content uses stay.',
       input: z.object({
         slugs: z.array(z.string()).max(300).optional().describe('Optional. Page slugs, at most 300.'),
         source_prefix: z.string().optional().describe('Optional. A part of the source site in the form of an import rule: /events/, /news/*, /events/2021-*.'),
@@ -1145,7 +1153,7 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
                     const raw = (await page.evaluate(TEXT_SOURCE)) as RawText
                     if (raw.empty || !raw.markdown.trim()) throw new Error(`${url} shows no text to read.`)
                     const date = String(await page.evaluate(DATE_SOURCE).catch(() => ''))
-                    return { title: raw.title, markdown: raw.markdown, date, finalUrl: final }
+                    return { title: raw.title, markdown: raw.markdown, date, finalUrl: final, fallbacks: raw.fallbacks, embeds: raw.embeds }
                   }),
                 fetchPicture: (url) => fetchPublicBytes(url, options.fetchPage),
                 knownPicture: (url) => pictureByOrigin(root, url),
