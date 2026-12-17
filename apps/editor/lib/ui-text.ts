@@ -63,6 +63,11 @@ const TEXTS = {
   'bar.changesOne': { de: '1 Änderung', en: '1 change' },
   'bar.changesMany': { de: '{count} Änderungen', en: '{count} changes' },
   'bar.noChanges': { de: 'Alles veröffentlicht', en: 'All published' },
+  'bar.describing': { de: 'Bilder werden beschrieben: {done} von {total}', en: 'Describing pictures: {done} of {total}' },
+  'bar.describingHint': {
+    de: 'Neue Bilder aus dem Import bekommen im Hintergrund eine kurze Beschreibung, die als Alternativtext dient. Ihr könnt währenddessen weiterarbeiten.',
+    en: 'New pictures from the import get a short description in the background, used as their alt text. You can keep working meanwhile.',
+  },
   'bar.more': { de: 'Mehr', en: 'More' },
   'bar.revert': { de: 'Entwurf zurücksetzen', en: 'Revert draft' },
   'bar.settings': { de: 'Einstellungen', en: 'Settings' },

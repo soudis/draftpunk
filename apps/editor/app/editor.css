@@ -129,6 +129,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 .segmented button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
 .topbar-end { margin-left: auto; display: flex; align-items: center; gap: 10px; flex: none; }
 .change-count { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.describing-note { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .publish {
   display: inline-flex;
   align-items: center;
