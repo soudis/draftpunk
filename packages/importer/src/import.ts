@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import TurndownService from 'turndown'
 import { initSite, writePage, writeYaml } from '@schlor/generator'
-import { parseIcal, splitLanguages, type IcalEvent } from './ical'
+import { groupEvents, parseIcal, slugify, splitLanguages, type IcalEvent } from './ical'
 import { heroImage, logoImage, parseMenus, rewriteLinks, structureHtml, upgradeImages } from './structure'
 
 const ORIGIN = 'https://schlor.org'
@@ -267,49 +267,6 @@ async function downloadExact(url: string, file: string): Promise<void> {
   fs.writeFileSync(file, Buffer.from(await response.arrayBuffer()))
 }
 
-type Series = IcalEvent & { slug: string; dates: { start: string; end?: string }[] }
-
-function groupEvents(events: IcalEvent[]): Series[] {
-  const grouped = new Map<string, Series>()
-  for (const event of events) {
-    const slug = eventSlug(event)
-    const current = grouped.get(slug)
-    const date = { start: event.start, end: event.end }
-    if (!current) {
-      grouped.set(slug, { ...event, slug, dates: [date] })
-      continue
-    }
-    current.dates.push(date)
-  }
-  return [...grouped.values()].map((event) => ({
-    ...event,
-    dates: usefulDates(event.dates),
-  }))
-}
-
-function usefulDates(dates: { start: string; end?: string }[]): { start: string; end?: string }[] {
-  const seen = new Set<string>()
-  const unique = dates.filter((date) => {
-    if (seen.has(date.start)) return false
-    seen.add(date.start)
-    return true
-  })
-  const short = unique.filter((date) => {
-    if (!date.end) return true
-    return new Date(date.end).getTime() - new Date(date.start).getTime() < 18 * 60 * 60 * 1000
-  })
-  const chosen = short.length > 0 ? short : unique.slice(0, 1)
-  return chosen.sort((a, b) => a.start.localeCompare(b.start))
-}
-
-function eventSlug(event: IcalEvent): string {
-  if (event.url) {
-    const leaf = new URL(event.url).pathname.split('/').filter(Boolean).at(-1)
-    if (leaf && /^[a-z0-9-]+$/.test(leaf)) return leaf
-  }
-  return slugify(event.summary) || 'event'
-}
-
 function placeFor(location: string): { slug: string; name: { de: string; en: string }; address?: string; onPremises: boolean } {
   const text = location || 'SchloR'
   const onPremises = /rappach|schlor|crap|trap|seminar|werkstatt|veranstalt/i.test(text)
@@ -321,16 +278,6 @@ function categoryId(label: string, ids: Map<string, string>): string {
   const id = slugify(label) || 'sonstiges'
   if (!ids.has(id)) ids.set(id, label)
   return id
-}
-
-function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 80)
 }
 
 async function fetchAll<T>(url: string): Promise<T[]> {
