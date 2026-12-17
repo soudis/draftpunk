@@ -9,6 +9,7 @@ import { designContentRefusal, namedPages } from './layout-guard'
 import type { EditorMode } from './mode'
 import { needsReasoningPassBack, outputLimit } from './thinking'
 import { stepTools } from './usage-log'
+import { replySubject, requestBody } from './commit-message'
 
 export type Check = { name: string; ok: boolean; detail?: string }
 
@@ -91,7 +92,7 @@ export async function runScenario(
     }
     messages.push(...result.response.messages)
     finalText = result.text
-    commitAll(root, turn, AUTHOR)
+    commitAll(root, replySubject(result.text, turn), AUTHOR, 'reply', requestBody(turn))
   }
   const changed = filesChangedSince(root, base)
   const prices = options.prices

@@ -88,7 +88,7 @@ export function turnSummary(log: ToolLogEntry[], end: TurnEnd, language: EditorL
  * A stream transform for a chat turn: it keeps the tool log as the turn runs, and when the turn ends short it writes
  * the summary into the reply before the stream finishes, so the person sees it and the chat stores it.
  */
-export function summaryTransform<TOOLS extends ToolSet>(options: { stepLimit: number; language: EditorLanguage }) {
+export function summaryTransform<TOOLS extends ToolSet>(options: { stepLimit: number; language: EditorLanguage; onSummary?: () => void }) {
   return () => {
     const log: ToolLogEntry[] = []
     const byCall = new Map<string, number>()
@@ -113,6 +113,7 @@ export function summaryTransform<TOOLS extends ToolSet>(options: { stepLimit: nu
         } else if (part.type === 'finish') {
           const summary = turnSummary(log, { steps, stepLimit: options.stepLimit, finishReason, lastStepText: stepText }, options.language)
           if (summary) {
+            options.onSummary?.()
             const id = `turn-summary-${steps}`
             controller.enqueue({ type: 'text-start', id })
             controller.enqueue({ type: 'text-delta', id, text: `${stepText ? '\n\n' : ''}${summary}` })

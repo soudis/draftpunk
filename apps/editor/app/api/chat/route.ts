@@ -11,6 +11,7 @@ import { chatDatabasePath, siteRoot } from '@/lib/site'
 import { setupAccepted } from '@schlor/generator'
 import { agentRun, STEP_LIMIT } from '@/lib/agent'
 import { summaryTransform } from '@/lib/turn-summary'
+import { replySubject, requestBody } from '@/lib/commit-message'
 import { parseEditorLanguage } from '@/lib/ui-text'
 import { withoutEmptyReplies } from '@/lib/history'
 import { parseMode } from '@/lib/mode'
@@ -60,6 +61,7 @@ export async function POST(request: Request) {
   // reports: the editor's mode.
   const model = modelSettings.model
   let step = 0
+  let unfinished = false
   const result = streamText({
     model: modelFor(modelSettings, { model, thinking: 'on' }),
     ...agentRun(mode, root, {
@@ -80,7 +82,7 @@ export async function POST(request: Request) {
     messages: await convertToModelMessages(body.messages),
     abortSignal: request.signal,
     // A turn that hits the step cap or stops early ends with a summary from the tool log, never an empty reply.
-    experimental_transform: summaryTransform({ stepLimit: STEP_LIMIT, language: parseEditorLanguage(body.language) }),
+    experimental_transform: summaryTransform({ stepLimit: STEP_LIMIT, language: parseEditorLanguage(body.language), onSummary: () => (unfinished = true) }),
     onStepFinish: (finished) => {
       try {
         recordStep(editorDatabase(), {
@@ -111,13 +113,11 @@ export async function POST(request: Request) {
       return chatErrorText(error)
     },
     onFinish: async ({ messages }) => {
-      const latestUser = [...body.messages].reverse().find((message) => message.role === 'user')
-      const text = latestUser?.parts.find((part) => part.type === 'text')
-      const revision = commitAll(root, text && 'text' in text ? text.text : 'Editor change', {
-        name: session.name,
-        email: session.email,
-      }, 'reply')
+      // The change is named by a sentence the agent wrote about it; the person's request goes into the body.
+      const request = lastUserText(body.messages)
       const assistant = [...messages].reverse().find((message) => message.role === 'assistant')
+      const reply = (assistant?.parts ?? []).flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n\n')
+      const revision = commitAll(root, replySubject(reply, request, unfinished), { name: session.name, email: session.email }, 'reply', requestBody(request))
       if (revision && assistant?.id) rememberReply(sessionId, assistant.id, revision)
       // A chat leaves setup when the setup is accepted, by the agent or by the person.
       const savedMode = mode === 'setup' && setupAccepted(root) ? 'edit' : mode
