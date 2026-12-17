@@ -10,13 +10,18 @@ import {
   dropSelectors,
   dropUnusedKeyframes,
   mergeStylesheet,
+  movableRules,
+  moveToLayouts,
   pageGuards,
   repeatedDefinitions,
   ruleProbes,
   undouble,
   type CssFinding,
+  type RuleProbe,
 } from './css-merge'
-import { addTakes, describeDifference, prove, renderBuild, sitePages, type ProofPlan, type ProofResult, type Takes } from './proof'
+import { generatedPages, reaches, requirementOf } from '../design-reach'
+import { scriptCopies, useLightbox, type ScriptCopy } from './behaviors'
+import { addTakes, describeDifference, prove, renderBuild, sitePages, type PageProbe, type ProofPlan, type ProofResult, type Takes } from './proof'
 import {
   removeFonts,
   removeLabels,
@@ -69,7 +74,7 @@ export type CleanupProposal = {
     perPage: { page: string; result: 'same' | 'noise' | 'differs' | 'unknown' }[]
   }
   /** Files of the site the change writes or removes, relative to its root. */
-  files: { file: string; status: 'M' | 'D' }[]
+  files: { file: string; status: 'M' | 'D' | 'A' }[]
   /** The copy that holds the change. */
   workDir: string
   seconds: number
@@ -149,11 +154,63 @@ export function hoverTargets(css: string): string[] {
   return [...targets].slice(0, 12)
 }
 
+/** Files of the design a step writes besides the shared stylesheet, by their path under the site, with their whole text. */
+type Files = Record<string, string>
+
 type Step = {
   name: string
   /** The items one can leave out one by one, when the step as a whole changes a page. */
   items: string[]
-  apply: (css: string, items: Set<string>) => { css: string; findings: CssFinding[] }
+  apply: (css: string, items: Set<string>, files: Files) => { css: string; findings: CssFinding[]; files?: Files }
+}
+
+/**
+ * Which layout each rule of the shared stylesheet reaches, for the rules that reach exactly one: the pages a browser
+ * finds its selectors on, and part 4's reading of the built pages (design-reach), must both name that one layout.
+ */
+function oneLayoutRules(css: string, probes: RuleProbe[], pageProbes: [string, PageProbe][], dist: string): Map<string, string> {
+  const built = generatedPages(dist, dist)
+  const layoutOf = new Map(built.map((page) => [`/${page.file.replace(/index\.html$/, '')}`, page.layout]))
+  const probeOf = new Map(probes.map((probe) => [probe.selector, probe.probe]))
+  const targets = new Map<string, string>()
+  for (const rule of movableRules(css)) {
+    const layouts = new Set<string>()
+    let known = true
+    for (const selector of rule.selectors) {
+      const probe = probeOf.get(selector)
+      if (!probe) known = false
+      for (const [key, page] of pageProbes) {
+        if (!probe || !page.matched[probe]) continue
+        const layout = layoutOf.get(key.replace(/@[^@]*$/, ''))
+        if (layout) layouts.add(layout)
+        else known = false
+      }
+      const need = requirementOf(selector)
+      for (const page of built) if (reaches(page, need)) layouts.add(page.layout)
+    }
+    if (known && layouts.size === 1) targets.set(rule.key, [...layouts][0])
+  }
+  return targets
+}
+
+/** The templates of the design, by their path under design/. */
+function designTemplateTexts(root: string): Record<string, string> {
+  const design = path.join(root, 'design')
+  const found: Record<string, string> = {}
+  if (fs.existsSync(path.join(design, 'shell.njk'))) found['shell.njk'] = read(path.join(design, 'shell.njk'))
+  for (const kind of ['layouts', 'sections']) {
+    const dir = path.join(design, kind)
+    if (!fs.existsSync(dir)) continue
+    for (const name of fs.readdirSync(dir).sort()) {
+      const file = path.join(dir, name, 'template.njk')
+      if (fs.existsSync(file)) found[`${kind}/${name}/template.njk`] = read(file)
+    }
+  }
+  return found
+}
+
+function layoutStyle(layout: string): string {
+  return path.join('design', 'layouts', layout, 'style.css')
 }
 
 /** The texts that may name a keyframes, a class or an id the stylesheet holds. */
@@ -163,8 +220,8 @@ function otherTexts(root: string): string[] {
   return [...templateTexts(root), ...styleTexts(root).filter((text) => text !== read(shared))]
 }
 
-function sweepKeyframes(root: string, css: string): { css: string; findings: CssFinding[] } {
-  return dropUnusedKeyframes(css, otherTexts(root))
+function sweepKeyframes(root: string, css: string, files: Files = {}): { css: string; findings: CssFinding[] } {
+  return dropUnusedKeyframes(css, [...otherTexts(root), ...Object.values(files)])
 }
 
 export async function runCleanup(
@@ -214,6 +271,12 @@ export async function runCleanup(
     })
     .map((probe) => probe.selector)
   const holding = guards.filter((guard) => pageProbes.length > 0 && pageProbes.every((page) => page.guards[guard]))
+  const oneLayout = oneLayoutRules(originalCss, probes, Object.entries(baseline.probes), beforeDist)
+  // Script copies a behavior does the work of (part 5): those a swap needs no judgement for are swapped, the others named.
+  const templates = designTemplateTexts(before)
+  const shown = new Set(generatedPages(beforeDist, beforeDist).map((page) => `layouts/${page.layout}/template.njk`))
+  const copies = scriptCopies(templates).filter((copy) => shown.has(copy.template) && copy.behavior === 'lightbox' && 'text' in useLightbox(templates[copy.template]))
+  const copiesLeft = scriptCopies(templates).filter((copy) => !copies.some((item) => item.template === copy.template))
 
   // The steps, in order. The first is mechanical and cannot change a page; the others rest on what the pages said.
   const steps: Step[] = [
@@ -227,7 +290,36 @@ export async function runCleanup(
       apply: (css, items) => dropGuards(css, holding, items),
     },
     { name: 'doubled', items: doubledSelectors(originalCss), apply: (css, items) => undouble(css, items) },
-    { name: 'keyframes', items: [], apply: (css) => sweepKeyframes(before, css) },
+    {
+      name: 'layouts',
+      items: [...oneLayout.keys()],
+      apply: (css, items, files) => {
+        const targets = new Map([...oneLayout].filter(([key]) => items.has(key)))
+        const layoutCss = Object.fromEntries([...new Set(targets.values())].map((layout) => [layout, files[layoutStyle(layout)] ?? read(path.join(before, layoutStyle(layout)))]))
+        const result = moveToLayouts(css, targets, layoutCss)
+        const written: Files = {}
+        for (const [layout, added] of Object.entries(result.moved)) written[layoutStyle(layout)] = `${layoutCss[layout].replace(/\s+$/, '')}${layoutCss[layout].trim() ? '\n\n' : ''}${added}\n`
+        return { css: result.css, findings: result.findings, files: written }
+      },
+    },
+    {
+      name: 'behaviors',
+      items: copies.map((copy) => copy.template),
+      apply: (css, items, files) => {
+        const written: Files = {}
+        const findings: CssFinding[] = []
+        for (const template of items) {
+          const file = path.join('design', template)
+          const swapped = useLightbox(files[file] ?? read(path.join(before, file)))
+          if ('text' in swapped) {
+            written[file] = swapped.text
+            findings.push({ kind: 'behavior', text: `${template.replace(/^layouts\/|\/template\.njk$/g, '')}: lightbox`, count: 1 })
+          }
+        }
+        return { css, findings, files: written }
+      },
+    },
+    { name: 'keyframes', items: [], apply: (css, _items, files) => sweepKeyframes(before, css, files) },
   ]
 
   report('merging')
@@ -236,12 +328,25 @@ export async function runCleanup(
   let round = 0
   // A proof renders every page it is given: its progress is shown under the phase it belongs to.
   let phase: CleanupPhase = 'proving'
-  const build = (css: string): void => {
+  // Files a build wrote besides the stylesheet: the next build puts them back as they were before it writes its own.
+  const written = new Set<string>()
+  const build = (css: string, files: Files = {}): void => {
     fs.writeFileSync(path.join(after, 'design', 'styles.css'), css)
+    for (const file of written) {
+      const original = path.join(before, file)
+      if (fs.existsSync(original)) fs.copyFileSync(original, path.join(after, file))
+      else fs.rmSync(path.join(after, file), { force: true })
+    }
+    written.clear()
+    for (const [file, text] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(after, file)), { recursive: true })
+      fs.writeFileSync(path.join(after, file), text)
+      written.add(file)
+    }
     generate(after, afterDist, { hints: false })
   }
-  const check = async (css: string, only: string[]): Promise<ProofResult> => {
-    build(css)
+  const check = async (css: string, only: string[], files: Files = {}): Promise<ProofResult> => {
+    build(css, files)
     round += 1
     const dir = path.join(work, `shots-${round}`)
     try {
@@ -253,38 +358,47 @@ export async function runCleanup(
   }
 
   // Everything at once first: on a site where it all holds, one proof is enough.
-  const applyAll = (chosen: Map<number, Set<string>>): { css: string; findings: CssFinding[] } => {
+  const applyAll = (chosen: Map<number, Set<string>>): { css: string; findings: CssFinding[]; files: Files } => {
     let css = originalCss
+    let files: Files = {}
     const findings: CssFinding[] = []
     steps.forEach((step, index) => {
       const items = chosen.get(index) ?? new Set(step.items)
       if (step.items.length > 0 && items.size === 0) return
-      const result = step.apply(css, items)
+      const result = step.apply(css, items, files)
       css = result.css
+      files = { ...files, ...result.files }
       findings.push(...result.findings)
     })
-    return { css, findings }
+    return { css, findings, files }
+  }
+  const checkAll = (chosen: Map<number, Set<string>>, only: string[]): Promise<ProofResult> => {
+    const all = applyAll(chosen)
+    return check(all.css, only, all.files)
   }
   const chosen = new Map<number, Set<string>>(steps.map((step, index) => [index, new Set(step.items)]))
   const leftOut: LeftOut[] = []
   report('proving')
-  let result = await check(applyAll(chosen).css, pages)
+  let result = await checkAll(chosen, pages)
   for (let attempt = 0; attempt < 3 && (result.differs.length > 0 || result.unknown.length > 0); attempt += 1) {
     // Find what changes the pages that changed: the steps one after the other, and of a step that does, its items.
     const failing = [...new Set([...result.differs.map((item) => item.page), ...result.unknown.map((item) => item.page)])]
     const probePages = failing.slice(0, 12)
     let css = originalCss
+    let files: Files = {}
     for (let index = 0; index < steps.length; index += 1) {
       const step = steps[index]
       const items = chosen.get(index) as Set<string>
       if (step.items.length > 0 && items.size === 0) continue
-      const next = step.apply(css, items).css
-      if (next === css) continue
+      const applied = step.apply(css, items, files)
+      const nextFiles = { ...files, ...applied.files }
+      if (applied.css === css && JSON.stringify(nextFiles) === JSON.stringify(files)) continue
       phase = 'checking'
       report('checking')
-      const tried = await check(next, probePages)
+      const tried = await check(applied.css, probePages, nextFiles)
       if (tried.differs.length === 0 && tried.unknown.length === 0) {
-        css = next
+        css = applied.css
+        files = nextFiles
         continue
       }
       if (step.items.length === 0) {
@@ -298,24 +412,28 @@ export async function runCleanup(
         continue
       }
       const kept = await keepWhatHolds([...items], async (subset) => {
-        const candidate = step.apply(css, new Set(subset)).css
-        const proof = await check(candidate, probePages)
+        const candidate = step.apply(css, new Set(subset), files)
+        const proof = await check(candidate.css, probePages, { ...files, ...candidate.files })
         return proof.differs.length === 0 && proof.unknown.length === 0 ? null : why(proof)
-      }, (item, reason) => leftOut.push({ what: `${stepTitle(step.name)}: ${item}`, why: reason }))
+      }, (item, reason) => leftOut.push({ what: `${stepTitle(step.name)}: ${itemName(step.name, item)}`, why: reason }))
       chosen.set(index, new Set(kept))
-      css = step.apply(css, new Set(kept)).css
+      const done = step.apply(css, new Set(kept), files)
+      css = done.css
+      files = { ...files, ...done.files }
     }
     phase = 'proving'
     report('proving')
-    result = await check(applyAll(chosen).css, pages)
+    result = await checkAll(chosen, pages)
   }
   const merged = applyAll(chosen)
   if (result.differs.length > 0 || result.unknown.length > 0) {
     // Nothing that was tried held on every page: the stylesheet stays as it is.
     leftOut.push({ what: 'the whole stylesheet merge', why: why(result) })
     build(originalCss)
-  } else build(merged.css)
-  const finalCss = result.differs.length > 0 || result.unknown.length > 0 ? originalCss : merged.css
+  } else build(merged.css, merged.files)
+  const held = result.differs.length === 0 && result.unknown.length === 0
+  const finalCss = held ? merged.css : originalCss
+  const finalFiles: Files = held ? merged.files : {}
 
   // What nothing uses. Tokens are read from the stylesheet the build made, after the merge.
   const removed: Removal[] = []
@@ -327,13 +445,15 @@ export async function runCleanup(
   removed.push(...removeSlots(after, unreadSlots(after)))
   phase = 'proving'
   report('proving')
-  let final = await check(finalCss, pages)
+  // A file a step wrote in a layout that is gone now is not written: no page showed it.
+  const keptFiles = (): Files => Object.fromEntries(Object.entries(finalFiles).filter(([file]) => fs.existsSync(path.dirname(path.join(after, file)))))
+  let final = await check(finalCss, pages, keptFiles())
   if (removed.length > 0 && (final.differs.length > 0 || final.unknown.length > 0)) {
     // A removal changed a page after all: none is kept, and the proof of the stylesheet alone stands.
     leftOut.push({ what: `removing ${removed.map((item) => `${item.kind} ${item.name}`).join(', ')}`, why: why(final) })
     removed.length = 0
     copySite(before, after)
-    final = await check(finalCss, pages)
+    final = await check(finalCss, pages, keptFiles())
   }
 
   // The brief and the rules, from the site as it is after the change.
@@ -342,8 +462,7 @@ export async function runCleanup(
   const brief: CleanupProposal['brief'] = { before: briefBefore, after: null }
   const rules = ruleLines(read(path.join(after, 'design', 'rules.md')))
   const tokens = parseTokens(read(path.join(after, 'design', 'tokens.yml')))
-  const afterBuilt = read(path.join(afterDist, 'assets', 'styles.css'))
-  const conflicts = ruleConflicts(rules, tokens, afterBuilt)
+  const conflicts = ruleConflicts(rules, tokens, path.join(after, 'design'))
   if (options.write) {
     try {
       let text = cleanBrief(await options.write(briefPrompt(after, finalCss)))
@@ -369,7 +488,7 @@ export async function runCleanup(
   return {
     base,
     stylesheet: { before: Buffer.byteLength(originalCss), after: Buffer.byteLength(finalCss), repeated: repeatedDefinitions(finalCss) },
-    parts: describe(merged.findings, removed, finalCss !== originalCss),
+    parts: describe(held ? merged.findings : [], removed, finalCss !== originalCss, copiesLeft),
     leftOut,
     removed,
     brief,
@@ -387,7 +506,7 @@ export async function runCleanup(
         result: final.differs.some((item) => item.page === page) ? 'differs' : final.unknown.some((item) => item.page === page) ? 'unknown' : final.noisy.some((item) => item.page === page) ? 'noise' : 'same',
       })),
     },
-    files: changedFiles(before, after),
+    files: [...changedFiles(before, after), ...upgradeList(root, after, held && Object.keys(merged.files).some((file) => file.endsWith('.njk')))],
     workDir: work,
     seconds: Math.round((Date.now() - started) / 1000),
   }
@@ -453,9 +572,20 @@ function stepTitle(name: string): string {
       return 'taking off a guard that holds on every page'
     case 'doubled':
       return 'writing a doubled class once'
+    case 'layouts':
+      return 'moving a rule into the one layout it reaches'
+    case 'behaviors':
+      return 'using the lightbox behavior instead of a copy of its script'
     default:
       return name
   }
+}
+
+/** An item of a step as the person reads it: a moved rule by its selectors, a template by its layout. */
+function itemName(step: string, item: string): string {
+  if (step === 'layouts') return item.slice(item.indexOf('|') + 1)
+  if (step === 'behaviors') return `the layout ${item.replace(/^layouts\/|\/template\.njk$/g, '')}`
+  return item
 }
 
 function list(items: string[], max = 6): string {
@@ -464,7 +594,7 @@ function list(items: string[], max = 6): string {
 }
 
 /** What the change does, in sentences, grouped by part. */
-export function describe(findings: CssFinding[], removed: Removal[], cssChanged: boolean): CleanupPart[] {
+export function describe(findings: CssFinding[], removed: Removal[], cssChanged: boolean, copiesLeft: ScriptCopy[] = []): CleanupPart[] {
   const parts: CleanupPart[] = []
   const of = (kind: CssFinding['kind']) => findings.filter((finding) => finding.kind === kind)
   if (cssChanged) {
@@ -491,8 +621,30 @@ export function describe(findings: CssFinding[], removed: Removal[], cssChanged:
     if (unused.length > 0) lines.push(`Removed ${unused.length} selector${unused.length === 1 ? '' : 's'} that no page matches and no template names: ${list(unused.map((finding) => finding.text))}.`)
     const boxless = of('no-box')
     if (boxless.length > 0) lines.push(`Removed ${boxless.length} declaration${boxless.length === 1 ? '' : 's'} that cannot apply, on an element with display: contents: ${list(boxless.map((finding) => finding.text))}.`)
+    const moved = of('moved')
+    if (moved.length > 0) {
+      const byLayout = new Map<string, string[]>()
+      for (const finding of moved) {
+        const [selectors, layout] = finding.text.split(' → ')
+        byLayout.set(layout, [...(byLayout.get(layout) ?? []), selectors])
+      }
+      const counted = [...byLayout].map(([layout, rules]) => `${rules.length} to ${layout}`)
+      lines.push(`Moved ${moved.length} rule${moved.length === 1 ? '' : 's'} that reach the pages of one layout only into that layout's style.css (${list(counted, 8)}): ${list(moved.map((finding) => finding.text.split(' → ')[0]))}.`)
+    }
     parts.push({ title: 'The stylesheet', lines })
   }
+  const behaviors = of('behavior')
+  const sharedLines: string[] = []
+  if (behaviors.length > 0) {
+    const layouts = behaviors.map((finding) => finding.text.split(':')[0])
+    sharedLines.push(`The layout${layouts.length === 1 ? '' : 's'} ${list(layouts)} now use${layouts.length === 1 ? 's' : ''} the lightbox behavior instead of ${layouts.length === 1 ? 'its own copy' : 'their own copies'} of its script and dialog.`)
+  }
+  for (const copy of copiesLeft) {
+    const where = copy.template.replace(/^layouts\/|\/template\.njk$/g, '')
+    const others = copy.copies.map((other) => other.replace(/^layouts\/|\/template\.njk$/g, ''))
+    sharedLines.push(`${where} holds a script that ${list(others)} also hold${others.length === 1 ? 's' : ''}${copy.behavior ? `; the ${copy.behavior} behavior may do its work` : ''}. It was left as it is: swapping it needs a judgement the cleanup does not make.`)
+  }
+  if (sharedLines.length > 0) parts.push({ title: 'Shared parts', lines: sharedLines })
   const by = (kind: Removal['kind']) => removed.filter((item) => item.kind === kind)
   const unusedLines: string[] = []
   if (by('token').length > 0) unusedLines.push(`Removed the token${by('token').length === 1 ? '' : 's'} ${list(by('token').map((item) => item.name), 12)}: no rule, utility or template uses ${by('token').length === 1 ? 'it' : 'them'}.`)
@@ -509,9 +661,19 @@ export function describe(findings: CssFinding[], removed: Removal[], cssChanged:
   return parts
 }
 
+/**
+ * The list of format upgrades, when the change puts a data-behavior in a template and the draft does not list them all
+ * yet: else the next build would take that attribute for the design's own and rename it (part 5's upgrade).
+ */
+function upgradeList(root: string, after: string, behaviors: boolean): { file: string; status: 'M' | 'A' }[] {
+  const rel = path.join('design', 'upgrades.yml')
+  if (!behaviors || !fs.existsSync(path.join(after, rel)) || read(path.join(root, rel)) === read(path.join(after, rel))) return []
+  return [{ file: 'design/upgrades.yml', status: fs.existsSync(path.join(root, rel)) ? 'M' : 'A' }]
+}
+
 /** The files the change writes or removes, compared with the copy it started from. */
-export function changedFiles(before: string, after: string): { file: string; status: 'M' | 'D' }[] {
-  const files: { file: string; status: 'M' | 'D' }[] = []
+export function changedFiles(before: string, after: string): { file: string; status: 'M' | 'D' | 'A' }[] {
+  const files: { file: string; status: 'M' | 'D' | 'A' }[] = []
   const walk = (dir: string) => {
     const full = path.join(before, dir)
     if (!fs.existsSync(full)) return
@@ -528,5 +690,13 @@ export function changedFiles(before: string, after: string): { file: string; sta
     }
   }
   for (const dir of ['design', 'content', path.join('media', 'fonts')]) walk(dir)
+  // A layout's style.css the cleanup made, for rules that reach only that layout.
+  const layouts = path.join(after, 'design', 'layouts')
+  if (fs.existsSync(layouts)) {
+    for (const name of fs.readdirSync(layouts)) {
+      const rel = path.join('design', 'layouts', name, 'style.css')
+      if (fs.existsSync(path.join(after, rel)) && !fs.existsSync(path.join(before, rel))) files.push({ file: rel.split(path.sep).join('/'), status: 'A' })
+    }
+  }
   return files
 }

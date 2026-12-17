@@ -145,7 +145,7 @@ Something about the page that must be true once a design change is made, such as
 _Avoid_: assertion, test, acceptance criterion
 
 **Cleanup**:
-A change of the draft that the person starts and reviews, which makes the design smaller and clearer without changing how any page looks: it merges styles, removes what nothing uses, rewrites the design brief, and lists unused pictures to discard. The editor calls it "Aufräumen".
+A change of the draft that the person starts and reviews, which makes the design smaller and clearer without changing how any page looks: it merges styles, moves a style that reaches one layout into that layout, uses a behavior instead of copies of its script, removes what nothing uses, rewrites the design brief, and lists unused pictures to discard. The editor calls it "Aufräumen".
 _Avoid_: refactor, tidy, optimise
 
 **Limitation report**:

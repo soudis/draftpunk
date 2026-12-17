@@ -24,6 +24,8 @@ export function cleanupMessage(proposal: CleanupProposal): string {
   unused('layout', 'layout')
   if (count('slot')) pieces.push('slots no template reads')
   unused('label', 'label')
+  const shared = proposal.parts.find((part) => part.title === 'Shared parts')?.lines.some((line) => line.includes('now use'))
+  if (shared) pieces.push('the lightbox behavior instead of script copies')
   if (proposal.brief.after) pieces.push('a new brief')
   return pieces.length > 0 ? `Cleaned up the design: ${pieces.join(', ')}` : 'Cleaned up the design'
 }

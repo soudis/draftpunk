@@ -79,12 +79,12 @@ function shadowUse(design: Design): string | null {
   return null
 }
 
-/** For each rule that the site contradicts, one line naming the rule and what contradicts it. */
-export function ruleContradictions(rules: string[], tokens: Tokens, designDir: string): string[] {
+/** For each rule that the site contradicts, the rule and what contradicts it, each as a short clause. */
+export function ruleProblems(rules: string[], tokens: Tokens, designDir: string): { rule: string; problems: string[] }[] {
   if (rules.length === 0) return []
   const design = readDesign(designDir)
   const values = new Set(Object.values(tokens.colors).map(normalizeHex))
-  const findings: string[] = []
+  const found: { rule: string; problems: string[] }[] = []
   for (const rule of rules) {
     const problems: string[] = []
     for (const hex of rule.match(/(?<![\w&])#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![\w-])/g) ?? []) {
@@ -105,9 +105,15 @@ export function ruleContradictions(rules: string[], tokens: Tokens, designDir: s
       const shadow = shadowUse(design)
       if (shadow) problems.push(`it asks for no shadows, but ${shadow}`)
     }
-    if (problems.length === 0) continue
-    const quoted = rule.length > 70 ? `${rule.slice(0, 67)}…` : rule
-    findings.push(`design/rules.md: “${quoted}”: ${problems.join('; ')}. Ask the person whether the rule still holds, then change the site or the rule.`)
+    if (problems.length > 0) found.push({ rule, problems })
   }
-  return findings
+  return found
+}
+
+/** For each rule that the site contradicts, one line naming the rule and what contradicts it. */
+export function ruleContradictions(rules: string[], tokens: Tokens, designDir: string): string[] {
+  return ruleProblems(rules, tokens, designDir).map(({ rule, problems }) => {
+    const quoted = rule.length > 70 ? `${rule.slice(0, 67)}…` : rule
+    return `design/rules.md: “${quoted}”: ${problems.join('; ')}. Ask the person whether the rule still holds, then change the site or the rule.`
+  })
 }

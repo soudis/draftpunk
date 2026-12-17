@@ -9,6 +9,7 @@ import { browserConfigured, closeBrowser } from '../browser'
 import { ensureGit, git } from '../git'
 import { listHistory } from '../history-log'
 import { applyCleanup, cleanupMessage, discardUnusedPictures } from './apply'
+import { scriptCopies, useLightbox } from './behaviors'
 import { briefProblems, cleanBrief, parseRuleConflicts, ruleConflicts, ruleLines } from './brief'
 import { addTakes, judge, prove, renderBuild, sitePages, type ProofPlan, type Takes } from './proof'
 import { changedFiles, copySite, describe, hoverTargets, keepWhatHolds, type CleanupProposal } from './run'
@@ -24,12 +25,9 @@ function gitSite(): string {
 test('a brief with values, selectors or too many words is refused, each problem in a sentence', () => {
   assert.deepEqual(briefProblems('# Design brief\nWarm und ruhig: ein kräftiges Rot für Flächen, die zum Handeln rufen, viel Weiß, runde Ecken.'), [])
   const problems = briefProblems(`# Brief\nDas Band ist 9.75rem hoch, rot #d65050, 88 % Primär. .home-band und var(--band-h).\n${'Wort '.repeat(400)}`)
-  assert.equal(problems.length, 5)
+  assert.equal(problems.length, 2)
   assert.match(problems[0], /bytes long/)
-  assert.match(problems.join(' '), /#d65050/)
-  assert.match(problems.join(' '), /9\.75rem/)
-  assert.match(problems.join(' '), /88 %/)
-  assert.match(problems.join(' '), /\.home-band/)
+  assert.match(problems[1], /9\.75rem, #d65050, \.home-band, --band-h/)
 })
 
 test('the model answer for a brief loses its fence and its preface', () => {
@@ -41,10 +39,12 @@ test('rules that name a color no token has, or a token nothing uses, are named; 
   const tokens = parseTokens('colors:\n  primary: "#d65050"\n  red: "#d65050"\n  pink: "#ff9191"\n')
   const rules = ruleLines('# Rules\n- Zwei Akzentfarben: Rosa #ff9191 (Token pink) als Schrift, Rot #d65050 (Token red) als Fläche.\n- Gelb #f3cb64 für Hinweise.\n- Der Fuß zeigt das Förderlogo.\n')
   assert.equal(rules.length, 3)
-  const conflicts = ruleConflicts(rules, tokens, '.a { background: var(--color-red) }')
+  const design = fs.mkdtempSync(path.join(os.tmpdir(), 'cleanup-rules-'))
+  fs.writeFileSync(path.join(design, 'styles.css'), '.a { background: var(--color-red) }')
+  const conflicts = ruleConflicts(rules, tokens, design)
   assert.deepEqual(
     conflicts.map((conflict) => conflict.why),
-    ['it names the token pink, which no page uses', 'it names the color #f3cb64, which no token has'],
+    ['the token pink is used by no layout, shell or stylesheet', '#f3cb64 is no token color now (the nearest is pink, #ff9191)'],
   )
   const fromModel = parseRuleConflicts('```json\n[{"rule": "Der Fuß zeigt das Förderlogo.", "why": "The footer shows it."}, {"rule": "invented", "why": "x"}]\n```', rules)
   assert.deepEqual(fromModel, [{ rule: 'Der Fuß zeigt das Förderlogo.', why: 'The footer shows it.' }])
@@ -238,4 +238,53 @@ test('the pixel proof: a build that renders the same passes, a stylesheet change
     fs.rmSync(work, { recursive: true, force: true })
     fs.rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('a copy of the lightbox script is swapped for the behavior on the element that holds its pictures', () => {
+  const script = `<script>
+  (function () {
+    var dialog = document.getElementById('figure-dialog');
+    if (!dialog || !dialog.showModal) { return; }
+    var big = dialog.querySelector('img');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-figure-open]'), function (opener) {
+      opener.addEventListener('click', function () { big.src = opener.querySelector('img').src; dialog.showModal(); });
+    });
+  })();
+</script>
+`
+  const dialog = `<dialog id="figure-dialog" class="lightbox">
+  <form method="dialog"><button>{{ labels.close }}</button></form>
+  <img src="" alt="">
+</dialog>
+`
+  const gallery = `<section class="photos">
+  <ul class="grid">
+    {% for photo in slots.photos %}
+    <li><button type="button" data-figure-open><img src="{{ photo }}" alt=""></button></li>
+    {% endfor %}
+  </ul>
+</section>
+${dialog}${script}`
+  const swapped = useLightbox(gallery)
+  assert.ok('text' in swapped)
+  assert.equal(
+    swapped.text,
+    `<section class="photos">
+  <ul class="grid" data-behavior="lightbox" data-lightbox-close-label="{{ labels.close }}">
+    {% for photo in slots.photos %}
+    <li><button type="button" data-figure-open><img src="{{ photo }}" alt=""></button></li>
+    {% endfor %}
+  </ul>
+</section>
+`,
+  )
+  // An opener that is a link, or a button without a picture, needs a judgement: the template stays.
+  assert.deepEqual(useLightbox(gallery.replace('<img src="{{ photo }}" alt="">', 'Zoom')), { why: 'a button with data-figure-open holds no picture' })
+  assert.deepEqual(useLightbox(gallery.replace(dialog, '')), { why: 'its dialog #figure-dialog is not in the template' })
+  // The copies are found across templates, with the behavior that does their work.
+  const copies = scriptCopies({ 'layouts/a/template.njk': gallery, 'layouts/b/template.njk': `<figure><button data-figure-open><img src="x.jpg"></button></figure>${dialog}${script}`, 'shell.njk': '<main></main>' })
+  assert.deepEqual(copies.map((copy) => [copy.template, copy.behavior, copy.copies]), [
+    ['layouts/a/template.njk', 'lightbox', ['layouts/b/template.njk']],
+    ['layouts/b/template.njk', 'lightbox', ['layouts/a/template.njk']],
+  ])
 })

@@ -1,3 +1,4 @@
+import { doubledPart } from '../css-structure'
 import postcss, { type AtRule, type ChildNode, type Comment, type Container, type Declaration, type Root, type Rule } from 'postcss'
 
 /**
@@ -8,7 +9,7 @@ import postcss, { type AtRule, type ChildNode, type Comment, type Container, typ
  */
 
 export type CssFinding = { kind: CssFindingKind; text: string; count: number }
-export type CssFindingKind = 'overridden' | 'duplicate' | 'keyframes' | 'merged' | 'unused-keyframes' | 'guard' | 'unused-rule' | 'no-box' | 'doubled'
+export type CssFindingKind = 'overridden' | 'duplicate' | 'keyframes' | 'merged' | 'unused-keyframes' | 'guard' | 'unused-rule' | 'no-box' | 'doubled' | 'moved' | 'behavior'
 export type CssResult = { css: string; findings: CssFinding[] }
 
 // At-rules whose condition either holds or not: a declaration inside one is overridden by a later one whose conditions
@@ -615,7 +616,7 @@ export function dropGuards(css: string, guards: string[], only?: Set<string>): C
 export function doubledSelectors(css: string): string[] {
   return ruleProbes(css)
     .map((probe) => probe.selector)
-    .filter((selector) => /(\.[_a-zA-Z][\w-]*)\1(?![\w-])/.test(selector))
+    .filter((selector) => doubledPart(selector)?.startsWith('.'))
 }
 
 /** The class written once, then merged again. */
@@ -640,4 +641,131 @@ export function repeatedDefinitions(css: string): { name: string; count: number 
     counts.set(decl.prop, (counts.get(decl.prop) ?? 0) + 1)
   })
   return [...counts.entries()].filter(([, count]) => count > 1).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count)
+}
+
+/** A rule of the shared stylesheet that could move: a plain rule, named by its context and its selectors. */
+export type MovableRule = { key: string; selectors: string[] }
+
+function ruleKey(rule: Rule): string {
+  return `${contextKey(contextOf(rule) as Context)}|${selectorsOf(rule).join(', ')}`
+}
+
+const PAGE_WIDE = /^(?:html|body|:root)(?![\w-])/
+
+/** The rules that may move into a layout's style.css: plain, without !important, and not about the page as a whole. */
+export function movableRules(css: string): MovableRule[] {
+  const root = postcss.parse(css)
+  const found: MovableRule[] = []
+  root.walkRules((rule) => {
+    if (!plainRule(rule) || contextOf(rule)?.same) return
+    if (rule.nodes.some((child) => child.type === 'decl' && child.important)) return
+    const selectors = selectorsOf(rule)
+    if (selectors.some((selector) => PAGE_WIDE.test(selector) || /&|:host|::?view-transition/.test(selector))) return
+    found.push({ key: ruleKey(rule), selectors })
+  })
+  return found
+}
+
+const LAYOUT_SCOPE: Specificity = [0, 1, 1]
+
+function plus(a: Specificity, b: Specificity): Specificity {
+  return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+
+/**
+ * Whether a rule of the shared stylesheet can move into a layout's style.css and win exactly where it won. There it is
+ * nested under body[data-layout="…"], which adds to its specificity, and it comes after every shared rule and after
+ * the layout's own. So a rule that used to beat it there, and would lose to it now, stops it: a shared rule written
+ * later or more specific, or a rule of the layout that is not more specific by the scope's amount.
+ */
+function movesSafely(root: Root, rule: Rule, layoutRoot: Root, moving: Set<Rule>): boolean {
+  const families = familiesOf(rule)
+  const order = orderOf(root)
+  const own = order.get(rule) ?? 0
+  const overlaps = (other: Rule) => [...familiesOf(other)].some((family) => families.has(family) || family === '*' || families.has('*'))
+  const sharesSubject = (mine: string, theirs: string) => {
+    const names = new Set(subjectNames(mine))
+    const subject = subjectNames(theirs)
+    return !subject.some((name) => name[0] === '#' || name[0] === '.') || subject.some((name) => names.has(name))
+  }
+  for (const mine of selectorsOf(rule)) {
+    const old = specificity(mine)
+    const now = plus(old, LAYOUT_SCOPE)
+    let safe = true
+    root.walkRules((other) => {
+      if (!safe || other === rule || moving.has(other) || !plainRule(other) || !overlaps(other)) return
+      const later = (order.get(other) ?? 0) > own
+      for (const theirs of selectorsOf(other)) {
+        const spec = specificity(theirs)
+        const wonBefore = compareSpecificity(spec, old) > 0 || (compareSpecificity(spec, old) === 0 && later)
+        const losesNow = compareSpecificity(now, spec) >= 0
+        if (wonBefore && losesNow && sharesSubject(mine, theirs)) safe = false
+      }
+    })
+    layoutRoot.walkRules((other) => {
+      if (!safe || !overlaps(other)) return
+      for (const theirs of other.selectors.map(normalizeSelector)) {
+        const spec = plus(specificity(theirs), LAYOUT_SCOPE)
+        if (compareSpecificity(spec, old) >= 0 && compareSpecificity(now, spec) >= 0 && sharesSubject(mine, theirs)) safe = false
+      }
+    })
+    if (!safe) return false
+  }
+  return true
+}
+
+/** The rule as it is written inside the at-rules that hold it, for another file. */
+function standalone(rule: Rule): string {
+  const comments = leadingComments(rule).map((comment) => comment.clone({ raws: { ...comment.raws, before: '' } }).toString())
+  let text = [...comments, rule.clone({ raws: { ...rule.raws, before: '' } }).toString()].join('\n')
+  let parent = rule.parent as Container | undefined
+  while (parent && parent.type === 'atrule') {
+    const at = parent as AtRule
+    text = `@${at.name} ${at.params} {\n${text.split('\n').map((line) => `  ${line}`).join('\n')}\n}`
+    parent = parent.parent as Container | undefined
+  }
+  return text
+}
+
+/**
+ * Move rules of the shared stylesheet into the style.css of the one layout whose pages they reach (`targets`: a rule's
+ * key to its layout), where moving them lets them win exactly where they won. They are added at the end of that file,
+ * in the order they had. Returns the new shared stylesheet and what each layout's style.css gains.
+ */
+export function moveToLayouts(css: string, targets: Map<string, string>, layoutCss: Record<string, string>): CssResult & { moved: Record<string, string> } {
+  const root = postcss.parse(css)
+  const candidates: Rule[] = []
+  root.walkRules((rule) => {
+    if (plainRule(rule) && targets.has(ruleKey(rule))) candidates.push(rule)
+  })
+  const layoutRoots = new Map<string, Root>()
+  const layoutRootOf = (layout: string) => {
+    if (!layoutRoots.has(layout)) {
+      let parsed: Root
+      try {
+        parsed = postcss.parse(layoutCss[layout] ?? '')
+      } catch {
+        parsed = postcss.parse('')
+      }
+      layoutRoots.set(layout, parsed)
+    }
+    return layoutRoots.get(layout) as Root
+  }
+  // Rules that move together keep their order and gain the same specificity, so they are judged against the rest only.
+  let moving = new Set(candidates)
+  for (let round = 0; round < 10; round += 1) {
+    const kept = new Set([...moving].filter((rule) => movesSafely(root, rule, layoutRootOf(targets.get(ruleKey(rule)) as string), moving)))
+    if (kept.size === moving.size) break
+    moving = kept
+  }
+  const moved: Record<string, string> = {}
+  const findings: CssFinding[] = []
+  for (const rule of candidates) {
+    if (!moving.has(rule)) continue
+    const layout = targets.get(ruleKey(rule)) as string
+    moved[layout] = `${moved[layout] ? `${moved[layout]}\n` : ''}${standalone(rule)}`
+    add(findings, 'moved', `${label(selectorsOf(rule))} → ${layout}`)
+    removeWithComments(rule)
+  }
+  return { css: finish(root), findings, moved }
 }

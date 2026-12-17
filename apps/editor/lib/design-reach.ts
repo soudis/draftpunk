@@ -65,8 +65,7 @@ function htmlFiles(dir: string, base = dir): string[] {
 }
 
 /** Every generated page of the draft that names its layout. Empty when the site was not generated. */
-export function generatedPages(root: string): GeneratedPage[] {
-  const outDir = path.join(root, 'dist')
+export function generatedPages(root: string, outDir = path.join(root, 'dist')): GeneratedPage[] {
   const shared = new Set<string>()
   const assets = path.join(outDir, 'assets')
   if (fs.existsSync(assets)) for (const name of fs.readdirSync(assets)) if (name.endsWith('.js')) wordsOf(fs.readFileSync(path.join(assets, name), 'utf8'), shared)

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  moveToLayouts,
+  movableRules,
   specificity,
   doubledSelectors,
   dropBoxless,
@@ -219,4 +221,31 @@ body:has(.home-band) .home-band-copy { color: red; }
   const doubled = undouble('.site-header .band { z-index: 10; } .band.band { z-index: 60; }')
   assert.equal(flat(doubled.css), '.site-header .band { z-index: 10; } .band.band { z-index: 60; }')
   assert.deepEqual(doubled.findings, [])
+})
+
+test('a rule that reaches one layout moves into its style.css, unless the move would let it win where it lost', () => {
+  const css = `/* Die Karten der Raum-Seite */
+.room-card { padding: 1rem; }
+@media (min-width: 64rem) {
+  .room-card { padding: 2rem; }
+}
+.room-title { color: red; }
+.room-hero .room-title { color: blue; }
+.card-note { color: green; }
+`
+  const targets = new Map(movableRules(css).filter((rule) => rule.selectors[0].startsWith('.room') || rule.selectors[0] === '.card-note').map((rule) => [rule.key, 'room']))
+  assert.equal(targets.size, 5)
+  const result = moveToLayouts(css, targets, { room: '.card-note { color: purple; }\n' })
+  // .room-title lost to .room-hero .room-title; moved alone it would win. Both move together, so both go.
+  // .card-note lost to the layout's own .card-note; moved after it, it would win, so it stays.
+  assert.equal(flat(result.css), '.card-note { color: green; }')
+  assert.equal(
+    flat(result.moved.room),
+    '/* Die Karten der Raum-Seite */ .room-card { padding: 1rem; } @media (min-width: 64rem) { .room-card { padding: 2rem; } } .room-title { color: red; } .room-hero .room-title { color: blue; }',
+  )
+  // The page as a whole, and !important, never move.
+  assert.deepEqual(movableRules('body .x { color: red; } .y { color: red !important; } .z { color: red; }').map((rule) => rule.selectors), [['.z']])
+  // Moved alone, a rule that a later shared rule overrode would win: it stays.
+  const alone = moveToLayouts(css, new Map([...targets].filter(([key]) => key.endsWith('|.room-title'))), {})
+  assert.deepEqual(alone.moved, {})
 })

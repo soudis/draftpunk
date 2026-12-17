@@ -1,6 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { listLayoutNames, parseTokens, readLayout, tokenSummary, type Tokens } from '@schlor/generator'
+import { BRIEF_LIMIT, briefValues } from '../brief-check'
+import { ruleProblems } from '../rule-check'
+
+export { BRIEF_LIMIT }
 
 /**
  * The design brief, rewritten from the site as it is (ADR 0027): a few lines on the mood and the look, at most about
@@ -8,21 +12,13 @@ import { listLayoutNames, parseTokens, readLayout, tokenSummary, type Tokens } f
  * cannot contradict them. Writing it needs judgement, so a model writes it; what it may write is checked here.
  */
 
-export const BRIEF_LIMIT = 1536
-
-/** What a brief may not hold: a value, a selector, a token's code name. Each problem as a sentence. */
+/** What a new brief may not be (part 4's checks, ADR 0027): longer than the limit, or holding a value or a selector. */
 export function briefProblems(text: string): string[] {
   const problems: string[] = []
   const bytes = Buffer.byteLength(text, 'utf8')
   if (bytes > BRIEF_LIMIT) problems.push(`it is ${bytes} bytes long; at most ${BRIEF_LIMIT}`)
-  const hex = text.match(/#[0-9a-f]{3,8}\b/gi)
-  if (hex) problems.push(`it names colors as values (${[...new Set(hex)].slice(0, 3).join(', ')}); name them in words`)
-  const lengths = text.match(/\b\d+(?:[.,]\d+)?\s?(?:px|rem|em|vh|vw|dvh|ms)\b/gi)
-  if (lengths) problems.push(`it holds sizes or times (${[...new Set(lengths)].slice(0, 3).join(', ')}); describe them in words`)
-  const percents = text.match(/\b\d+(?:[.,]\d+)?\s?%/g)
-  if (percents) problems.push(`it holds percentages (${[...new Set(percents)].slice(0, 3).join(', ')})`)
-  const selectors = text.match(/(?:^|[\s(`])[.#][a-z][\w-]*|[a-z-]+\s*\{|var\(--|--[a-z][\w-]+/gim)
-  if (selectors) problems.push(`it holds selectors or code (${[...new Set(selectors.map((item) => item.trim()))].slice(0, 3).join(', ')})`)
+  const values = [...new Set(briefValues(text))]
+  if (values.length > 0) problems.push(`it holds values or selectors (${values.slice(0, 4).join(', ')}${values.length > 4 ? ', …' : ''}); say them in words`)
   return problems
 }
 
@@ -97,27 +93,9 @@ export function ruleLines(text: string): string[] {
 
 export type RuleConflict = { rule: string; why: string }
 
-/**
- * Rules that contradict the site, found without judgement: a rule that names a color as a value no token has, or a
- * token the site does not have or does not use.
- */
-export function ruleConflicts(rules: string[], tokens: Tokens, builtCss: string): RuleConflict[] {
-  const values = new Set(Object.values(tokens.colors).map((value) => value.toLowerCase()))
-  const conflicts: RuleConflict[] = []
-  for (const rule of rules) {
-    for (const hex of rule.match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi) ?? []) {
-      if (!values.has(hex.toLowerCase())) conflicts.push({ rule, why: `it names the color ${hex}, which no token has` })
-    }
-    for (const match of rule.matchAll(/\btoken\s+([a-z][a-z0-9-]*)/gi)) {
-      const name = match[1].toLowerCase()
-      if (!(name in tokens.colors) && !(name in tokens.fonts) && !(name in tokens.radius) && !(name in tokens.widths)) {
-        conflicts.push({ rule, why: `it names the token ${name}, which the site does not have` })
-      } else if (name in tokens.colors && !new RegExp(`--color-${name}(?![\\w-])`).test(builtCss)) {
-        conflicts.push({ rule, why: `it names the token ${name}, which no page uses` })
-      }
-    }
-  }
-  return conflicts
+/** Rules the site contradicts where that can be read without judgement: part 4's check of a rule against the design. */
+export function ruleConflicts(rules: string[], tokens: Tokens, designDir: string): RuleConflict[] {
+  return ruleProblems(rules, tokens, designDir).map(({ rule, problems }) => ({ rule, why: problems.join('; ') }))
 }
 
 /** What the model is asked about the rules: which say the opposite of the site. */
