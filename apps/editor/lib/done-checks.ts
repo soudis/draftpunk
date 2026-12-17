@@ -16,6 +16,7 @@ export const doneCheckSchema = z.object({
   width: z.enum(['phone', 'mobile', 'desktop', 'both']).optional().describe('Optional. phone (375px), desktop (1280px) or both. Default both.'),
   scroll: z.number().min(0).optional().describe('Optional. Scroll position in px.'),
   scroll_to: z.number().min(0).optional().describe('Optional. With scroll: the check must hold at every position of this range.'),
+  open: z.string().optional().describe('Optional. "menu" to open the site\'s menu first, as a visitor does, or a selector of what to click to open something.'),
   hover: z.string().optional().describe('Optional. Selector to hover first.'),
   focus: z.string().optional().describe('Optional. Selector to focus first.'),
   reduced_motion: z.boolean().optional(),
@@ -69,6 +70,7 @@ export function checkWidths(check: DoneCheck): ViewportName[] {
 /** The states a check is tested in: one, or every so often across its scroll range. */
 export function checkStates(check: DoneCheck): PageState[] {
   const base: PageState = {
+    ...(check.open?.trim() ? { open: check.open.trim() } : {}),
     ...(check.hover ? { hover: check.hover } : {}),
     ...(check.focus ? { focus: check.focus } : {}),
     ...(check.reduced_motion ? { reducedMotion: true } : {}),

@@ -186,11 +186,16 @@ export async function auditPage(root: string, urlPath: string, viewport: Viewpor
   try {
     const { page, errors, missing } = preview
     const restPicture = options.restPicture ? await statePicture(page, viewport, {}) : undefined
+    // Something opened (the menu) is looked at open: what is wrong with it is told like the rest of the page.
+    const opening = state.open ? await applyState(page, { open: state.open, scroll: state.scroll }) : null
+    if (opening) {
+      return { path: urlPath, viewport, findings: [opening], restPicture }
+    }
     const audit = (await page.evaluate(AUDIT_SOURCE)) as RawAudit
     const expectation = options.expectations?.find((item) => item.url === urlPath)
     const findings = describeAudit(audit, { errors, missing, hidden: hiddenWords(expectation, audit.text) })
     // A menu is reached with a pointer on a wide screen; on a phone it sits behind a button.
-    if (viewport === 'desktop' && !state.hover && !state.focus) findings.push(...(await checkMenu(page)))
+    if (viewport === 'desktop' && !state.open && !state.hover && !state.focus) findings.push(...(await checkMenu(page)))
     if (options.watch) {
       const watched = await watchScroll(page, watchPositions(options.watch.from, options.watch.to, options.watch.most), state.hover ?? state.focus)
       findings.push(...watched.findings.map((finding) => `While scrolling: ${finding}`))
