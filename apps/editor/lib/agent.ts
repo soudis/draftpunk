@@ -7,6 +7,8 @@ import { systemPrompt } from './prompt'
 import type { ResolvedImageSettings } from './image-settings'
 import { screenshotIds, ScreenshotStore } from './screenshots'
 import { toolsFor } from './tools'
+import { pruneTurn, turnInputWarning, turnShare } from './turn-pruning'
+import { ResultStore, withSummarizedResults } from './turn-results'
 import { createVerifier } from './verify'
 
 export const STEP_LIMIT = 40
@@ -103,17 +105,35 @@ export function attachScreenshots(messages: ModelMessage[], store: ScreenshotSto
   return [...messages, { role: 'user', content: [{ type: 'text', text: `The ${pictures.length === 1 ? 'picture' : 'pictures'} from ${names.join(', ')}:` }, ...pictures] }]
 }
 
+/** What one step sends: the history pruned, the running turn pruned, the pictures of the last step, and a warning when the turn is expensive. */
+export function prepareMessages(
+  messages: ModelMessage[],
+  stepNumber: number,
+  steps: { usage: { inputTokens?: number } }[],
+  context: { system: string; screenshots: ScreenshotStore; onPrepared?: (step: PreparedStep) => void },
+): ModelMessage[] {
+  const sent = pruneTurn(pruneHistory(messages))
+  const share = turnShare(sent)
+  context.onPrepared?.({ stepNumber, turnChars: share.turnChars, totalChars: share.totalChars + context.system.length })
+  const warning = turnInputWarning(steps.reduce((total, step) => total + (step.usage.inputTokens ?? 0), 0))
+  const withPictures = attachScreenshots(sent, context.screenshots)
+  return warning ? [...withPictures, { role: 'user', content: warning }] : withPictures
+}
+
 export type AgentRun = {
   system: string
   tools: ToolSet
   stopWhen: ReturnType<typeof stepCountIs>
   maxOutputTokens?: number
-  prepareStep: (options: { stepNumber: number; messages: ModelMessage[] }) => { messages: ModelMessage[]; toolChoice?: 'none'; model?: LanguageModel }
+  prepareStep: (options: { stepNumber: number; messages: ModelMessage[]; steps?: { usage: { inputTokens?: number } }[] }) => { messages: ModelMessage[]; toolChoice?: 'none'; model?: LanguageModel }
   experimental_repairToolCall: (options: { toolCall: ToolCallInput; error: unknown }) => Promise<ToolCallInput | null>
 }
 
 /** The settings the chat route and the eval runner both give to streamText. */
 export type BadCallInfo = { toolName: string; reason: string; raw: string }
+
+/** What a step sent, in characters: the running turn and all of it with the system prompt. */
+export type PreparedStep = { stepNumber: number; turnChars: number; totalChars: number }
 
 export function agentRun(
   mode: EditorMode,
@@ -121,9 +141,9 @@ export function agentRun(
   options: {
     vision?: boolean
     cacheDir?: string
-    keepReasoning?: boolean
     maxOutputTokens?: number
     onBadCall?: (call: BadCallInfo) => void
+    onPrepared?: (step: PreparedStep) => void
     /** The same model with thinking off, for the steps that only write content. */
     quietModel?: LanguageModel
     /** The image service in force, when one is set up. */
@@ -131,13 +151,17 @@ export function agentRun(
   } = {},
 ): AgentRun {
   const screenshots = new ScreenshotStore()
+  const system = systemPrompt(mode, root, new Date(), { browser: browserConfigured(), vision: options.vision })
   return {
-    system: systemPrompt(mode, root, new Date(), { browser: browserConfigured(), vision: options.vision }),
-    tools: toolsFor(mode, root, { vision: options.vision, screenshots, verifier: createVerifier(), cacheDir: options.cacheDir, image: options.image }),
+    system,
+    tools: withSummarizedResults(
+      toolsFor(mode, root, { vision: options.vision, screenshots, verifier: createVerifier(), cacheDir: options.cacheDir, image: options.image }),
+      new ResultStore(),
+    ),
     stopWhen: stepCountIs(STEP_LIMIT),
     maxOutputTokens: options.maxOutputTokens,
-    prepareStep: ({ stepNumber, messages }) => ({
-      messages: attachScreenshots(pruneHistory(messages, undefined, { keepReasoning: options.keepReasoning }), screenshots),
+    prepareStep: ({ stepNumber, messages, steps }) => ({
+      messages: prepareMessages(messages, stepNumber, steps ?? [], { system, screenshots, onPrepared: options.onPrepared }),
       ...(options.quietModel && isMechanicalStep(messages) ? { model: options.quietModel } : {}),
       ...(stepNumber >= STEP_LIMIT - 1 ? { toolChoice: 'none' as const } : {}),
     }),

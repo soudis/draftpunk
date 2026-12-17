@@ -17,8 +17,10 @@ export function thinkingParams(baseURL: string, model: string, thinking: Thinkin
 }
 
 /**
- * DeepSeek in thinking mode wants the chain of thought of every earlier assistant message back in a request that
- * carries tools, even a message that called no tool, and answers 400 without it.
+ * DeepSeek in thinking mode wants the chain of thought of the running turn's assistant messages back in a request that
+ * carries tools, and answers 400 without it. Earlier turns may go without it (tried in December 2026: an empty or
+ * missing one is accepted, and a sent one is counted as input), so the history never sends it; an assistant message
+ * without one gets an empty one, which is accepted too.
  */
 export function needsReasoningPassBack(baseURL: string): boolean {
   return normalizeModelBase(baseURL) === normalizeModelBase(DEEPSEEK)

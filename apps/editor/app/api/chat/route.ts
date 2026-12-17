@@ -6,7 +6,7 @@ import { chatErrorText } from '@/lib/api-error'
 import { modelFor, quietModelFor } from '@/lib/provider'
 import { classifyRequest, planRequest } from '@/lib/routing'
 import { modelSupportsVision } from '@/lib/model-catalog'
-import { needsReasoningPassBack, outputLimit } from '@/lib/thinking'
+import { outputLimit } from '@/lib/thinking'
 import { sessionFromRequest } from '@/lib/session'
 import { chatDatabasePath, siteRoot } from '@/lib/site'
 import { setupAccepted } from '@schlor/generator'
@@ -16,7 +16,7 @@ import { parseMode } from '@/lib/mode'
 import { nameFromFirstInput } from '@/lib/chat-name'
 import { currentModelSettings } from '@/lib/model-settings'
 import { chatFor, chatsFor, editorDatabase, rememberReply, storeChat } from '@/lib/sessions'
-import { recordBadCall, recordStep, stepTools } from '@/lib/usage-log'
+import { recordBadCall, recordStep, stepTools, turnInputTokens } from '@/lib/usage-log'
 
 export const runtime = 'nodejs'
 
@@ -52,15 +52,16 @@ export async function POST(request: Request) {
   const root = siteRoot()
   const plan = planRequest(modelSettings, classifyRequest(body.messages, mode))
   let step = 0
+  const prepared = new Map<number, { turnChars: number; totalChars: number }>()
   const result = streamText({
     model: modelFor(modelSettings, plan),
     ...agentRun(mode, root, {
       vision: modelSupportsVision(modelSettings.baseURL, plan.model, process.env.LLM_VISION),
       cacheDir: path.join(path.dirname(chatDatabasePath()), 'web-cache'),
-      keepReasoning: needsReasoningPassBack(modelSettings.baseURL) && plan.thinking === 'default',
       maxOutputTokens: outputLimit(modelSettings.baseURL),
       quietModel: quietModelFor(modelSettings, plan),
       image: resolveImageSettings(readStoredImageSettings(imageSettingsPath()), undefined, { baseURL: modelSettings.baseURL, apiKey: modelSettings.apiKey }),
+      onPrepared: ({ stepNumber, ...sent }) => prepared.set(stepNumber + 1, sent),
       onBadCall: (call) => {
         try {
           recordBadCall(editorDatabase(), { sessionId, turn: userCount, ...call })
@@ -82,6 +83,7 @@ export async function POST(request: Request) {
           inputTokens: finished.usage.inputTokens ?? 0,
           cachedInputTokens: finished.usage.cachedInputTokens ?? 0,
           outputTokens: finished.usage.outputTokens ?? 0,
+          turnInputTokens: turnInputTokens(finished.usage.inputTokens ?? 0, prepared.get(step)),
           finishReason: finished.finishReason,
           tools: stepTools(finished.content),
         })

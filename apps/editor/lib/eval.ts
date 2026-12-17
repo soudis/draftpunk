@@ -8,7 +8,7 @@ import { commitAll, ensureGit, filesChangedSince, git } from './git'
 import { designContentRefusal, namedPages } from './layout-guard'
 import type { EditorMode } from './mode'
 import { classifyRequest, planRequest, type RequestPlan, type Task } from './routing'
-import { needsReasoningPassBack, outputLimit, thinkingParams } from './thinking'
+import { outputLimit, thinkingParams } from './thinking'
 import { stepTools } from './usage-log'
 
 export type Check = { name: string; ok: boolean; detail?: string }
@@ -90,7 +90,6 @@ export async function runScenario(
           plan && options.routing && plan.thinking === 'default' && Object.keys(thinkingParams(options.routing.settings.baseURL, plan.model, 'off')).length > 0
             ? options.routing.modelFor({ ...plan, thinking: 'off' })
             : undefined,
-        keepReasoning: Boolean(plan && options.routing && needsReasoningPassBack(options.routing.settings.baseURL) && plan.thinking === 'default'),
       }),
       messages,
     })

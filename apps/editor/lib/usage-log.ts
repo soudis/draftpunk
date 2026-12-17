@@ -9,6 +9,8 @@ export type StepRecord = {
   inputTokens: number
   cachedInputTokens: number
   outputTokens: number
+  /** About how much of the input was the running turn: the input tokens in the share of characters the turn had. */
+  turnInputTokens?: number
   finishReason: string
   tools: { name: string; error?: string }[]
 }
@@ -41,18 +43,26 @@ export function migrateUsage(database: Database.Database): void {
       raw_tail TEXT NOT NULL
     );
   `)
-  try {
-    database.exec("ALTER TABLE step_log ADD COLUMN task TEXT NOT NULL DEFAULT ''")
-  } catch {
-    // The column is already there.
+  for (const column of ["task TEXT NOT NULL DEFAULT ''", 'turn_input_tokens INTEGER NOT NULL DEFAULT 0']) {
+    try {
+      database.exec(`ALTER TABLE step_log ADD COLUMN ${column}`)
+    } catch {
+      // The column is already there.
+    }
   }
+}
+
+/** The input tokens of a step that were the running turn, from the share of characters the turn had in what was sent. */
+export function turnInputTokens(inputTokens: number, sent: { turnChars: number; totalChars: number } | undefined): number {
+  if (!sent || sent.totalChars <= 0) return 0
+  return Math.round((inputTokens * Math.min(sent.turnChars, sent.totalChars)) / sent.totalChars)
 }
 
 export function recordStep(database: Database.Database, record: StepRecord, at = Date.now()): void {
   database
     .prepare(
-      `INSERT INTO step_log (at, session_id, turn, step, model, task, input_tokens, cached_input_tokens, output_tokens, finish_reason, tools)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO step_log (at, session_id, turn, step, model, task, input_tokens, cached_input_tokens, output_tokens, turn_input_tokens, finish_reason, tools)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       at,
@@ -64,6 +74,7 @@ export function recordStep(database: Database.Database, record: StepRecord, at =
       record.inputTokens,
       record.cachedInputTokens,
       record.outputTokens,
+      record.turnInputTokens ?? 0,
       record.finishReason,
       JSON.stringify(record.tools),
     )
@@ -90,6 +101,7 @@ type Row = {
   input_tokens: number
   cached_input_tokens: number
   output_tokens: number
+  turn_input_tokens: number
   tools: string
 }
 
@@ -106,6 +118,10 @@ export type UsageReport = {
   byTool: { name: string; calls: number; failures: number }[]
   byTask: { task: string; model: string; steps: number; inputTokens: number; outputTokens: number }[]
   largestTurnInputTokens: number
+  /** Turns whose steps together read more than 2M input tokens. */
+  turnsOver2M: number
+  /** The share of input that was the running turn, in the steps that logged it. */
+  turnShare: number
   failures: { name: string; error: string; count: number }[]
 }
 
@@ -122,7 +138,7 @@ export function usageReport(database: Database.Database, filter: { sessionId?: s
   }
   const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : ''
   const rows = database
-    .prepare(`SELECT session_id, turn, model, task, input_tokens, cached_input_tokens, output_tokens, tools FROM step_log ${where} ORDER BY id`)
+    .prepare(`SELECT session_id, turn, model, task, input_tokens, cached_input_tokens, output_tokens, turn_input_tokens, tools FROM step_log ${where} ORDER BY id`)
     .all(...values) as Row[]
   const turnInput = new Map<string, number>()
   const byTool = new Map<string, { calls: number; failures: number }>()
@@ -131,7 +147,13 @@ export function usageReport(database: Database.Database, filter: { sessionId?: s
   let input = 0
   let cached = 0
   let output = 0
+  let turnPart = 0
+  let turnLogged = 0
   for (const row of rows) {
+    if (row.turn_input_tokens > 0) {
+      turnPart += row.turn_input_tokens
+      turnLogged += row.input_tokens
+    }
     input += row.input_tokens
     cached += row.cached_input_tokens
     output += row.output_tokens
@@ -171,6 +193,8 @@ export function usageReport(database: Database.Database, filter: { sessionId?: s
     byTool: [...byTool.entries()].map(([name, item]) => ({ name, ...item })).sort((a, b) => b.calls - a.calls),
     byTask: [...tasks.values()].sort((a, b) => b.inputTokens - a.inputTokens),
     largestTurnInputTokens: Math.max(0, ...turnInput.values()),
+    turnsOver2M: [...turnInput.values()].filter((value) => value > 2_000_000).length,
+    turnShare: turnLogged ? turnPart / turnLogged : 0,
     failures: [...failures.values()].sort((a, b) => b.count - a.count),
   }
 }
@@ -180,7 +204,7 @@ export function formatReport(report: UsageReport): string {
   const lines = [
     `turns ${report.turns}, steps ${report.steps}`,
     `input tokens ${report.inputTokens} (cached ${report.cachedInputTokens}, ${pct(report.cacheHitRate)}), output tokens ${report.outputTokens}`,
-    `largest turn: ${report.largestTurnInputTokens} input tokens`,
+    `largest turn: ${report.largestTurnInputTokens} input tokens; ${report.turnsOver2M} turns over 2M${report.turnShare > 0 ? `; the running turn was ${pct(report.turnShare)} of the input` : ''}`,
     `tool calls ${report.toolCalls}, failed ${report.toolFailures} (${pct(report.failureRate)})`,
     '',
     'task      model                 steps    input   output',

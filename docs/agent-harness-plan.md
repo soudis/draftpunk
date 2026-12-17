@@ -535,3 +535,32 @@ Each part is its own pull request, measured against the baseline of part 2.
 - Drawing on the preview: when pointing at an element is built and people still describe positions in words.
 - Plan mode: when large changes go through that the person would have stopped had they seen the scope first.
 - The production model: decided by part 2, as above.
+
+### Stage H, part 9 is built (a turn kept small)
+
+- Most of what a long schlor turn sent was not the turn. Step 1 of the colleague's turn 107 sent 273k tokens and its last step 311k; of the 930k characters step 1 sent, 693k were the chain of thought of earlier turns, which the anchor cut of ADR 0018 kept with what was said, and about 176k the assistant's texts. Tried against DeepSeek with the test key: it needs the chain of thought back only for the running turn (an empty one is accepted there too), and counts one sent from an earlier turn as input. So the history no longer sends the chain of thought of earlier turns, for any provider.
+- What was said before the cut is at most a quarter of the history budget, the earliest turns dropped first, with a note that says so; the anchor counts it. The budget went from 250k to 160k characters (about 47k tokens). When no anchor fits, the latest one is taken and the tool work of the oldest turns after it goes, judged on the finished turns only, so the start of the history no longer moves while a turn grows.
+- Inside a turn (`lib/turn-pruning.ts`): a read that a later read of the same file replaces (the whole file, or the same part) becomes a line naming the read that replaces it; a result or a call argument over 1.5k characters, and the chain of thought, go once their step is old, four steps at a time, so the request changes in the middle only every fourth step. Each stub says what the call was and that it can be made again.
+- `read_design` takes `selector` (every rule that names it, `.site-header` also finds `.site-header a` but not `.site-header-inner`) and `search` (the rules that hold a word or value, or lines in a file that is not CSS), each rule with its line and the `@media` or `@supports` it is in (`lib/css-query.ts`). A stylesheet over 12k characters read with nothing else gives an outline of its rules by line; `full` gives the whole file.
+- `check_page`, `check_site`, `inspect_website` and `preview_page` results over 1.5k characters come back as each finding once with the widths it was seen at; the whole result stays in memory for the turn and `read_result` gives it back (`lib/turn-results.ts`). A screenshot marker is always kept.
+- From 1.5M input tokens in a turn, each step ends with a note that asks the agent to finish with few steps and to read parts of files. The step log has a column `turn_input_tokens`: about how much of a step's input was the running turn, from its share of the characters sent. The report shows turns over 2M and that share.
+- `pnpm --filter @schlor/editor replay -- --db chat.sqlite --session id --turns 107` replays stored turns step by step through the new pruning and estimates the tokens with a fit on 104 schlor steps (24k tokens of system prompt and tools, 3.37 characters a token, 3.93 for chain of thought; mean error 0.8%).
+
+| Turn | Steps | Logged | Now, about | Per step now |
+|---|---|---|---|---|
+| Colleague 102 | 19 | 4.58M | 1.22M | 59k to 67k |
+| Colleague 107 | 27 | 8.00M | 1.78M | 54k to 71k |
+| Colleague 108 | 40 | 5.46M | 2.69M | 59k to 75k |
+| Colleague 109 | 28 | 8.02M | 1.96M | 59k to 84k |
+| Setup 93 | 13 | 4.72M | 0.86M | 58k to 74k |
+
+What differs from the plan:
+- The review's reading that a long turn grows inside itself to about 300k tokens a step was wrong: it started there. The in-turn pruning saves 5% to 15% on these turns; dropping old chains of thought, bounding what was said and the smaller budget save the rest. Browser results were small on schlor (`check_page` 64 characters typical, 1k at most), so summarizing them saves nothing there; it is for the results of part 3.
+- Turn 108, the one that ran into the 40-step cap, stays over 2M (about 2.7M): forty steps at about 67k each. The warning would have come before step 25; what the agent does with it is not in the replay.
+- About 81% to 100% of each step starts the same as the step before (90% to 100% on three of four steps), against 95% to 100% read from the cache before. Not from the cache, about: 38k, 109k, 121k, 140k and 93k tokens for the five turns, against 92k, 23k, 258k, 450k and 356k logged.
+
+Not verified:
+- Not run against a live model. The replay sends the stored results again, so the shorter reads by selector and the warning are not in its numbers, and the tokens and the cache share are estimates.
+- Whether dropping the chain of thought of steps more than four back, or the smaller budget, makes the agent's work worse: for the evals of part 2.
+- `SUMMARIZED_TOOLS` names `measure`, `compare_pages` and `run_done_checks` for part 3 by guess; part 3 should put its real tool names there.
+- How Gemini takes a history without the chain of thought of earlier turns (its thought signatures are kept as before).
