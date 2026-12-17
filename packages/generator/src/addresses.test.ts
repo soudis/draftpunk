@@ -124,3 +124,39 @@ function openingTags(html: string): { name: string; attrs: Record<string, string
     attrs: Object.fromEntries([...match[2].matchAll(/([\w-]+)="([^"]*)"/g)].map((attr) => [attr[1], attr[2]])),
   }))
 }
+
+test('a section carries its own addresses in the draft, and none in the published build', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'housing-section-addresses-'))
+  initSite(root)
+  writePage(root, {
+    slug: 'home',
+    layout: 'home',
+    title: { de: 'Haus', en: 'House' },
+    slots: {
+      cards: [
+        { title: { de: 'Wohnen', en: 'Living' }, href: '/wohnen/' },
+        { title: { de: 'Mitmachen', en: 'Join' }, text: { de: 'Komm vorbei' }, href: '/kontakt/' },
+      ],
+      band: { title: { de: 'Schreib uns', en: 'Write to us' }, label: { de: 'Kontakt' }, href: '/kontakt/' },
+    },
+  })
+  const tags = openingTags(fs.readFileSync(path.join(generate(root).outDir, 'index.html'), 'utf8'))
+  // Each card is the section's outer element: marked by the section's template, counted among its copies, and
+  // naming the list item of the page's slot it shows.
+  const cards = tags.filter((tag) => tag.attrs['data-section'] === 'card')
+  assert.deepEqual(cards.map((tag) => [tag.attrs['data-dp'], tag.attrs['data-dp-item'], tag.attrs['data-dp-slot']]), [
+    ['section:card:1:1', '1/2', 'content/pages/home.yml|cards.0'],
+    ['section:card:1:1', '2/2', 'content/pages/home.yml|cards.1'],
+  ])
+  assert.deepEqual(tags.filter((tag) => tag.name === 'h3').map((tag) => [tag.attrs['data-dp'], tag.attrs['data-dp-slot']]), [
+    ['section:card:4:1', 'content/pages/home.yml|cards.0.title'],
+    ['section:card:4:1', 'content/pages/home.yml|cards.1.title'],
+  ])
+  const band = tags.find((tag) => tag.attrs['data-section'] === 'cta-band')
+  assert.equal(band?.attrs['data-dp'], 'section:cta-band:2:1')
+  assert.equal(band?.attrs['data-dp-slot'], 'content/pages/home.yml|band')
+  assert.equal(tags.find((tag) => tag.name === 'h2' && tag.attrs['data-dp']?.startsWith('section:cta-band'))?.attrs['data-dp-slot'], 'content/pages/home.yml|band.title')
+  const published = generate(root, path.join(root, 'published'))
+  for (const file of listHtml(published.outDir)) assert.equal(/data-dp/.test(fs.readFileSync(file, 'utf8')), false, file)
+  assert.match(fs.readFileSync(path.join(published.outDir, 'index.html'), 'utf8'), /<li class="border border-border" data-section="card">/)
+})

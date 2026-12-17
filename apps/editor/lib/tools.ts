@@ -8,6 +8,7 @@ import type { EditorMode } from './mode'
 import { browserConfigured } from './browser'
 import { cached } from './web-cache'
 import { lintDesign, newFindings } from './design-lint'
+import { designOrderRefusal, organizationReport, reachAdvice } from './design-order'
 import { addFont, tokenFontsWithoutFiles } from './fonts-add'
 import { addRule } from './rules'
 import { listReferences, readReference, saveReference } from './references'
@@ -27,6 +28,7 @@ import { auditPage, pagePath, type ViewportName } from './page-audit'
 import { documentOpacityRefusal } from './page-opacity'
 import { pictureForVision, suggestPicture } from './picture-vision'
 import { pictureTools } from './picture-tools'
+import { sectionTools } from './section-tools'
 import type { ResolvedImageSettings } from './image-settings'
 import { detectPicture, discardPicture, discardUnused, fitPicture, listPictures, pictureByOrigin, picturesWithoutWords, readPicture, readPictureBytes, searchPictures, setPictureAlt, setPictureDescription, stemFromFilename, storePicture } from './pictures'
 import { fetchPublicBytes, readWebsite } from './read-website'
@@ -54,6 +56,7 @@ import {
   layoutCatalog,
   layoutExists,
   listLayoutNames,
+  listSectionNames,
   listPageSlugs,
   lostContent,
   pageFilePath,
@@ -216,7 +219,7 @@ export function windowText(text: string, offset: number, limit = DESIGN_READ_LIM
 function briefLine(rel: string): string {
   const normalized = rel.replaceAll('\\', '/')
   if (normalized === 'styles.css' || normalized === 'shell.njk' || normalized === 'labels.yml' || normalized === 'nav.yml' || normalized === 'tokens.yml') {
-    return 'If the shared look changed, rewrite design/brief.md.'
+    return 'If the mood or the shared look changed in a way words should say, change design/brief.md in words; never note a value or a change there.'
   }
   return ''
 }
@@ -795,6 +798,7 @@ type LayoutWrite = { name: string; purpose: string; slots: unknown; template: st
 // Check a layout against the guard, write it, and say what else the change affects. A failed build puts the old layout back.
 async function saveLayout(root: string, input: LayoutWrite, verifier: Verifier): Promise<string> {
   const designDir = path.join(root, 'design')
+  const before = layoutExists(designDir, input.name) ? readLayoutFiles(designDir, input.name) : null
   for (const [rel, content] of [
     [`layouts/${input.name}/template.njk`, input.template],
     ...(input.style === undefined ? [] : [[`layouts/${input.name}/style.css`, input.style]]),
@@ -804,21 +808,24 @@ async function saveLayout(root: string, input: LayoutWrite, verifier: Verifier):
     if (rel.endsWith('.css')) {
       const blank = documentOpacityRefusal(content)
       if (blank) fail(blank)
+      const disorder = designOrderRefusal(rel, before?.style ?? '', content)
+      if (disorder) fail(disorder)
     }
   }
-  const before = layoutExists(designDir, input.name) ? readLayoutFiles(designDir, input.name) : null
   const { warnings: layoutWarnings } = writeLayout(designDir, input)
   const defined = new Set(labelNames(root))
   const missing = labelReferences(input.template).filter((name) => !defined.has(name))
   const warnings = missing.length > 0 ? [...layoutWarnings, `Labels ${missing.join(', ')} are not in design/labels.yml, so they show nothing. Add each with a text per language.`] : layoutWarnings
   try {
     const notes = layoutReport(root, input.name, warnings)
-    const advice = designAdvice(root, [
+    const changes = [
       { rel: `layouts/${input.name}/template.njk`, before: before?.template ?? '', after: input.template },
       ...(input.style === undefined ? [] : [{ rel: `layouts/${input.name}/style.css`, before: before?.style ?? '', after: input.style }]),
-    ])
+    ]
+    const advice = designAdvice(root, changes)
     const summary = `${before ? 'Updated' : 'Wrote'} layout ${input.name}.${notes.length > 0 ? `\n${notes.join('\n')}` : ''}${advice}`
-    return await finishDesign(root, `${summary}\n${briefLine('styles.css')}`.trimEnd(), verifier, input.name)
+    const done = await finishDesign(root, `${summary}\n${briefLine('styles.css')}`.trimEnd(), verifier, input.name)
+    return `${done}${reachAdvice(root, changes)}`
   } catch (error) {
     restoreLayout(designDir, input.name, before)
     throw error
@@ -838,6 +845,9 @@ async function saveDesignFile(root: string, rel: string, content: string, verifi
     const blank = documentOpacityRefusal(content)
     if (blank) fail(blank)
   }
+  const current = designFilePath(root, target)
+  const disorder = designOrderRefusal(target, fs.existsSync(current) ? fs.readFileSync(current, 'utf8') : '', content)
+  if (disorder) fail(disorder)
   if (layoutFile?.[2] === 'template.njk') {
     const checked = checkLayout(readLayout(path.join(root, 'design'), layoutFile[1]), content)
     if (checked.errors.length > 0) fail(`${checked.errors.join('. ')}. Nothing was written.`)
@@ -854,8 +864,10 @@ async function saveDesignFile(root: string, rel: string, content: string, verifi
   const original = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
   fs.writeFileSync(file, content)
   try {
-    const advice = designAdvice(root, [{ rel: target, before: original, after: content }])
-    return await finishDesign(root, `Updated design/${target}. Every page was regenerated. ${briefLine(target)}${tokenNote}${advice}`.trim(), verifier, layoutFile?.[1])
+    const changes = [{ rel: target, before: original, after: content }]
+    const advice = designAdvice(root, changes)
+    const done = await finishDesign(root, `Updated design/${target}. Every page was regenerated. ${briefLine(target)}${tokenNote}${advice}`.trim(), verifier, layoutFile?.[1])
+    return `${done}${reachAdvice(root, changes)}`
   } catch (error) {
     if (original) fs.writeFileSync(file, original)
     else fs.rmSync(file, { force: true })
@@ -906,6 +918,7 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
   const asked = options.asked ?? []
   const screenshots = options.screenshots ?? new ScreenshotStore()
   return {
+    ...sectionTools(root, { finish: (summary) => finishDesign(root, summary, verifier), advice: (changes) => designAdvice(root, changes) }),
     list_design: defineTool('list_design', {
       description: 'List the design files. Layouts are listed by list_layouts.',
       input: z.object({}),
@@ -917,7 +930,7 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
     }),
     list_layouts: defineTool('list_layouts', {
       description:
-        'List every layout with what it is for, the slots it takes, and the pages that use it. Look here before you write a layout: reuse one that fits, or fork the closest one.',
+        'List every layout with what it is for, the slots it takes, and the pages that use it. Look here before you write a layout: reuse one that fits, or fork the closest one. Parts that several layouts share are sections, listed by list_sections.',
       input: z.object({}),
       execute: () => formatCatalog(layoutCatalog(path.join(root, 'design'), pagesByLayout(root))),
     }),
@@ -935,7 +948,7 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
     }),
     write_layout: defineTool('write_layout', {
       description:
-        'Write a layout, all of it at once: name, purpose, slots, template, and style. For a small change to a layout that exists, use edit_layout. A layout may be for one page. Use list_layouts first. A layout is a page shape, so it never holds one page’s words: text comes from slots, and short interface text from labels in design/labels.yml. slots is an object of slot names to a type: text, markdown, image, link, date, list, or group. Text and markdown hold one entry per language; the others are stored once. Write a slot as "text", or as {"type":"text","required":true,"translate":false}. A list has "of", the type of one item, and a group has "fields". Example slots: {"lede":"text","body":{"type":"markdown","required":true},"photo":"image","facts":{"type":"list","of":{"label":"text","value":{"type":"text","translate":false}}}}. title, date and layout are page fields, not slots. The template extends shell.njk and shows slots with {{ slots.name }} (markdown is already HTML); title, date, labels, news, upcoming, and lang are also available. style is CSS for this layout only and may use Tailwind classes: it applies to pages with this layout and nothing else. Every slot must be shown in the template, and the template may only read declared slots. Nothing is written when anything is wrong.',
+        'Write a layout, all of it at once: name, purpose, slots, template, and style. For a small change to a layout that exists, use edit_layout. A layout may be for one page. Use list_layouts first. A layout is a page shape, so it never holds one page’s words: text comes from slots, and short interface text from labels in design/labels.yml. slots is an object of slot names to a type: text, markdown, image, link, date, list, or group. Text and markdown hold one entry per language; the others are stored once. Write a slot as "text", or as {"type":"text","required":true,"translate":false}. A list has "of", the type of one item, and a group has "fields". A slot of type "section<name>" holds the slots of that section (list_sections), and the template shows it with {{ section(\'name\', slots.slotname) }}; use one instead of copying markup another layout has. Example slots: {"lede":"text","body":{"type":"markdown","required":true},"photo":"image","facts":{"type":"list","of":{"label":"text","value":{"type":"text","translate":false}}}}. title, date and layout are page fields, not slots. The template extends shell.njk and shows slots with {{ slots.name }} (markdown is already HTML); title, date, labels, news, upcoming, and lang are also available. style is CSS for this layout only and may use Tailwind classes: it applies to pages with this layout and nothing else. Every slot must be shown in the template, and the template may only read declared slots. Nothing is written when anything is wrong.',
       input: z.object({
         name: z.string().describe('Required. Lowercase words with dashes, such as room-wide.'),
         purpose: z.string().describe('Required. One line: what pages this layout is for.'),
@@ -973,7 +986,7 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
     }),
     check_design: defineTool('check_design', {
       description:
-        'Review the whole design against the tokens and the catalog: files that use a raw color, a font that is not a token, a default palette color, or an inline style; token colors that read badly together; layouts nobody uses; layouts that take exactly the same slots. It is advice: change what is worth changing. Takes no input.',
+        'Review the whole design against the tokens and the catalog: files that use a raw color, a font that is not a token, a default palette color, or an inline style; token colors that read badly together; layouts nobody uses; layouts that take exactly the same slots; selectors, keyframes and !important defined more than once; rules that match nothing or only one layout; copied scripts; a brief that holds values or is too long; rules of the person that the site no longer follows. It is advice: change what is worth changing. Takes no input.',
       input: z.object({}),
       execute: () => {
         const designDir = path.join(root, 'design')
@@ -982,6 +995,7 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
           'shell.njk',
           'styles.css',
           ...listLayoutNames(designDir).flatMap((name) => [`layouts/${name}/template.njk`, `layouts/${name}/style.css`]),
+          ...listSectionNames(designDir).flatMap((name) => [`sections/${name}/template.njk`, `sections/${name}/style.css`]),
         ]
         const lines: string[] = [...contrastWarnings(tokens), ...tokenFontsWithoutFiles(root, tokens.fonts)].map((warning) => `- tokens.yml: ${warning}`)
         for (const rel of files) {
@@ -997,12 +1011,13 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
         const rawAssets = readYaml<{ assets?: Record<string, unknown> }>(path.join(designDir, 'site.yml'), {}).assets
         if (rawAssets && typeof rawAssets === 'object') for (const problem of assetProblems(root, rawAssets)) lines.push(`- design/site.yml ${problem}`)
         if (Object.keys(tokens.colors).length === 0) lines.push('- design/tokens.yml has no colors, so colors are not checked.')
-        return lines.length === 0 ? 'The design follows the tokens. Nothing to change.' : `${lines.slice(0, 24).join('\n')}${lines.length > 24 ? `\n… and ${lines.length - 24} more.` : ''}`
+        lines.push(...organizationReport(root, tokens))
+        return lines.length === 0 ? 'The design follows the tokens. Nothing to change.' : `${lines.slice(0, 30).join('\n')}${lines.length > 30 ? `\n… and ${lines.length - 30} more.` : ''}`
       },
     }),
     add_rule: defineTool('add_rule', {
       description:
-        'Keep a lasting preference of the person as a rule for the whole site, one short line, such as “Buttons are always square.” or “No full-bleed photos.” Call it when they say always, never, or I do not like, about how the site should look. The rules are listed in the system prompt, and later chats follow them. A rule that is already there is not added twice.',
+        'Keep a lasting preference of the person as a rule for the whole site, one short line, such as “Buttons are always square.” or “No full-bleed photos.” Call it when they say always, never, or I do not like, about how the site should look, or when they agree to keep a preference after correcting the same kind of thing twice. The rules are listed in the system prompt, and later chats follow them. A rule that is already there is not added twice.',
       input: z.object({ rule: z.string().describe('Required. One short line, under 180 characters.') }),
       execute: ({ rule }) => {
         const { rules, added } = addRule(root, rule)
@@ -1077,7 +1092,7 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
     }),
     write_design: defineTool('write_design', {
       description:
-        'Overwrite a design file with the full new content: brief.md, tokens.yml, fonts.yml, rules.md, styles.css, shell.njk, nav.yml, labels.yml, categories.yml, fields.yml, or site.yml. Write a layout with write_layout. For a small change, use edit_design. This restyles every page. The shell and styles must not name one page, hold a picture address, or hold words: interface text goes in labels.yml. A stylesheet that sets opacity 0 on html or body is refused.',
+        'Overwrite a design file with the full new content: brief.md, tokens.yml, fonts.yml, rules.md, styles.css, shell.njk, nav.yml, labels.yml, categories.yml, fields.yml, or site.yml. Write a layout with write_layout. For a small change, use edit_design. This restyles every page. The shell and styles must not name one page, hold a picture address, or hold words: interface text goes in labels.yml. A stylesheet that sets opacity 0 on html or body is refused. A stylesheet write that adds an !important, a doubled selector such as .a.a, or a second definition of a selector, custom property or keyframes in the same media context is refused: change the existing definition instead. brief.md is a few lines of words, at most about 1.5 KB, with no sizes, colors or selectors.',
       input: z.object({
         path: z.string().describe('Required. Path relative to design/, such as styles.css.'),
         content: z.string().min(1).describe('Required. The full new content of the file.'),
