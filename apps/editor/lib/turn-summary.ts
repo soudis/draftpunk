@@ -21,6 +21,9 @@ export function toolTarget(input: unknown): string {
   return ''
 }
 
+/** What the reply gate said of the turn's last design change, when it holds it back: see GateResult in before-after.ts. */
+export type GateVerdict = { blocking: boolean; unchanged: boolean; failing: string[] }
+
 /** Whether the turn ended short: at the step cap, for a reason other than a finished answer, or with no words. */
 export function endedShort(end: TurnEnd): boolean {
   return end.steps >= end.stepLimit || end.finishReason !== 'stop' || !end.lastStepText
@@ -35,6 +38,13 @@ const WORDS = {
     failed: 'fehlgeschlagen',
     times: (count: number) => `${count}×`,
     unchecked: 'Nach der letzten Änderung wurde nichts angesehen oder geprüft: ob sie wirkt, ist nicht bestätigt.',
+    held: (verdict: GateVerdict) =>
+      `Die letzte Designänderung ist nicht fertig: ${[
+        verdict.unchanged ? 'vorher und nachher sieht die Seite gleich aus' : '',
+        verdict.failing.length > 0 ? `diese Prüfung schlägt fehl: ${verdict.failing.join('; ')}` : '',
+      ]
+        .filter(Boolean)
+        .join(', und ')}.`,
     reads: (count: number) => `Dazu ${count} Lese- und Prüfschritte.`,
     next: 'Schreib „weiter“, damit ich dort weitermache, oder sag, was anders sein soll.',
   },
@@ -46,6 +56,13 @@ const WORDS = {
     failed: 'failed',
     times: (count: number) => `${count}×`,
     unchecked: 'Nothing was looked at or checked after the last change: whether it works is not confirmed.',
+    held: (verdict: GateVerdict) =>
+      `The last design change is not done: ${[
+        verdict.unchanged ? 'the page looks the same before and after it' : '',
+        verdict.failing.length > 0 ? `this check fails: ${verdict.failing.join('; ')}` : '',
+      ]
+        .filter(Boolean)
+        .join(', and ')}.`,
     reads: (count: number) => `Besides that, ${count} steps that read or checked.`,
     next: 'Write “continue” and I will pick up from there, or say what should be different.',
   },
@@ -53,9 +70,10 @@ const WORDS = {
 
 /**
  * The words the harness adds to a reply that ended short, written from the tool log, so a reply is never empty and
- * never claims more than the log shows. Null when the turn ended as it should.
+ * never claims more than the log shows. When the reply gate holds the last design change back, it says that change is
+ * not done. Null when the turn ended as it should.
  */
-export function turnSummary(log: ToolLogEntry[], end: TurnEnd, language: EditorLanguage): string | null {
+export function turnSummary(log: ToolLogEntry[], end: TurnEnd, language: EditorLanguage, gate?: GateVerdict | null): string | null {
   if (!endedShort(end)) return null
   const words = WORDS[language]
   const changes = new Map<string, { line: string; count: number }>()
@@ -81,7 +99,8 @@ export function turnSummary(log: ToolLogEntry[], end: TurnEnd, language: EditorL
   for (const { line, count } of [...changes.values()].slice(0, 20)) lines.push(`- ${line}${count > 1 ? ` (${words.times(count)})` : ''}`)
   if (changes.size > 20) lines.push(`- …`)
   if (reads > 0) lines.push('', words.reads(reads))
-  if (lastChange >= 0 && lastCheck < lastChange) lines.push('', words.unchecked)
+  if (gate?.blocking) lines.push('', words.held(gate))
+  else if (lastChange >= 0 && lastCheck < lastChange) lines.push('', words.unchecked)
   lines.push('', words.next)
   return lines.join('\n')
 }
@@ -90,7 +109,13 @@ export function turnSummary(log: ToolLogEntry[], end: TurnEnd, language: EditorL
  * A stream transform for a chat turn: it keeps the tool log as the turn runs, and when the turn ends short it writes
  * the summary into the reply before the stream finishes, so the person sees it and the chat stores it.
  */
-export function summaryTransform<TOOLS extends ToolSet>(options: { stepLimit: number; language: EditorLanguage; onSummary?: () => void }) {
+export function summaryTransform<TOOLS extends ToolSet>(options: {
+  stepLimit: number
+  language: EditorLanguage
+  onSummary?: () => void
+  /** The reply gate's latest verdict, read when the turn ends. */
+  gate?: () => GateVerdict | null | undefined
+}) {
   return () => {
     const log: ToolLogEntry[] = []
     const byCall = new Map<string, number>()
@@ -113,7 +138,7 @@ export function summaryTransform<TOOLS extends ToolSet>(options: { stepLimit: nu
           if (index !== undefined) log[index].error = message
           else log.push({ tool: part.toolName, target: toolTarget(part.input), error: message })
         } else if (part.type === 'finish') {
-          const summary = turnSummary(log, { steps, stepLimit: options.stepLimit, finishReason, lastStepText: stepText }, options.language)
+          const summary = turnSummary(log, { steps, stepLimit: options.stepLimit, finishReason, lastStepText: stepText }, options.language, options.gate?.())
           if (summary) {
             options.onSummary?.()
             const id = `turn-summary-${steps}`

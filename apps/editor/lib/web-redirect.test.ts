@@ -126,7 +126,14 @@ test('a browser that is launched here has no network of its own', { skip: CHROME
     await page.goto(`http://127.0.0.1:${internal.port}/direct`, { timeout: 5_000 }).catch(() => undefined)
     await page.goto('http://example.com/', { timeout: 5_000 }).catch(() => undefined)
     assert.deepEqual(internal.hits, [])
-    assert.equal(await page.evaluate('document.body ? document.body.innerText.includes("SECRET") : false'), false)
+    // A failed load is followed by Chrome's own error page, so the page can still be navigating here: read its text
+    // once that has settled, and again if the navigation took the page away in the middle of reading.
+    const text = async () => {
+      await page.waitForLoadState('domcontentloaded', { timeout: 5_000 }).catch(() => undefined)
+      return page.evaluate('document.body ? document.body.innerText : ""') as Promise<string>
+    }
+    const body = await text().catch(text)
+    assert.equal(body.includes('SECRET'), false)
     await context.close()
   } finally {
     await closeBrowser()

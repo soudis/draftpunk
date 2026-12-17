@@ -89,11 +89,22 @@ export function scopeLabel(scope: PointScope): string {
   return 'the whole site'
 }
 
+/** The scope as the design tools take it (edit_design, write_design, edit_layout, write_layout): a page by its address. */
+export function toolScope(scope: PointScope): { kind: PointScope['kind']; name?: string } {
+  if (scope.kind === 'page') return { kind: 'page', name: scope.page }
+  if (scope.kind === 'site') return { kind: 'site' }
+  return { kind: scope.kind, name: scope.name }
+}
+
 function scopeRule(point: PointData): string {
   if (!point.choice) {
     return 'Scope: not chosen. The person did not say whether they mean only this one or all like it; when the answer changes what you edit, ask.'
   }
   const scope = pointScope(point, point.choice)
+  return `${scopeMeaning(point, scope)} Pass scope ${JSON.stringify(toolScope(scope))} to your design edits for it.`
+}
+
+function scopeMeaning(point: PointData, scope: PointScope): string {
   if (scope.kind === 'page') {
     const others = point.copies && point.copies > 1 ? ` The same template tag writes ${point.copies} elements on this page; leave the others as they are.` : ''
     return `Scope: ${scopeLabel(scope)}, only this element.${others} When its layout or section serves other pages too, do not restyle them: fork the layout for this page, or aim the rule at this element alone.`
@@ -159,4 +170,4 @@ export function pointedMessages(messages: UIMessage[], options: { vision?: boole
 /** For the system prompt. */
 export const POINTING_RULES = `## Pointed elements
 - A message may carry elements the person pointed at in the preview, each with its page, width, the template part and line that wrote it, the content it shows, a selector, and a scope. Edit that element, not another that matches the words. Measure or preview it at the width and scroll it names.
-- The scope says how far the change reaches: this element on this page, a layout, a section, or the whole site. Use that scope for your design edits; do not reach further.`
+- The scope says how far the change reaches: this element on this page, a layout, a section, or the whole site. Give your design edits for that element the scope value it names; do not reach further.`

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { UIMessage } from 'ai'
-import { describeSlot, parseAt, pointedMessages, pointScope, pointText, type PointData } from './pointing'
+import { describeSlot, parseAt, pointedMessages, pointScope, pointText, toolScope, type PointData } from './pointing'
 
 const card: PointData = {
   id: 'p1',
@@ -51,7 +51,11 @@ test('the agent reads the address, the width, the scroll and the scope', () => {
   assert.match(text, /Shows: slot cards › item 2 \(content\/pages\/angebote\.yml\)\./)
   assert.match(text, /Selector: main > ul > li:nth-of-type\(2\)/)
   assert.match(text, /Scope: page \/angebote\/, only this element\. The same template tag writes 3 elements on this page; leave the others/)
-  assert.match(pointText({ ...card, choice: 'all' }), /Scope: layout cards: every element like this one/)
+  assert.match(text, /Pass scope \{"kind":"page","name":"\/angebote\/"\} to your design edits for it\./)
+  assert.match(pointText({ ...card, choice: 'all' }), /Scope: layout cards: every element like this one.* Pass scope \{"kind":"layout","name":"cards"\}/)
+  assert.match(pointText({ ...card, at: 'section:card:1:1', choice: 'all' }), /Pass scope \{"kind":"section","name":"card"\}/)
+  assert.match(pointText({ ...card, at: 'shell:30:1', choice: 'all' }), /Pass scope \{"kind":"site"\}/)
+  assert.doesNotMatch(pointText(card), /Pass scope/)
   assert.match(pointText({ ...card, at: 'shell:30:1', choice: 'all' }), /Scope: the whole site/)
   assert.match(pointText(card), /Scope: not chosen\./)
 })
@@ -84,4 +88,14 @@ test('a picture request is checked and cut to what the view shows', async () => 
   assert.equal(parseShotRequest({ ...request, page: '//evil.example/' }), null)
   assert.equal(parseShotRequest({ ...request, page: '/../../etc/passwd' }), null)
   assert.equal(parseShotRequest({ ...request, width: 'wide' }), null)
+})
+
+test('the chosen scope is a scope the design tools take', async () => {
+  const { scopeField } = await import('./scope')
+  for (const choice of ['one', 'all'] as const) {
+    for (const at of ['layout:cards:4:1', 'section:card:1:1', 'shell:30:1']) {
+      const scope = toolScope(pointScope({ ...card, at }, choice))
+      assert.equal(scopeField.safeParse(scope).success, true, JSON.stringify(scope))
+    }
+  }
 })

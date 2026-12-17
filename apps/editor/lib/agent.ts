@@ -8,7 +8,8 @@ import { screenshotIds, ScreenshotStore } from './screenshots'
 import { type LimitationNote, toolsFor } from './tools'
 import { pruneTurn, turnInputWarning, turnShare } from './turn-pruning'
 import { ResultStore, withSummarizedResults } from './turn-results'
-import { createVerifier } from './verify'
+import { createVerifier, type Verifier } from './verify'
+import { gatedModel } from './claim-gate'
 import { exactValues } from './exact-values'
 
 export const STEP_LIMIT = 40
@@ -136,7 +137,7 @@ export type AgentRun = {
   tools: ToolSet
   stopWhen: ReturnType<typeof stepCountIs>
   maxOutputTokens?: number
-  prepareStep: (options: { stepNumber: number; messages: ModelMessage[]; steps?: { usage: { inputTokens?: number } }[] }) => { messages: ModelMessage[]; toolChoice?: 'none'; model?: LanguageModel }
+  prepareStep: (options: { stepNumber: number; messages: ModelMessage[]; steps?: { usage: { inputTokens?: number } }[]; model?: LanguageModel }) => { messages: ModelMessage[]; toolChoice?: 'none'; model?: LanguageModel }
   experimental_repairToolCall: (options: { toolCall: ToolCallInput; error: unknown }) => Promise<ToolCallInput | null>
 }
 
@@ -163,9 +164,12 @@ export function agentRun(
     request?: string
     /** The email of the person in this chat: the prompt lists the draft's last changes by other people. */
     person?: string
+    /** What the harness knows about this reply's design changes; the chat route shares it with the turn summary. */
+    verifier?: Verifier
   } = {},
 ): AgentRun {
   const screenshots = new ScreenshotStore()
+  const verifier = options.verifier ?? createVerifier()
   const system = systemPrompt(mode, root, new Date(), { browser: browserConfigured(), vision: options.vision, person: options.person })
   return {
     system,
@@ -173,7 +177,7 @@ export function agentRun(
       toolsFor(mode, root, {
         vision: options.vision,
         screenshots,
-        verifier: createVerifier(),
+        verifier,
         cacheDir: options.cacheDir,
         image: options.image,
         asked: exactValues(options.request ?? ''),
@@ -183,12 +187,14 @@ export function agentRun(
     ),
     stopWhen: stepCountIs(STEP_LIMIT),
     maxOutputTokens: options.maxOutputTokens,
-    prepareStep: ({ stepNumber, messages, steps }) => ({
+    prepareStep: ({ stepNumber, messages, steps, model }) => ({
       messages: [
         ...prepareMessages(messages, stepNumber, steps ?? [], { system, screenshots, onPrepared: options.onPrepared }),
         // At the end, so the part of the prompt that is cached stays as it was.
         ...(stepNumber >= STEP_WARNING ? [stepWarning(stepNumber)] : []),
       ],
+      // A design change the harness did not see change, or whose done check fails, cannot be called done (ADR 0024).
+      ...gatedModel(verifier.gate, model),
       ...(stepNumber >= STEP_LIMIT - 1 ? { toolChoice: 'none' as const } : {}),
     }),
     experimental_repairToolCall: async ({ toolCall, error }) => {
