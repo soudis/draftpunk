@@ -7,6 +7,7 @@ import { guardDesignWrite } from './layout-guard'
 import type { EditorMode } from './mode'
 import { browserConfigured } from './browser'
 import { cached } from './web-cache'
+import { readDesignText } from './css-query'
 import { lintDesign, newFindings } from './design-lint'
 import { designOrderRefusal, organizationReport, reachAdvice } from './design-order'
 import { addFont, tokenFontsWithoutFiles } from './fonts-add'
@@ -1083,12 +1084,18 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
     }),
     read_design: defineTool('read_design', {
       description:
-        'Read a design file. Path is relative to design/, for example styles.css or shell.njk. Read a layout with read_layout. A file longer than 24000 characters comes back in pieces; the reply names the offset to continue from.',
+        'Read a design file. Path is relative to design/, for example styles.css or shell.njk. Read a layout with read_layout. In a stylesheet, read the rules you need: selector gives every rule that names it (.site-header also finds .site-header a and .site-header:hover), search every rule that holds a word or value (--color-accent, position: sticky), each with its line and the @media it is in. A long stylesheet read without them gives an outline of its rules; full true gives the whole file. search also finds lines in other files. A file longer than 24000 characters comes back in pieces; the reply names the offset to continue from.',
       input: z.object({
         path: z.string().describe('Required. Path relative to design/, such as styles.css.'),
+        selector: z.string().optional().describe('Optional. In a stylesheet, the rules that name this selector.'),
+        search: z.string().optional().describe('Optional. The rules (in a stylesheet) or lines (in another file) that hold this text.'),
+        full: z.boolean().optional().describe('Optional. The whole file, in pieces when it is long.'),
         offset: z.number().int().min(0).optional().describe('Optional character offset to continue a long file.'),
       }),
-      execute: ({ path: rel, offset }) => windowText(readDesignFile(root, rel), offset ?? 0),
+      execute: ({ path: rel, ...read }) => {
+        const text = readDesignFile(root, rel)
+        return readDesignText(rel.trim().replaceAll('\\', '/'), text, read, DESIGN_READ_LIMIT, (offset) => windowText(text, offset))
+      },
     }),
     write_design: defineTool('write_design', {
       description:
