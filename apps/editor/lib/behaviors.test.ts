@@ -36,7 +36,7 @@ test('the lightbox opens a picture with the keyboard, steps with the arrows, clo
   const page = await open(
     `<ul data-behavior="lightbox" data-lightbox-close-label="Zu">
       <li><figure><a id="one" href="/media/hof.jpg"><img src="${PIXEL}" alt="Der Hof"></a><figcaption>Hof im Mai</figcaption></figure></li>
-      <li><a id="two" href="/media/haus.webp?x=1"><img src="${PIXEL}" alt="Das Haus"></a></li>
+      <li><a id="two" href="/media/haus.webp?x=1"><img src="${PIXEL}" alt="Das Haus"></a><a href="/media/haus.webp?x=1">Das Haus, als Wort</a></li>
       <li><a id="other" href="/kontakt/">Kontakt</a></li>
       <li><button id="three" type="button"><img src="${PIXEL}" srcset="/media/_sizes/s-480.webp 480w, /media/_sizes/s-1600.webp 1600w" alt="Saal"></button></li>
     </ul>`,
@@ -53,7 +53,7 @@ test('the lightbox opens a picture with the keyboard, steps with the arrows, clo
   assert.match((await dialog.locator('img').getAttribute('src')) ?? '', /haus\.webp\?x=1$/)
   assert.equal(await dialog.locator('img').getAttribute('alt'), 'Das Haus')
   await page.keyboard.press('ArrowRight')
-  assert.equal(await dialog.locator('img').getAttribute('src'), '/media/_sizes/s-1600.webp', 'a button opens the largest size of its picture')
+  assert.equal(await dialog.locator('img').getAttribute('src'), '/media/_sizes/s-1600.webp', 'a button opens the largest size of its picture, and a second link to the same picture is not a step of its own')
   await page.keyboard.press('ArrowRight')
   assert.match((await dialog.locator('img').getAttribute('src')) ?? '', /hof\.jpg$/, 'a link to a page is not a picture, and the steps go round')
   await page.keyboard.press('Escape')

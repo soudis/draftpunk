@@ -80,15 +80,24 @@
     const previous = button('behavior-lightbox-previous', option('previous'), 'M15 5l-7 7 7 7')
     const next = button('behavior-lightbox-next', option('next'), 'M9 5l7 7-7 7')
     dialog.append(figure, close)
-    if (openers.length > 1) dialog.append(previous, next)
     document.body.append(dialog)
+
+    // Two openers of the same picture (the picture and its label, say) are one step.
+    const pictures = []
+    const step = openers.map((opener) => {
+      const source = sourceOf(opener)
+      let at = pictures.findIndex((picture) => picture.source === source)
+      if (at === -1) at = pictures.push({ source, opener }) - 1
+      else if (!pictures[at].opener.querySelector('img') && opener.querySelector('img')) pictures[at].opener = opener
+      return at
+    })
 
     let current = 0
     let returnTo = null
     const show = (index) => {
-      current = (index + openers.length) % openers.length
-      const opener = openers[current]
-      img.src = sourceOf(opener)
+      current = (index + pictures.length) % pictures.length
+      const opener = pictures[current].opener
+      img.src = pictures[current].source
       img.alt = opener.querySelector('img')?.getAttribute('alt') || ''
       const text = captionOf(opener)
       caption.textContent = text
@@ -105,7 +114,7 @@
       opener.addEventListener('click', (event) => {
         if (event.defaultPrevented || event.button > 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
         event.preventDefault()
-        open(index)
+        open(step[index])
       })
     })
     close.addEventListener('click', () => dialog.close())
@@ -115,7 +124,7 @@
       if (event.target === dialog) dialog.close()
     })
     dialog.addEventListener('keydown', (event) => {
-      if (openers.length < 2) return
+      if (pictures.length < 2) return
       if (event.key === 'ArrowLeft') {
         event.preventDefault()
         show(current - 1)
@@ -124,6 +133,7 @@
         show(current + 1)
       }
     })
+    if (pictures.length > 1) dialog.append(previous, next)
     dialog.addEventListener('close', () => {
       img.removeAttribute('src')
       if (typeof returnTo?.focus === 'function') returnTo.focus()
