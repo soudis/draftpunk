@@ -11,7 +11,19 @@ import type { SchlorScenario } from './schlor-scenarios'
 // measured in Chrome, with what the plain eval does not record: whether the reply claims done while a check fails,
 // tool calls and failures per tool, and the tokens of every model call (cache share and thinking per step).
 
+/**
+ * One model call. `output` is what is billed as output, thinking included; `reasoning` is the thinking part. Gemini's
+ * OpenAI-compatible answer leaves its thoughts out of completion_tokens and counts them only in total_tokens, so the
+ * difference is taken as thinking there.
+ */
 export type ModelCall = { input: number; cached: number; output: number; reasoning: number; tools: string[] }
+
+export function callTokens(usage: { inputTokens?: number; outputTokens?: number; totalTokens?: number; reasoningTokens?: number; cachedInputTokens?: number }): Omit<ModelCall, 'tools'> {
+  const input = usage.inputTokens ?? 0
+  const output = usage.outputTokens ?? 0
+  const hidden = Math.max(0, (usage.totalTokens ?? 0) - input - output)
+  return { input, cached: usage.cachedInputTokens ?? 0, output: output + hidden, reasoning: (usage.reasoningTokens ?? 0) + hidden }
+}
 
 export type SchlorRun = EvalResult & {
   passed: boolean
@@ -32,13 +44,7 @@ export function recording(model: LanguageModel, calls: ModelCall[]): LanguageMod
     middleware: {
       wrapGenerate: async ({ doGenerate }) => {
         const result = await doGenerate()
-        calls.push({
-          input: result.usage.inputTokens ?? 0,
-          cached: result.usage.cachedInputTokens ?? 0,
-          output: result.usage.outputTokens ?? 0,
-          reasoning: result.usage.reasoningTokens ?? 0,
-          tools: result.content.flatMap((part) => (part.type === 'tool-call' ? [part.toolName] : [])),
-        })
+        calls.push({ ...callTokens(result.usage), tools: result.content.flatMap((part) => (part.type === 'tool-call' ? [part.toolName] : [])) })
         return result
       },
     },
@@ -89,9 +95,13 @@ export async function runSchlorScenario(
     const checks = [...result.checks, ...(await measured(scenario, root))]
     const passed = checks.every((check) => check.ok)
     const claimed = claimsDone(result.finalText)
-    return { ...result, checks, passed, claimsDone: claimed, falseClaim: claimed && !passed, perTool: perTool(calls, result.failures), reasoningTokens: sum(calls, 'reasoning'), calls, root }
+    // Tokens and cost from the recorded calls, so thinking a provider does not count as output is billed as output.
+    const [input, cached, output] = [sum(calls, 'input'), sum(calls, 'cached'), sum(calls, 'output')]
+    return { ...result, inputTokens: input, cachedInputTokens: cached, outputTokens: output, cost: costOf(input, cached, output), checks, passed, claimsDone: claimed, falseClaim: claimed && !passed, perTool: perTool(calls, result.failures), reasoningTokens: sum(calls, 'reasoning'), calls, root }
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    // An API error carries the provider's answer, which says what it refused.
+    const body = (error as { responseBody?: unknown }).responseBody
+    const message = `${error instanceof Error ? error.message : String(error)}${typeof body === 'string' ? `: ${body.slice(0, 600)}` : ''}`
     const [input, cached, output] = [sum(calls, 'input'), sum(calls, 'cached'), sum(calls, 'output')]
     return {
       scenario: scenario.id,

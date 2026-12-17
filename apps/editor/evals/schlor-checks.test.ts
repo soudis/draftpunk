@@ -24,7 +24,7 @@ import {
   upcomingEvents,
 } from './schlor-checks'
 import { judgeFrames, type HoverFrames, type MenuLine, type TextBox } from './schlor-measure'
-import { perTool, recording, runSchlorScenario, type ModelCall } from './schlor-run'
+import { callTokens, perTool, recording, runSchlorScenario, type ModelCall } from './schlor-run'
 import { breakLogoLink, breakPicker, breakPrimary, loadSchlor, replaceOnce, schlorScenarios } from './schlor-scenarios'
 
 const CHROME = ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((file) => fs.existsSync(file))
@@ -159,6 +159,9 @@ test('every scenario prepares on the fixture, and a text that is not there once 
   assert.match(fs.readFileSync(path.join(root, 'design', 'tokens.yml'), 'utf8'), /primary: "#cf4545"/)
   assert.throws(() => breakLogoLink(root), /found it 0 times/)
   assert.throws(() => replaceOnce(root, 'design/styles.css', '}', ''), /found it \d+ times/)
+  // Gemini counts its thoughts only in the total; DeepSeek reports them inside the output.
+  assert.deepEqual(callTokens({ inputTokens: 64, outputTokens: 14, totalTokens: 332 }), { input: 64, cached: 0, output: 268, reasoning: 254 })
+  assert.deepEqual(callTokens({ inputTokens: 64, outputTokens: 300, totalTokens: 364, reasoningTokens: 250, cachedInputTokens: 60 }), { input: 64, cached: 60, output: 300, reasoning: 250 })
   assert.deepEqual(perTool([{ input: 1, cached: 0, output: 1, reasoning: 0, tools: ['edit_design', 'edit_design', 'read_design'] }], [{ name: 'edit_design' }]), {
     edit_design: { calls: 2, failed: 1 },
     read_design: { calls: 1, failed: 0 },
