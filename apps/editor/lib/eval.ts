@@ -7,7 +7,7 @@ import { agentRun } from './agent'
 import { commitAll, ensureGit, filesChangedSince, git } from './git'
 import { designContentRefusal, namedPages } from './layout-guard'
 import type { EditorMode } from './mode'
-import { needsReasoningPassBack, outputLimit } from './thinking'
+import { outputLimit } from './thinking'
 import { stepTools } from './usage-log'
 import { replySubject, requestBody } from './commit-message'
 
@@ -78,7 +78,6 @@ export async function runScenario(
       ...agentRun(scenario.mode ?? 'edit', root, {
         vision: options.vision,
         maxOutputTokens: options.baseURL ? outputLimit(options.baseURL) : undefined,
-        keepReasoning: Boolean(options.baseURL && needsReasoningPassBack(options.baseURL)),
         request: turn,
         onLimitation: (report) => limitations.push(report),
       }),

@@ -39,17 +39,13 @@ test('DeepSeek in thinking mode gets an empty chain of thought for an assistant 
   assert.equal(noTools.messages[1].reasoning_content, undefined)
 })
 
-test('the chain of thought of earlier turns is kept for a provider that needs it back, and dropped otherwise', () => {
+test('the chain of thought of earlier turns is dropped for every provider: DeepSeek needs back only that of the running turn', () => {
   const turn = (id: string): ModelMessage[] => [
     { role: 'user', content: `Request ${id}` },
     { role: 'assistant', content: [{ type: 'reasoning', text: `think ${id}` }, { type: 'text', text: `Done ${id}` }] },
   ]
-  const messages = [...turn('1'), ...turn('2')]
-  assert.equal(JSON.stringify(pruneHistory(messages)).includes('think 1'), false)
-  const kept = JSON.stringify(pruneHistory(messages, undefined, { keepReasoning: true }))
-  assert.ok(kept.includes('think 1') && kept.includes('think 2'))
-  const squeezed = JSON.stringify(pruneHistory([...turn('1'), ...turn('2'), ...turn('3')], 100, { keepReasoning: true }))
-  assert.ok(squeezed.includes('think 1') && squeezed.includes('Done 1'))
+  const pruned = JSON.stringify(pruneHistory([...turn('1'), ...turn('2'), { role: 'user', content: 'Request 3' }]))
+  assert.ok(!pruned.includes('think 1') && !pruned.includes('think 2') && pruned.includes('Done 1'))
 })
 
 test('the request that goes to the provider carries the thinking asked for', async () => {

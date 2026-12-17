@@ -6,7 +6,7 @@ import { chatErrorText } from '@/lib/api-error'
 import { modelFor } from '@/lib/provider'
 import { modelSupportsVision } from '@/lib/model-catalog'
 import { pointedMessages } from '@/lib/pointing'
-import { needsReasoningPassBack, outputLimit } from '@/lib/thinking'
+import { outputLimit } from '@/lib/thinking'
 import { sessionFromRequest } from '@/lib/session'
 import { chatDatabasePath, siteRoot } from '@/lib/site'
 import { setupAccepted } from '@schlor/generator'
@@ -19,7 +19,7 @@ import { parseMode } from '@/lib/mode'
 import { nameFromFirstInput } from '@/lib/chat-name'
 import { currentModelSettings } from '@/lib/model-settings'
 import { chatFor, chatsFor, editorDatabase, rememberReply, storeChat } from '@/lib/sessions'
-import { recordBadCall, recordLimitation, recordStep, stepTools } from '@/lib/usage-log'
+import { recordBadCall, recordLimitation, recordStep, stepTools, turnInputTokens } from '@/lib/usage-log'
 
 export const runtime = 'nodejs'
 
@@ -62,6 +62,7 @@ export async function POST(request: Request) {
   // reports: the editor's mode.
   const model = modelSettings.model
   let step = 0
+  const prepared = new Map<number, { turnChars: number; totalChars: number }>()
   let unfinished = false
   const vision = modelSupportsVision(modelSettings.baseURL, model, process.env.LLM_VISION)
   const result = streamText({
@@ -69,11 +70,11 @@ export async function POST(request: Request) {
     ...agentRun(mode, root, {
       vision,
       cacheDir: path.join(path.dirname(chatDatabasePath()), 'web-cache'),
-      keepReasoning: needsReasoningPassBack(modelSettings.baseURL),
       maxOutputTokens: outputLimit(modelSettings.baseURL),
       request: lastUserText(body.messages),
       person: session.email,
       image: resolveImageSettings(readStoredImageSettings(imageSettingsPath()), undefined, { baseURL: modelSettings.baseURL, apiKey: modelSettings.apiKey }),
+      onPrepared: ({ stepNumber, ...sent }) => prepared.set(stepNumber + 1, sent),
       onLimitation: (report) => {
         try {
           recordLimitation(editorDatabase(), { sessionId, turn: userCount, model, ...report })
@@ -104,6 +105,7 @@ export async function POST(request: Request) {
           inputTokens: finished.usage.inputTokens ?? 0,
           cachedInputTokens: finished.usage.cachedInputTokens ?? 0,
           outputTokens: finished.usage.outputTokens ?? 0,
+          turnInputTokens: turnInputTokens(finished.usage.inputTokens ?? 0, prepared.get(step)),
           finishReason: finished.finishReason,
           tools: stepTools(finished.content),
         })

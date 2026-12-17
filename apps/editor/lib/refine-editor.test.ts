@@ -124,7 +124,10 @@ test('a long design file comes back in pieces that name the offset', async () =>
   const long = `${'.a { color: red }\n'.repeat(2000)}.last { color: blue }\n`
   fs.writeFileSync(path.join(root, 'design', 'styles.css'), long)
   const tools = designTools(root)
-  const first = String(await tools.read_design.execute!({ path: 'styles.css' }, call))
+  const outline = String(await tools.read_design.execute!({ path: 'styles.css' }, call))
+  assert.match(outline, /design\/styles\.css is long .* 2001 rules/)
+  assert.match(String(await tools.read_design.execute!({ path: 'styles.css', selector: '.last' }, call)), /line 2001 \*\/\n\.last \{ color: blue \}/)
+  const first = String(await tools.read_design.execute!({ path: 'styles.css', full: true }, call))
   assert.ok(first.length < long.length)
   const next = /Call again with offset (\d+)/.exec(first)
   assert.ok(next)

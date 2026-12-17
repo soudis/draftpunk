@@ -18,6 +18,7 @@ import {
   writeSection,
 } from '@schlor/generator'
 import { parse } from 'yaml'
+import { designOrderRefusal, reachAdvice } from './design-order'
 import { replaceOnce } from './edit'
 import { guardDesignWrite } from './layout-guard'
 import { documentOpacityRefusal } from './page-opacity'
@@ -85,15 +86,17 @@ async function saveSection(root: string, input: SectionWrite, deps: SectionToolD
   const designDir = path.join(root, 'design')
   const files: [string, string][] = [[`sections/${input.name}/template.njk`, input.template]]
   if (input.style !== undefined) files.push([`sections/${input.name}/style.css`, input.style])
+  const before = sectionExists(designDir, input.name) ? readSectionFiles(designDir, input.name) : null
   for (const [rel, content] of files) {
     const refused = guardDesignWrite(root, rel, content)
     if (refused) fail(refused)
     if (rel.endsWith('.css')) {
       const blank = documentOpacityRefusal(content)
       if (blank) fail(blank)
+      const disorder = designOrderRefusal(rel, before?.style ?? '', content)
+      if (disorder) fail(disorder)
     }
   }
-  const before = sectionExists(designDir, input.name) ? readSectionFiles(designDir, input.name) : null
   let warnings: string[]
   try {
     warnings = writeSection(designDir, input).warnings
@@ -113,9 +116,10 @@ async function saveSection(root: string, input: SectionWrite, deps: SectionToolD
     })
     if (broken.length > 0) warnings.push(`These pages no longer fit the slots: ${broken.join(' | ')}. Fix them with write_page.`)
     const reach = layouts.length > 0 ? `It is shown by the layouts ${layouts.join(', ')}.` : `No layout shows it yet: declare a slot such as {"cta":"section<${input.name}>"} in a layout and show it with {{ section('${input.name}', slots.cta) }}.`
-    const advice = deps.advice(files.map(([rel, after]) => ({ rel, before: rel.endsWith('.css') ? (before?.style ?? '') : (before?.template ?? ''), after })))
+    const changes = files.map(([rel, after]) => ({ rel, before: rel.endsWith('.css') ? (before?.style ?? '') : (before?.template ?? ''), after }))
+    const advice = deps.advice(changes)
     const summary = `${before ? 'Updated' : 'Wrote'} section ${input.name}. ${reach}${warnings.length > 0 ? `\n${warnings.join('\n')}` : ''}${advice}`
-    return await deps.finish(summary)
+    return `${await deps.finish(summary)}${reachAdvice(root, changes)}`
   } catch (error) {
     restoreSection(designDir, input.name, before)
     throw error

@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { initSite, listSectionNames, writePage } from '@schlor/generator'
+import { initSite, listSectionNames, withoutAddresses, writePage } from '@schlor/generator'
 import { readContentForm } from './content-form'
 import { designContentRefusal, guardDesignWrite, namedPages } from './layout-guard'
 import { systemPrompt } from './prompt'
@@ -60,8 +60,16 @@ test('sections are listed with the behaviors, written, read, edited and shown by
 
   const edited = await run('edit_section', { name: 'quote', part: 'template', find: '<figcaption>', replace: '<figcaption class="who">' })
   assert.match(edited, /^Replaced one match in sections\/quote\/template\.njk\. Updated section quote\. It is shown by the layouts talk\./)
-  const html = fs.readFileSync(path.join(root, 'dist', 'vortrag', 'index.html'), 'utf8')
+  const html = withoutAddresses(fs.readFileSync(path.join(root, 'dist', 'vortrag', 'index.html'), 'utf8'))
   assert.match(html, /<figure class="quote" data-section="quote"><blockquote>[\s\S]*Wohnen ist Recht[\s\S]*<figcaption class="who">/)
+
+  // The stylesheet checks of a layout apply to a section's style.css too.
+  await assert.rejects(
+    run('edit_section', { name: 'quote', part: 'style', find: 'figcaption {', replace: 'figcaption.who.who { color: red; }\nfigcaption {' }),
+    /\.who\.who repeats \.who to win specificity/,
+  )
+  const advised = await run('edit_section', { name: 'quote', part: 'style', find: 'figcaption {', replace: '.ghost-quote { color: red; }\nfigcaption {' })
+  assert.match(advised, /Structure check \(advice, nothing was refused\):\n- design\/sections\/quote\/style\.css: \.ghost-quote matches nothing on any page that shows the section quote/)
 
   // A changed slot that the pages no longer fit is named, as for a layout.
   const renamed = await run('edit_section', { name: 'quote', part: 'section', find: 'who: text', replace: 'who: text\n  source:\n    type: link\n    required: true' })
@@ -143,6 +151,11 @@ test('a script another template holds is refused, naming the behavior or a secti
   assert.match(await run('write_layout', layout('tabs', TABS)), /^Wrote layout tabs\./)
   await assert.rejects(run('write_design', { path: 'shell.njk', content: `${fs.readFileSync(path.join(root, 'design', 'shell.njk'), 'utf8')}${TABS}` }), /already holds\. A script is written once, not copied\. Share it instead: move the markup and its script into a section \(write_section\)/)
   await assert.rejects(run('write_section', { ...QUOTE, template: `<figure>${TABS}</figure>` }), /sections\/quote\/template\.njk adds a script that design\/layouts\/tabs\/template\.njk already holds/)
+  // A copy from before the guard, as schlor has, is named by check_design with the behavior that replaces it.
+  fs.mkdirSync(path.join(root, 'design', 'layouts', 'old'))
+  fs.writeFileSync(path.join(root, 'design', 'layouts', 'old', 'layout.yml'), 'purpose: An old page.\nslots:\n  body: markdown\n')
+  fs.writeFileSync(path.join(root, 'design', 'layouts', 'old', 'template.njk'), layout('old', LIGHTBOX).template)
+  assert.match(await run('check_design', {}), /- The script that starts “[^”]*” is copied in design\/layouts\/old\/template\.njk, design\/layouts\/venue\/template\.njk\. Switch on the lightbox behavior instead/)
   // The behavior does it without a script.
   assert.match(await run('write_layout', layout('timeline', '<ul data-behavior="lightbox" data-lightbox-close-label="{{ labels.close }}"></ul>')), /^Wrote layout timeline\./)
 })

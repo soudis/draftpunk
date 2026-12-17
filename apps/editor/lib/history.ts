@@ -3,7 +3,7 @@ import { stripLeakedCalls } from './leaked-calls'
 
 // Tools whose result is only needed while the agent decides what to write. After the turn
 // that read it, a stub is enough: the agent can read the file again.
-const READ_TOOLS = new Set([
+export const READ_TOOLS = new Set([
   'search_content',
   'list_pages',
   'read_page',
@@ -19,9 +19,10 @@ const READ_TOOLS = new Set([
 ])
 
 const STUB_OVER = 400
-// About 65k tokens (3.7 characters a token in the first real setup). A longer history costs a lot on every step and the
-// model reads the middle of it badly; what the site itself shows (the files, the catalog) replaces what is cut.
-export const DEFAULT_BUDGET_CHARS = 250_000
+// About 47k tokens (3.4 characters a token on schlor). A longer history costs a lot on every step and the model reads
+// the middle of it badly; what the site itself shows (the files, the catalog) replaces what is cut. It was 250k until
+// Stage H: replaying the largest schlor turns, 160k is what keeps a turn of about 30 steps under 2M input tokens.
+export const DEFAULT_BUDGET_CHARS = 160_000
 // The cut moves only every second turn, and only when the finished turns plus this room for the turn that is running
 // no longer fit. Between moves the start of the history is the same in every request, so the provider's cache holds it.
 const ANCHOR_EVERY = 2
@@ -30,6 +31,11 @@ const turnRoom = (budgetChars: number) => Math.min(TURN_ROOM, Math.floor(budgetC
 
 export const COMPACTED_NOTE =
   'Note: the tool work of the earlier turns of this chat was dropped to keep it short. What was said is kept. What was done is in the site: read a page, a layout or a file again if you need its text.'
+export const EARLIEST_DROPPED_NOTE =
+  'Note: the earliest turns of this chat are not shown, and the tool work of the later earlier turns was dropped, to keep it short. What was said since is kept. What was done is in the site: read a page, a layout or a file again if you need its text.'
+// What was said before the cut is at most this share of the budget: on schlor it had grown to 190k characters by turn 107,
+// and every step of a turn sent it again. The earliest turns go first.
+const SAID_SHARE = 0.25
 
 type Part = { type: string; [key: string]: unknown }
 
@@ -78,8 +84,11 @@ function stubInput(toolName: string, input: unknown): unknown {
   return record
 }
 
-/** Prune what the agent no longer needs from earlier turns, and drop images once their step is over. */
-export function pruneHistory(messages: ModelMessage[], budgetChars = DEFAULT_BUDGET_CHARS, options: { keepReasoning?: boolean } = {}): ModelMessage[] {
+/**
+ * Prune what the agent no longer needs from earlier turns, and drop images once their step is over. The chain of thought of
+ * earlier turns is never sent: DeepSeek needs it back only for the running turn, and on schlor it was two thirds of every request.
+ */
+export function pruneHistory(messages: ModelMessage[], budgetChars = DEFAULT_BUDGET_CHARS): ModelMessage[] {
   const turnStart = lastUserIndex(messages)
   const lastToolMessage = (() => {
     for (let index = messages.length - 1; index >= 0; index -= 1) if (messages[index].role === 'tool') return index
@@ -104,7 +113,7 @@ export function pruneHistory(messages: ModelMessage[], budgetChars = DEFAULT_BUD
       return withParts(
         message,
         parts(message)
-          .filter((part) => options.keepReasoning || part.type !== 'reasoning')
+          .filter((part) => part.type !== 'reasoning')
           .map((part) => (part.type === 'tool-call' ? { ...part, input: stubInput(String(part.toolName), part.input) } : part)),
       )
     }
@@ -113,7 +122,11 @@ export function pruneHistory(messages: ModelMessage[], budgetChars = DEFAULT_BUD
   const stubbed = pruned.map(withoutLeakedCalls)
   // Whether to cut depends on the finished turns only, so it does not flip while the running turn grows.
   if (size(stubbed.slice(0, turnStart)) + turnRoom(budgetChars) <= budgetChars) return repairHistory(stubbed)
-  return repairHistory(cutAtAnchor(stubbed, turnStart, budgetChars, options.keepReasoning === true) ?? fitBudget(stubbed, turnStart, budgetChars, options.keepReasoning === true))
+  const cut = cutAtAnchor(stubbed, turnStart, budgetChars)
+  if (cut?.fits) return repairHistory(cut.messages)
+  // No anchor fits: the latest one, and then the tool work of the oldest turns after it goes too.
+  const from = cut?.messages ?? stubbed
+  return repairHistory(fitBudget(from, lastUserIndex(from), budgetChars))
 }
 
 // A tool call that the model wrote as text, and that never ran, is not sent back.
@@ -129,38 +142,57 @@ function size(messages: ModelMessage[]): number {
   return messages.reduce((total, message) => total + JSON.stringify(message.content).length, 0)
 }
 
+/** What was said before a message: the person's messages and the replies' texts, the earliest turns dropped to fit a limit. */
+function saidBefore(messages: ModelMessage[], from: number, limitChars: number): { said: ModelMessage[]; dropped: boolean } {
+  const said: ModelMessage[] = []
+  for (const message of messages.slice(0, from)) {
+    if (message.role === 'user') said.push(message)
+    else if (message.role === 'assistant') {
+      const text = parts(message).filter((part) => part.type === 'text')
+      if (text.length > 0) said.push(withParts(message, text))
+    }
+  }
+  let start = 0
+  let total = size(said)
+  while (total > limitChars && start < said.length) {
+    // Drop a whole turn: the person's message and the replies up to the next one.
+    let end = start + 1
+    while (end < said.length && said[end].role !== 'user') end += 1
+    total -= size(said.slice(start, end))
+    start = end
+  }
+  return { said: said.slice(start), dropped: start > 0 }
+}
+
 /**
- * Turns before an anchor (every second turn, counted from the first) keep only what was said, and the turns from the anchor on
- * stay whole. The anchor is the earliest one from which the finished turns, with room for the running one, fit the
- * budget. It moves rarely, so the cache of the provider keeps the history between moves. Null when no anchor helps.
+ * Turns before an anchor (every second turn, counted from the first) keep only what was said, at most a quarter of the
+ * budget of it, and the turns from the anchor on stay whole. The anchor is the earliest one from which what was said
+ * before it, the finished turns and room for the running one fit the budget. It moves rarely, so the cache of the
+ * provider keeps the history between moves. Null when no anchor helps.
  */
-function cutAtAnchor(messages: ModelMessage[], turnStart: number, budgetChars: number, keepReasoning: boolean): ModelMessage[] | null {
+function cutAtAnchor(messages: ModelMessage[], turnStart: number, budgetChars: number): { messages: ModelMessage[]; fits: boolean } | null {
   const users = messages.flatMap((message, index) => (message.role === 'user' ? [index] : []))
+  let latest: ModelMessage[] | null = null
   for (let anchor = 2; anchor < users.length; anchor += ANCHOR_EVERY) {
     const from = users[anchor]
     if (from >= turnStart) break
-    if (size(messages.slice(from, turnStart)) + turnRoom(budgetChars) > budgetChars) continue
-    const said: ModelMessage[] = []
-    for (const message of messages.slice(0, from)) {
-      if (message.role === 'user') said.push(message)
-      else if (message.role === 'assistant') {
-        const text = parts(message).filter((part) => part.type === 'text' || (keepReasoning && part.type === 'reasoning'))
-        if (text.some((part) => part.type === 'text')) said.push(withParts(message, text))
-      }
-    }
-    return [{ role: 'user', content: COMPACTED_NOTE }, ...said, ...messages.slice(from)]
+    const { said, dropped } = saidBefore(messages, from, Math.floor(budgetChars * SAID_SHARE))
+    latest = [{ role: 'user', content: dropped ? EARLIEST_DROPPED_NOTE : COMPACTED_NOTE }, ...said, ...messages.slice(from)]
+    if (size(said) + size(messages.slice(from, turnStart)) + turnRoom(budgetChars) <= budgetChars) return { messages: latest, fits: true }
   }
-  return null
+  return latest ? { messages: latest, fits: false } : null
 }
 
 // When even the pruned history is too long, drop the tool traffic of the oldest turns and keep what was said.
 // An assistant message and the tool messages that answer it go together, so a call is never left without its result.
-function fitBudget(messages: ModelMessage[], turnStart: number, budgetChars: number, keepReasoning: boolean): ModelMessage[] {
-  if (size(messages) <= budgetChars) return messages
+// Like the anchor, it looks at the finished turns and room for the running one, so it does not move while the turn grows.
+function fitBudget(messages: ModelMessage[], turnStart: number, budgetChars: number): ModelMessage[] {
+  const room = turnRoom(budgetChars)
+  if (size(messages.slice(0, turnStart)) + room <= budgetChars) return messages
   const kept = [...messages]
   let dropped = false
   let index = 0
-  while (index < turnStart && size(kept) > budgetChars) {
+  while (index < turnStart && size(kept.slice(0, turnStart)) + room > budgetChars) {
     const message = kept[index]
     if (message.role === 'tool') {
       kept.splice(index, 1)
@@ -171,7 +203,7 @@ function fitBudget(messages: ModelMessage[], turnStart: number, budgetChars: num
     if (message.role === 'assistant') {
       let end = index + 1
       while (end < turnStart && kept[end].role === 'tool') end += 1
-      const text = parts(message).filter((part) => part.type === 'text' || (keepReasoning && part.type === 'reasoning'))
+      const text = parts(message).filter((part) => part.type === 'text')
       if (end > index + 1 || text.length < parts(message).length) dropped = true
       const replacement = text.some((part) => part.type === 'text') ? [withParts(message, text)] : []
       kept.splice(index, end - index, ...replacement)
@@ -181,7 +213,8 @@ function fitBudget(messages: ModelMessage[], turnStart: number, budgetChars: num
     }
     index += 1
   }
-  return dropped ? [{ role: 'user', content: COMPACTED_NOTE }, ...kept] : kept
+  const noted = kept[0]?.role === 'user' && (kept[0].content === COMPACTED_NOTE || kept[0].content === EARLIEST_DROPPED_NOTE)
+  return dropped && !noted ? [{ role: 'user', content: COMPACTED_NOTE }, ...kept] : kept
 }
 
 function hasWords(message: ModelMessage): boolean {

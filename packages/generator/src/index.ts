@@ -47,6 +47,7 @@ export type { BehaviorDef } from './behaviors'
 export { lostContent, slotExpectations } from './preservation'
 export type { PageExpectation } from './preservation'
 export { applyContentCorrection } from './hints'
+export { withoutAddresses } from './addresses'
 export {
   GENERATED_LAYOUTS,
   REQUIRED_LAYOUTS,
