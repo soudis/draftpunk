@@ -12,7 +12,6 @@ import {
   importedFrom,
   importPages,
   matchesPath,
-  originalPicture,
   matchRule,
   normalPath,
   recordPath,
@@ -84,9 +83,6 @@ test('addresses become languages, rules and page names', () => {
   assert.equal(slugFor('/Über-uns/Straße'), 'uber-uns-strasse')
   assert.equal(slugFor('/news/2025/sommer fest'), 'news-2025-sommer-fest')
   assert.equal(slugFor('/1-habitat-hausprojekt-in-salzburg-steht-kurz-vor-der-realisierung'), '1-habitat-hausprojekt-in-salzburg-steht-kurz-vor-der')
-  assert.equal(originalPicture('https://x.org/a/Foto-150x150.jpg'), 'https://x.org/a/Foto.jpg')
-  assert.equal(originalPicture('https://x.org/a/Foto-1536x866.jpeg?v=2'), 'https://x.org/a/Foto.jpeg?v=2')
-  assert.equal(originalPicture('https://x.org/a/foto.jpg'), null)
 })
 
 test('the first heading is the title, the rest keeps no top heading, and a summary is plain text', () => {
@@ -177,6 +173,17 @@ test('a long list goes in calls of the limit, and the next call continues', asyn
   assert.match((readPage(root, 'news-b')!.slots.body as Record<string, string>).de, /\[über uns\]\(\/ueber-uns\/\)/)
 })
 
+test('a page someone changed since the import is not relinked: it stays exactly as they left it', async () => {
+  const root = site()
+  await importPages(root, { source: 'https://old.example', rules, skip: ['/kontakt'], limit: 2 }, deps())
+  const file = path.join(root, 'content', 'pages', 'news-b.yml')
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('Das Dach ist fertig.', 'Das Dach ist fertig, schreibt die Kollegin.'))
+  const edited = fs.readFileSync(file, 'utf8')
+  const second = await importPages(root, { source: 'https://old.example', rules, skip: ['/kontakt'], limit: 2 }, deps())
+  assert.match(second, /1 earlier pages link to the source address of a new page and were left as they are, because they changed since the import wrote them/)
+  assert.equal(fs.readFileSync(file, 'utf8'), edited)
+})
+
 test('a page that cannot be read, a name that is taken and a picture that fails are reported', async () => {
   const root = site()
   const fake = deps({
@@ -216,23 +223,146 @@ test('a lead picture and a summary are taken out of the page', async () => {
   assert.doesNotMatch((story.slots.body as Record<string, string>).de, /hof\.png/)
 })
 
-test('a small picture is replaced by its larger original when that can be read, and a picture is saved once', async () => {
+test('a picture is taken at the size the reader chose, the size the page showed is the fallback, and a picture is saved once', async () => {
   const root = site()
   const asked: string[] = []
   const fake = deps({
     listPaths: async () => ({ origin: 'https://old.example', sitemap: true, paths: ['/galerie'] }),
-    readPage: async () => ({ title: 'Galerie', markdown: '![a](https://old.example/up/Hof-150x150.png)\n\n![b](https://old.example/up/Hof-300x200.png)\n\n![c](https://old.example/up/Dach-150x150.png)', date: '' }),
+    readPage: async () => ({
+      title: 'Galerie',
+      markdown: '![a](https://old.example/up/Hof.png)\n\n![b](https://old.example/up/Hof.png)\n\n![c](https://old.example/up/Dach.png)',
+      date: '',
+      fallbacks: { 'https://old.example/up/Dach.png': 'https://old.example/up/Dach-150x150.png' },
+    }),
     fetchPicture: async (url) => {
       asked.push(url)
-      if (url.endsWith('/Dach.png')) throw new Error('not there')
-      return { url, body: PNG }
+      if (url.endsWith('/Dach.png')) throw new Error('That picture is larger than 8 MB.')
+      return { url, body: url.includes('Dach') ? new Uint8Array([...PNG, 5]) : PNG }
     },
   })
   await importPages(root, { source: 'https://old.example', rules: [{ match: '*', layout: 'article' }] }, fake)
+  // The upload behind a WordPress size (Hof-300x200.png to Hof.png) is no longer guessed.
   assert.deepEqual(asked, ['https://old.example/up/Hof.png', 'https://old.example/up/Dach.png', 'https://old.example/up/Dach-150x150.png'])
   const body = (readPage(root, 'galerie')!.slots.body as Record<string, string>).de
   assert.equal(body.match(/\/media\/hof\.png/g)?.length, 2)
-  assert.match(body, /\/media\/dach-150x150\.png/)
+  assert.match(body, /!\[c\]\(\/media\/dach-150x150\.png\)/)
+})
+
+test('a picture wider than about 2000 pixels is kept 2048 pixels wide', async () => {
+  const root = site()
+  const sharp = (await import('sharp')).default
+  const wide = new Uint8Array(await sharp({ create: { width: 4608, height: 300, channels: 3, background: '#d65050' } }).jpeg().toBuffer())
+  await importPages(root, { source: 'https://old.example', rules: [{ match: '*', layout: 'article' }] }, deps({
+    listPaths: async () => ({ origin: 'https://old.example', sitemap: true, paths: ['/foto'] }),
+    readPage: async () => ({ title: 'Foto', markdown: '![x](https://old.example/up/gross.jpg)', date: '' }),
+    fetchPicture: async (url) => ({ url, body: wide }),
+  }))
+  const meta = await sharp(fs.readFileSync(path.join(root, 'media', 'gross.jpg'))).metadata()
+  assert.equal(meta.width, 2048)
+  assert.equal(meta.format, 'jpeg')
+})
+
+test('the same picture under another address is found by its bytes and saved once', async () => {
+  const root = site()
+  const { storePicture } = await import('./pictures')
+  const earlier = storePicture(root, { bytes: PNG, filename: 'schon-da', description: '', tags: [] })
+  const other = new Uint8Array([...PNG, 9])
+  const text = await importPages(root, { source: 'https://old.example', rules: [{ match: '*', layout: 'article' }] }, deps({
+    listPaths: async () => ({ origin: 'https://old.example', sitemap: true, paths: ['/galerie'] }),
+    readPage: async () => ({ title: 'Galerie', markdown: '![a](https://old.example/a/hof.png)\n\n![b](https://old.example/b/hof-kopie.png)\n\n![c](https://old.example/c/neu.png)\n\n![d](https://old.example/d/neu-kopie.png)', date: '' }),
+    fetchPicture: async (url) => ({ url, body: url.includes('neu') ? other : PNG }),
+  }))
+  const body = (readPage(root, 'galerie')!.slots.body as Record<string, string>).de
+  assert.equal(body.match(new RegExp(earlier.address.replace(/[.]/g, '\\.'), 'g'))?.length, 2)
+  const files = fs.readdirSync(path.join(root, 'media')).filter((file) => file.endsWith('.png'))
+  assert.deepEqual(files.sort(), ['neu.png', 'schon-da.png'])
+  assert.match(text, /3 pictures were already in the site under another address/)
+})
+
+test('old addresses that changed lead to the new pages, and an entry there already or an address a page has is left alone', async () => {
+  const root = site()
+  fs.mkdirSync(path.join(root, 'content'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'content', 'redirects.yml'), '- from: /alt/\n  to: /ueber-uns/\n- from: /crap/ateliers/\n  to: /von-hand/\n')
+  const text = await importPages(root, { source: 'https://old.example', rules: [{ match: '*', layout: 'article' }] }, deps({
+    listPaths: async () => ({ origin: 'https://old.example', sitemap: true, paths: ['/ueber-uns', '/en/ueber-uns', '/crap/ateliers', '/crap/werkstatt', '/home/ueber-uns', '/%C3%BCber/stra%C3%9Fe'] }),
+    readPage: async (url) => {
+      const address = new URL(url).pathname
+      if (address === '/home/ueber-uns') return { ...pages['/ueber-uns'], finalUrl: 'https://old.example/ueber-uns/' }
+      return pages[address] ?? { title: address, markdown: `Text von ${address}.`, date: '' }
+    },
+  }))
+  const redirects = readYaml<{ from: string; to: string }[]>(path.join(root, 'content', 'redirects.yml'), [])
+  assert.deepEqual(redirects.sort((a, b) => a.from.localeCompare(b.from)), [
+    { from: '/alt/', to: '/ueber-uns/' },
+    { from: '/crap/ateliers/', to: '/von-hand/' },
+    { from: '/crap/werkstatt/', to: '/crap-werkstatt/' },
+    { from: '/home/ueber-uns/', to: '/ueber-uns/' },
+    { from: '/über/straße/', to: '/uber-strasse/' },
+  ])
+  assert.match(text, /3 old addresses of the source now lead to the new pages/)
+  // A second call adds nothing twice.
+  await importPages(root, { source: 'https://old.example', rules: [{ match: '*', layout: 'article' }] }, deps({
+    listPaths: async () => ({ origin: 'https://old.example', sitemap: true, paths: ['/crap/werkstatt'] }),
+  }))
+  assert.equal(readYaml<unknown[]>(path.join(root, 'content', 'redirects.yml'), []).length, 5)
+  // Removing pages takes out the redirects that led to them.
+  const tools = toolsFor('edit', root)
+  assert.match(String(await tools.delete_pages.execute!({ slugs: ['crap-werkstatt'] }, { toolCallId: 'x', messages: [] as never[] })), /Took out 1 redirect that led to these pages/)
+  assert.equal(readYaml<{ from: string }[]>(path.join(root, 'content', 'redirects.yml'), []).some((item) => item.from === '/crap/werkstatt/'), false)
+})
+
+test('a page with no text in a required language is written and listed as untranslated, not refused', async () => {
+  const root = site()
+  const config = path.join(root, 'design', 'site.yml')
+  fs.writeFileSync(config, fs.readFileSync(config, 'utf8').replace('optional: true', 'optional: false'))
+  const text = await importPages(root, { source: 'https://old.example', rules: [{ match: '*', layout: 'article' }] }, deps({
+    listPaths: async () => ({ origin: 'https://old.example', sitemap: true, paths: ['/ueber-uns', '/en/ueber-uns', '/kontakt-neu'] }),
+    readPage: async (url) => pages[new URL(url).pathname] ?? { title: 'Kontakt', markdown: 'Schreib uns.', date: '' },
+  }))
+  const page = readPage(root, 'kontakt-neu')!
+  assert.deepEqual(page.title, { de: 'Kontakt' })
+  assert.match(text, /Written without en, because the source has no text in it: 1 page, for example kontakt-neu\. They block publishing until they are translated or en is made optional/)
+  const record = readYaml<{ untranslated?: Record<string, string[]> }>(recordPath(root), {})
+  assert.deepEqual(record.untranslated, { 'kontakt-neu': ['en'] })
+  assert.deepEqual(readPage(root, 'ueber-uns')!.title, { de: 'Über uns', en: 'About us' })
+})
+
+test('a page with a frame keeps a link in its place, and the result lists it', async () => {
+  const root = site()
+  const text = await importPages(root, { source: 'https://old.example', rules: [{ match: '*', layout: 'article' }] }, deps({
+    listPaths: async () => ({ origin: 'https://old.example', sitemap: true, paths: ['/hoffest'] }),
+    readPage: async () => ({
+      title: 'Hoffest',
+      markdown: 'Unser Fest.\n\n[Hoffest (youtube.com)](https://www.youtube.com/watch?v=abc)',
+      date: '',
+      embeds: [{ url: 'https://www.youtube.com/watch?v=abc', title: 'Hoffest', host: 'youtube.com' }],
+    }),
+  }))
+  assert.match((readPage(root, 'hoffest')!.slots.body as Record<string, string>).de, /\[Hoffest \(youtube\.com\)\]\(https:\/\/www\.youtube\.com\/watch\?v=abc\)/)
+  assert.match(text, /1 page shows something in a frame \(a video, a map, a booking calendar\) that has no text to import; a link to it stands in its place: \/hoffest \(youtube\.com\)/)
+})
+
+test('pages removed at once take the pictures only they showed with them', async () => {
+  const root = site()
+  const { storePicture } = await import('./pictures')
+  await importPages(root, { source: 'https://old.example', rules: [{ match: '*', layout: 'article' }] }, deps({
+    listPaths: async () => ({ origin: 'https://old.example', sitemap: true, paths: ['/events/a', '/events/b', '/bleibt'] }),
+    readPage: async (url) => {
+      const address = new URL(url).pathname
+      const own = `![x](https://old.example/up${address.replace(/\//g, '-')}.png)`
+      return { title: address, markdown: `${own}\n\n![geteilt](https://old.example/up/geteilt.png)`, date: '' }
+    },
+    fetchPicture: async (url) => ({ url, body: new Uint8Array([...PNG, url.length, url.charCodeAt(url.length - 5)]) }),
+  }))
+  storePicture(root, { bytes: new Uint8Array([...PNG, 7, 7, 7]), filename: 'logo', tags: [] })
+  fs.writeFileSync(path.join(root, 'design', 'site.yml'), `${fs.readFileSync(path.join(root, 'design', 'site.yml'), 'utf8')}\nassets:\n  logo: /media/logo.png\n`)
+  const before = fs.readdirSync(path.join(root, 'media')).filter((file) => file.endsWith('.png')).sort()
+  assert.deepEqual(before, ['-bleibt.png', '-events-a.png', '-events-b.png', 'geteilt.png', 'logo.png'].map((file) => file.replace(/^-/, 'up-')).sort())
+  const tools = toolsFor('edit', root)
+  const result = String(await tools.delete_pages.execute!({ source_prefix: '/events/*' }, { toolCallId: 'x', messages: [] as never[] }))
+  assert.match(result, /Removed 2 pages/)
+  assert.match(result, /Discarded 2 pictures that only these pages showed/)
+  assert.deepEqual(fs.readdirSync(path.join(root, 'media')).filter((file) => file.endsWith('.png')).sort(), ['geteilt.png', 'logo.png', 'up-bleibt.png'])
 })
 
 test('a picture name written with percent codes is read as the word it spells', async () => {

@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { initSite } from '@schlor/generator'
 import { wrapLanguageModel, type LanguageModel } from 'ai'
-import { formatEval, runScenario, type Check, type EvalResult, type Prices, type Routing } from '../lib/eval'
+import { formatEval, runScenario, type Check, type EvalResult, type Prices } from '../lib/eval'
 import { claimsDone } from './schlor-checks'
 import type { SchlorScenario } from './schlor-scenarios'
 
@@ -78,20 +78,19 @@ export async function startingState(scenario: SchlorScenario): Promise<Check[]> 
 const sum = (calls: ModelCall[], key: keyof Omit<ModelCall, 'tools'>) => calls.reduce((total, call) => total + call[key], 0)
 
 /**
- * Run a scenario. `makeModel` gives the model for a request plan (the eval's routing); every model it makes records
- * into the run. An API error ends the run as a failed check, with the tokens spent so far.
+ * Run a scenario. `makeModel` gives the model, which records every call into the run. An API error ends the run as a failed check, with the tokens spent so far.
  */
 export async function runSchlorScenario(
   scenario: SchlorScenario,
-  options: { modelName: string; makeModel: (calls: ModelCall[]) => { model: LanguageModel; routing?: Routing }; prices?: Prices; vision?: boolean },
+  options: { modelName: string; makeModel: (calls: ModelCall[]) => LanguageModel; prices?: Prices; vision?: boolean; baseURL?: string },
 ): Promise<SchlorRun> {
   const calls: ModelCall[] = []
-  const { model, routing } = options.makeModel(calls)
+  const model = options.makeModel(calls)
   const root = fs.mkdtempSync(path.join(os.tmpdir(), `schlor-eval-${scenario.id}-`))
   const costOf = (input: number, cached: number, output: number) =>
     options.prices ? ((input - cached) * options.prices.input + cached * options.prices.cachedInput + output * options.prices.output) / 1_000_000 : undefined
   try {
-    const result = await runScenario(model, scenario, { modelName: options.modelName, root, prices: options.prices, vision: options.vision, routing })
+    const result = await runScenario(model, scenario, { modelName: options.modelName, root, prices: options.prices, vision: options.vision, baseURL: options.baseURL })
     const checks = [...result.checks, ...(await measured(scenario, root))]
     const passed = checks.every((check) => check.ok)
     const claimed = claimsDone(result.finalText)
@@ -106,13 +105,13 @@ export async function runSchlorScenario(
     return {
       scenario: scenario.id,
       model: options.modelName,
-      turnPlans: [],
       seconds: 0,
       turns: scenario.turns.length,
       steps: calls.length,
       toolCalls: calls.reduce((total, call) => total + call.tools.length, 0),
       toolFailures: 0,
       failures: [],
+      limitations: [],
       inputTokens: input,
       cachedInputTokens: cached,
       outputTokens: output,

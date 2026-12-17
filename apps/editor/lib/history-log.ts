@@ -190,3 +190,35 @@ export function undoChange(root: string, revision: string, author: GitAuthor): H
   if (!result.undone) return { ok: false, error: result.error }
   return { ok: true, revision: git(root, ['rev-parse', 'draft']).trim() }
 }
+
+export type OthersChange = { author: string; date: string; subject: string; files: string[] }
+
+/**
+ * The last changes of the draft that other people made, newest first: who, the sentence that names the change, and
+ * the files it touched. The agent reads them so it does not undo a colleague's work by accident.
+ */
+export function othersChanges(root: string, email: string, limit = 10): OthersChange[] {
+  const own = email.trim().toLowerCase()
+  return listHistory(root, 0, 60)
+    .entries.filter((entry) => entry.kind !== 'initial' && entry.authorEmail.trim().toLowerCase() !== own)
+    .slice(0, limit)
+    .map((entry) => ({
+      author: entry.author,
+      date: entry.date,
+      subject: entry.subject,
+      files: git(root, ['diff-tree', '--no-commit-id', '--name-only', '--no-renames', '-r', '--root', entry.revision])
+        .split('\n')
+        .filter(Boolean),
+    }))
+}
+
+const SHOWN_FILES = 4
+
+export function formatOthersChanges(changes: OthersChange[]): string {
+  return changes
+    .map((change) => {
+      const files = change.files.slice(0, SHOWN_FILES).join(', ') + (change.files.length > SHOWN_FILES ? ` and ${change.files.length - SHOWN_FILES} more` : '')
+      return `- ${change.date.slice(0, 16).replace('T', ' ')}, ${change.author}: ${change.subject}${files ? ` (${files})` : ''}`
+    })
+    .join('\n')
+}

@@ -44,6 +44,9 @@ importers:
       '@schlor/generator':
         specifier: workspace:*
         version: link:../../packages/generator
+      '@schlor/importer':
+        specifier: workspace:*
+        version: link:../../packages/importer
       ai:
         specifier: ^5.0.80
         version: 5.0.271(zod@4.6.5)

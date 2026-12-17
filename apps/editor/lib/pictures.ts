@@ -348,6 +348,81 @@ function writeCatalog(root: string, entries: CatalogEntry[]): void {
   writeYaml(catalogPath(root), kept)
 }
 
+/** The fingerprint of a picture's bytes, so the same picture under two addresses is found. */
+export function pictureHash(bytes: Uint8Array): string {
+  return crypto.createHash('sha256').update(bytes).digest('hex')
+}
+
+/** Every picture of the site by the fingerprint of its bytes. */
+export function picturesByHash(root: string): Map<string, string> {
+  const found = new Map<string, string>()
+  for (const file of pictureFiles(root)) {
+    const hash = pictureHash(fs.readFileSync(path.join(mediaDir(root), file)))
+    if (!found.has(hash)) found.set(hash, `/media/${file}`)
+  }
+  return found
+}
+
+/** The widest a picture taken from another site is kept: the size a page shows large, not the camera's. */
+export const IMPORTED_WIDTH = 2048
+
+/**
+ * A JPEG, PNG or WebP wider than `width` made that wide, in the same format. A picture that cannot be read
+ * (or a GIF or an SVG) stays as it is: storing it decides whether it can be kept.
+ */
+export async function limitPictureWidth(bytes: Uint8Array, width = IMPORTED_WIDTH): Promise<Uint8Array> {
+  const kind = detectPicture(bytes)
+  if (kind !== 'jpeg' && kind !== 'png' && kind !== 'webp') return bytes
+  try {
+    if ((await orientedWidth(bytes)) <= width) return bytes
+    const resized = sharp(bytes, { failOn: 'none' }).rotate().resize({ width, withoutEnlargement: true })
+    const out = kind === 'jpeg' ? resized.jpeg({ quality: 85, mozjpeg: true }) : kind === 'png' ? resized.png({ compressionLevel: 9 }) : resized.webp({ quality: 85 })
+    return new Uint8Array(await out.toBuffer())
+  } catch {
+    return bytes
+  }
+}
+
+/** Where a picture is used: the content, the design (a site asset, a style) and the site's settings. */
+function pictureUseTexts(root: string): string[] {
+  const texts = contentTexts(root)
+  const design = path.join(root, 'design')
+  const walk = (dir: string) => {
+    if (!fs.existsSync(dir)) return
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) walk(full)
+      else if (entry.isFile() && /\.(md|ya?ml|njk|html|css|js|json)$/i.test(entry.name)) texts.push(fs.readFileSync(full, 'utf8'))
+    }
+  }
+  walk(design)
+  return texts
+}
+
+/**
+ * Discard the pictures among `addresses` that nothing uses any more (no page, event, place, layout, style or site
+ * asset), and the originals they were made from when nothing else uses those either. Returns the files discarded.
+ */
+export function discardUnused(root: string, addresses: string[]): string[] {
+  const texts = pictureUseTexts(root)
+  const used = (file: string) => texts.some((text) => countAddress(text, `/media/${file}`) > 0)
+  const catalog = readCatalog(root)
+  const files = new Set(pictureFiles(root))
+  const queue = [...new Set(addresses.map(picturePath))].filter((file) => files.has(file))
+  const gone: string[] = []
+  while (queue.length > 0) {
+    const file = queue.shift() as string
+    if (gone.includes(file) || used(file)) continue
+    // A copy made from this picture that is still kept keeps its original too.
+    if (catalog.some((entry) => entry.source === file && !gone.includes(entry.file) && files.has(entry.file))) continue
+    discardPicture(root, file)
+    gone.push(file)
+    const source = catalog.find((entry) => entry.file === file)?.source
+    if (source && files.has(source)) queue.push(source)
+  }
+  return gone
+}
+
 /** The picture in the site that was taken from this web address, if there is one. */
 export function pictureByOrigin(root: string, url: string): string | null {
   for (const entry of readCatalog(root)) {
@@ -504,7 +579,8 @@ function contentTexts(root: string): string[] {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name)
       if (entry.isDirectory()) walk(full)
-      else if (entry.isFile() && /\.(md|ya?ml)$/i.test(entry.name)) texts.push(fs.readFileSync(full, 'utf8'))
+      // The record of an import names the pictures it saved; that is not a use of them.
+      else if (entry.isFile() && /\.(md|ya?ml)$/i.test(entry.name) && full !== path.join(content, 'sources.yml')) texts.push(fs.readFileSync(full, 'utf8'))
     }
   }
   walk(content)

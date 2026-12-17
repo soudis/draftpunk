@@ -2,7 +2,6 @@ import fs from 'node:fs'
 import { closeBrowser } from '../lib/browser'
 import { modelSupportsVision } from '../lib/model-catalog'
 import { modelFor } from '../lib/provider'
-import type { RequestPlan } from '../lib/routing'
 import { formatRun, recording, runSchlorScenario, startingState, type SchlorRun } from '../evals/schlor-run'
 import { schlorScenarios } from '../evals/schlor-scenarios'
 
@@ -10,7 +9,8 @@ import { schlorScenarios } from '../evals/schlor-scenarios'
 // agent; then checks are measured in Chrome. BROWSER_PATH (or BROWSER_URL) must point at a Chrome, for the checks and
 // for the agent's previews. The key comes from LLM_API_KEY.
 // pnpm --filter @schlor/editor eval:schlor -- [--scenario id|all] [--network] [--out runs.jsonl]
-//   [--base-url URL] [--model NAME] [--thinking auto|off|default] [--price 0.15,0.003,0.6]   (USD per million tokens: input, cached input, output)
+//   [--base-url URL] [--model NAME] [--price 0.15,0.003,0.6]   (USD per million tokens: input, cached input, output)
+// Every turn goes to the model with thinking on, as in the editor (ADR 0026).
 // --no-agent measures each scenario's starting state without a model; every scenario should fail there.
 
 function option(name: string): string | undefined {
@@ -48,9 +48,6 @@ async function main() {
   }
   const price = option('price')?.split(',').map(Number)
   const prices = price && price.length === 3 && price.every(Number.isFinite) ? { input: price[0], cachedInput: price[1], output: price[2] } : undefined
-  const thinking = option('thinking') ?? process.env.LLM_THINKING
-  // The same settings and routing as scripts/eval.ts, with no second model.
-  const settings = { baseURL, apiKey, model: modelName, contentModel: '', thinking: (thinking === 'off' || thinking === 'default' ? thinking : 'auto') as 'auto' | 'off' | 'default' }
   const out = option('out')
   const runs: SchlorRun[] = []
   for (const scenario of chosen) {
@@ -59,10 +56,8 @@ async function main() {
       modelName,
       prices,
       vision: modelSupportsVision(baseURL, modelName, process.env.LLM_VISION),
-      makeModel: (calls) => {
-        const make = (plan: RequestPlan) => recording(modelFor(settings, plan), calls)
-        return { model: make({ task: 'design', model: modelName, thinking: 'default' }), routing: { settings, modelFor: make } }
-      },
+      baseURL,
+      makeModel: (calls) => recording(modelFor({ baseURL, apiKey }, { model: modelName, thinking: 'on' }), calls),
     })
     runs.push(run)
     if (out) fs.appendFileSync(out, `${JSON.stringify(run)}\n`)

@@ -205,7 +205,7 @@ test('a run measures the site in Chrome, and a reply that says done while a chec
   process.env.BROWSER_PATH = CHROME
   process.env.BROWSER_NO_SANDBOX = '1'
   try {
-    const make = (replies: Reply[]) => (calls: ModelCall[]) => ({ model: recording(scripted(replies), calls) })
+    const make = (replies: Reply[]) => (calls: ModelCall[]) => recording(scripted(replies), calls)
     const done = await runSchlorScenario(exactColor, { modelName: 'script', prices: { input: 1, cachedInput: 0.1, output: 2 }, makeModel: make([{ calls: [tokenFix] }, { text: 'Die Primärfarbe ist jetzt #d65050, und die Leiste trägt sie ohne Abtönung.' }]) })
     assert.deepEqual(done.checks.filter((check) => !check.ok), [])
     assert.equal(done.passed, true)

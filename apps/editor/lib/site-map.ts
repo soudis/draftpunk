@@ -49,7 +49,10 @@ function pathsOf(urls: string[], base: URL): string[] {
   return [...paths].sort()
 }
 
-/** Pages grouped by their first part when there are many, so the list stays short. */
+/**
+ * Pages grouped by their first part when there are many, so the list stays short. A list that is still too long
+ * is cut, and the last line says how many pages it leaves out: a list that ends without saying so reads as complete.
+ */
 export function summarizePaths(paths: string[], limit = 60): string[] {
   if (paths.length <= limit) return paths
   const groups = new Map<string, string[]>()
@@ -57,12 +60,42 @@ export function summarizePaths(paths: string[], limit = 60): string[] {
     const first = `/${path.split('/')[1] ?? ''}`
     groups.set(first, [...(groups.get(first) ?? []), path])
   }
-  const lines: string[] = []
+  const lines: { text: string; pages: number }[] = []
   for (const [first, members] of [...groups.entries()].sort((a, b) => b[1].length - a[1].length)) {
-    if (members.length > 8) lines.push(`${first}/… (${members.length} pages, for example ${members.slice(0, 2).join(', ')})`)
-    else lines.push(...members)
+    if (members.length > 8) lines.push({ text: `${first}/… (${members.length} pages, for example ${members.slice(0, 2).join(', ')})`, pages: members.length })
+    else lines.push(...members.map((member) => ({ text: member, pages: 1 })))
   }
-  return lines.slice(0, limit)
+  if (lines.length <= limit) return lines.map((line) => line.text)
+  const shown = lines.slice(0, limit - 1)
+  const left = paths.length - shown.reduce((sum, line) => sum + line.pages, 0)
+  return [...shown.map((line) => line.text), `… and ${left} more page${left === 1 ? '' : 's'}`]
+}
+
+/** The pages of one sitemap of a site, such as its posts, its pages or its events. */
+export type SitemapGroup = { sitemap: string; paths: string[] }
+
+/** The name a sitemap goes by in a list: post-sitemap.xml, page-sitemap.xml, sitemap.xml. */
+export function sitemapName(address: string): string {
+  try {
+    return new URL(address).pathname.split('/').filter(Boolean).pop() || address
+  } catch {
+    return address
+  }
+}
+
+/**
+ * The pages a site's sitemaps list, one group per sitemap with how many pages it has, so posts that sit at the
+ * root of a site are seen as the posts they are. A group's list is cut, and says how many it leaves out.
+ */
+export function summarizeGroups(groups: SitemapGroup[], limit = 80): string[] {
+  const total = new Set(groups.flatMap((group) => group.paths)).size
+  if (groups.length <= 1) return [`Sitemap lists ${total} pages:`, ...summarizePaths(groups[0]?.paths ?? [], limit).map((path) => `- ${path}`)]
+  const lines = [`Sitemap lists ${total} pages in ${groups.length} sitemaps: ${groups.map((group) => `${group.sitemap} ${group.paths.length}`).join(', ')}.`]
+  const each = Math.max(8, Math.floor(limit / groups.length))
+  for (const group of groups) {
+    lines.push('', `${group.sitemap} (${group.paths.length} pages):`, ...summarizePaths(group.paths, each).map((path) => `- ${path}`))
+  }
+  return lines
 }
 
 const REDIRECTS = [301, 302, 303, 307, 308]
@@ -90,22 +123,31 @@ async function text(fetchPage: FetchPage, url: string, accept: string): Promise<
   return (await page(fetchPage, url, accept))?.body ?? null
 }
 
-/** The pages a sitemap lists, found through robots.txt or /sitemap.xml. */
-async function sitemapPaths(url: URL, fetchPage: FetchPage): Promise<string[]> {
+/** The pages each sitemap lists, found through robots.txt or /sitemap.xml. An index of sitemaps is followed to each of them. */
+export async function sitemapGroups(url: URL, fetchPage: FetchPage): Promise<SitemapGroup[]> {
   const robots = (await text(fetchPage, `${url.origin}/robots.txt`, 'text/plain,*/*;q=0.1')) ?? ''
   const declared = [...robots.matchAll(/^\s*sitemap:\s*(\S+)/gim)].map((match) => match[1])
   const roots = declared.length > 0 ? declared : [`${url.origin}/sitemap.xml`]
-  const found: string[] = []
+  const groups: SitemapGroup[] = []
   const queue = roots.slice(0, 3)
-  for (let step = 0; step < 6 && queue.length > 0; step += 1) {
+  const seen = new Set<string>()
+  // A WordPress site has a sitemap each for posts, pages, events, places, categories and tags: all of them are read.
+  for (let step = 0; step < 24 && queue.length > 0; step += 1) {
     const next = queue.shift() as string
+    if (seen.has(next)) continue
+    seen.add(next)
     const xml = await text(fetchPage, next, 'application/xml,text/xml,*/*;q=0.1')
     if (!xml) continue
     const parsed = parseSitemap(xml)
-    found.push(...parsed.pages)
-    queue.push(...parsed.sitemaps.slice(0, 3))
+    const paths = pathsOf(parsed.pages, url)
+    if (paths.length > 0) groups.push({ sitemap: sitemapName(next), paths })
+    queue.push(...parsed.sitemaps.slice(0, 20))
   }
-  return pathsOf(found, url)
+  return groups
+}
+
+async function sitemapPaths(url: URL, fetchPage: FetchPage): Promise<string[]> {
+  return [...new Set((await sitemapGroups(url, fetchPage)).flatMap((group) => group.paths))].sort()
 }
 
 function siteUrl(input: string): URL {
@@ -131,7 +173,7 @@ export async function siteMap(input: string, fetchPage: FetchPage = safeFetch): 
   const links = internalLinks(first.body, url.href)
   const lines = [`Links on ${url.href} to the same site (${links.length}):`, ...links.slice(0, 60).map((link) => `- ${link.path}${link.label ? ` — ${link.label}` : ''}`)]
   if (links.length > 60) lines.push(`… and ${links.length - 60} more.`)
-  const paths = await sitemapPaths(url, fetchPage)
-  lines.push('', paths.length === 0 ? 'No sitemap was found.' : `Sitemap lists ${paths.length} pages:`, ...summarizePaths(paths).map((path) => `- ${path}`))
+  const groups = await sitemapGroups(url, fetchPage)
+  lines.push('', ...(groups.length === 0 ? ['No sitemap was found.'] : summarizeGroups(groups)))
   return lines.join('\n')
 }
