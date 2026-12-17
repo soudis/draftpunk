@@ -9,7 +9,9 @@ import { needsReasoningPassBack, outputLimit } from '@/lib/thinking'
 import { sessionFromRequest } from '@/lib/session'
 import { chatDatabasePath, siteRoot } from '@/lib/site'
 import { setupAccepted } from '@schlor/generator'
-import { agentRun } from '@/lib/agent'
+import { agentRun, STEP_LIMIT } from '@/lib/agent'
+import { summaryTransform } from '@/lib/turn-summary'
+import { parseEditorLanguage } from '@/lib/ui-text'
 import { withoutEmptyReplies } from '@/lib/history'
 import { parseMode } from '@/lib/mode'
 import { nameFromFirstInput } from '@/lib/chat-name'
@@ -32,7 +34,7 @@ export async function POST(request: Request) {
   if (!modelSettings.apiKey) {
     return new Response('LLM_API_KEY is not set', { status: 400 })
   }
-  const posted = (await request.json()) as { messages: UIMessage[]; mode?: string; sessionId?: string }
+  const posted = (await request.json()) as { messages: UIMessage[]; mode?: string; sessionId?: string; language?: string }
   // A request that failed leaves an empty reply in the chat; it is neither sent again nor stored.
   const body = { ...posted, messages: withoutEmptyReplies(posted.messages) }
   const mode = parseMode(body.mode)
@@ -71,6 +73,8 @@ export async function POST(request: Request) {
     }),
     messages: await convertToModelMessages(body.messages),
     abortSignal: request.signal,
+    // A turn that hits the step cap or stops early ends with a summary from the tool log, never an empty reply.
+    experimental_transform: summaryTransform({ stepLimit: STEP_LIMIT, language: parseEditorLanguage(body.language) }),
     onStepFinish: (finished) => {
       try {
         recordStep(editorDatabase(), {

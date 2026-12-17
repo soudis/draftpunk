@@ -9,6 +9,17 @@ import { toolsFor } from './tools'
 import { createVerifier } from './verify'
 
 export const STEP_LIMIT = 40
+/** From this step on, the model is told how many steps are left, so it ends with a change it checked and a reply. */
+export const STEP_WARNING = 30
+
+/** The note the model gets from step 30: the steps left, and what to do with them. */
+export function stepWarning(stepNumber: number): ModelMessage {
+  const left = STEP_LIMIT - stepNumber
+  return {
+    role: 'user',
+    content: `[draftpunk: this is step ${stepNumber + 1} of at most ${STEP_LIMIT} in this reply; ${left} ${left === 1 ? 'is' : 'are'} left. Start nothing new. Finish the change you are on, check it, and write your reply: what changed, what you checked, and what is still open. The person can ask you to continue in the next message.]`,
+  }
+}
 
 type ToolCallInput = { type: 'tool-call'; toolCallId: string; toolName: string; input: string; providerExecuted?: boolean }
 
@@ -134,7 +145,11 @@ export function agentRun(
     stopWhen: stepCountIs(STEP_LIMIT),
     maxOutputTokens: options.maxOutputTokens,
     prepareStep: ({ stepNumber, messages }) => ({
-      messages: attachScreenshots(pruneHistory(messages, undefined, { keepReasoning: options.keepReasoning }), screenshots),
+      messages: [
+        ...attachScreenshots(pruneHistory(messages, undefined, { keepReasoning: options.keepReasoning }), screenshots),
+        // At the end, so the part of the prompt that is cached stays as it was.
+        ...(stepNumber >= STEP_WARNING ? [stepWarning(stepNumber)] : []),
+      ],
       ...(stepNumber >= STEP_LIMIT - 1 ? { toolChoice: 'none' as const } : {}),
     }),
     experimental_repairToolCall: async ({ toolCall, error }) => {
