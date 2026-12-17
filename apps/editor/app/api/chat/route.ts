@@ -6,6 +6,7 @@ import { chatErrorText } from '@/lib/api-error'
 import { modelFor, quietModelFor } from '@/lib/provider'
 import { classifyRequest, planRequest } from '@/lib/routing'
 import { modelSupportsVision } from '@/lib/model-catalog'
+import { pointedMessages } from '@/lib/pointing'
 import { needsReasoningPassBack, outputLimit } from '@/lib/thinking'
 import { sessionFromRequest } from '@/lib/session'
 import { chatDatabasePath, siteRoot } from '@/lib/site'
@@ -52,10 +53,11 @@ export async function POST(request: Request) {
   const root = siteRoot()
   const plan = planRequest(modelSettings, classifyRequest(body.messages, mode))
   let step = 0
+  const vision = modelSupportsVision(modelSettings.baseURL, plan.model, process.env.LLM_VISION)
   const result = streamText({
     model: modelFor(modelSettings, plan),
     ...agentRun(mode, root, {
-      vision: modelSupportsVision(modelSettings.baseURL, plan.model, process.env.LLM_VISION),
+      vision,
       cacheDir: path.join(path.dirname(chatDatabasePath()), 'web-cache'),
       keepReasoning: needsReasoningPassBack(modelSettings.baseURL) && plan.thinking === 'default',
       maxOutputTokens: outputLimit(modelSettings.baseURL),
@@ -69,7 +71,7 @@ export async function POST(request: Request) {
         }
       },
     }),
-    messages: await convertToModelMessages(body.messages),
+    messages: await convertToModelMessages(pointedMessages(body.messages, { vision })),
     abortSignal: request.signal,
     onStepFinish: (finished) => {
       try {

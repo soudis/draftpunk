@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import nunjucks from 'nunjucks'
+import { addressPage, templateEnvironment } from './addresses'
 import { type EventDoc, type Lang, type PlaceDoc, readYaml, renderContent } from './content'
 import { buildMonths, toIcal, weekdayLabels, type CalendarEvent } from './calendar'
 import {
@@ -78,7 +79,7 @@ function generateInto(root: string, outDir: string, hints: boolean): GenerateRes
   const designDir = path.join(root, 'design')
   upgradeDesign(root)
   const site = readSiteConfig(root)
-  const env = nunjucks.configure([designDir], { autoescape: true, noCache: true, throwOnUndefined: false })
+  const env = templateEnvironment(designDir, hints)
   env.addGlobal('assets', site.assets)
   env.addFilter('plain', (value: unknown) => (typeof value === 'string' ? plainContent(value) : value))
   env.addFilter('formatDay', (iso: string, lang: Lang) => {
@@ -723,7 +724,7 @@ function writeHtml(outDir: string, urlPath: string, html: string, hints: boolean
   const rel = urlPath.endsWith('/') ? `${urlPath}index.html` : urlPath
   const file = path.join(outDir, rel)
   fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(file, post(hints ? revealContentHints(html) : html))
+  fs.writeFileSync(file, post(hints ? addressPage(revealContentHints(html)) : html))
 }
 
 function copyMedia(from: string, to: string): void {

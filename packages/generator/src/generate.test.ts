@@ -34,6 +34,7 @@ import {
 import sharp from 'sharp'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
 import { checkSite } from './check-site'
+import { withoutAddresses } from './addresses'
 import { upgradeAdvice } from './upgrade'
 import { scopeLayoutCss } from './layouts'
 import { hasTransparency } from './baseline'
@@ -146,7 +147,7 @@ test('a layout the agent writes is checked, rendered, scoped and listed in the c
   const result = generate(root)
   const page = fs.readFileSync(path.join(result.outDir, 'notiz', 'index.html'), 'utf8')
   assert.match(page, /<body[^>]*data-layout="note"/)
-  assert.match(page, /<p class="badge">[^]*Neu/)
+  assert.match(withoutAddresses(page), /<p class="badge">[^]*Neu/)
   assert.match(page, /<strong>Satz<\/strong>/)
   const css = fs.readFileSync(path.join(result.outDir, 'assets', 'styles.css'), 'utf8')
   assert.match(css, /body\[data-layout=["']note["']\][^{]*\.badge|\[data-layout=["']note["']\]/)
@@ -712,7 +713,7 @@ test('the search index holds pages, posts and events in each language, and the s
   assert.match(search, /data-index="\/search-index\.de\.json"/)
   assert.match(fs.readFileSync(path.join(result.outDir, 'en', 'suche', 'index.html'), 'utf8'), /data-index="\/search-index\.en\.json"/)
   const home = fs.readFileSync(path.join(result.outDir, 'index.html'), 'utf8')
-  assert.match(home, /<form class="site-search[^"]*" role="search" action="\/suche\/" method="get">/)
+  assert.match(withoutAddresses(home), /<form class="site-search[^"]*" role="search" action="\/suche\/" method="get">/)
   assert.equal(home.includes('noindex'), false)
   fs.writeFileSync(path.join(root, 'design', 'site.yml'), `${fs.readFileSync(path.join(root, 'design', 'site.yml'), 'utf8')}\nurl: https://haus.example\n`)
   const sitemap = fs.readFileSync(path.join(generate(root).outDir, 'sitemap.xml'), 'utf8')
@@ -760,7 +761,7 @@ test('the starter shows the dates of an event as people read them, in a time ele
     ['slug: fest', 'title:', '  de: Fest', '  en: Party', 'body:', '  de: Kommt.', '  en: Come.', 'place: hof', 'categories: []', 'dates:', '  - start: 2031-07-05T16:00:00.000Z', '    end: 2031-07-05T22:00:00.000Z'].join('\n'),
   )
   const page = fs.readFileSync(path.join(generate(root).outDir, 'events', 'fest', 'index.html'), 'utf8')
-  assert.match(page, /<time datetime="2031-07-05T16:00:00\.000Z">5\. Juli 2031, 18:00<\/time> – <time datetime="2031-07-05T22:00:00\.000Z">/)
+  assert.match(withoutAddresses(page), /<time datetime="2031-07-05T16:00:00\.000Z">5\. Juli 2031, 18:00<\/time> – <time datetime="2031-07-05T22:00:00\.000Z">/)
   assert.equal(page.includes('>2031-07-05T16:00:00.000Z<'), false)
 })
 
