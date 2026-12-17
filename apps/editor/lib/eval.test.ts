@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import test from 'node:test'
 import { MockLanguageModelV2 } from 'ai/test'
 import { scenarios } from '../evals/scenarios'
@@ -95,4 +98,10 @@ test('a failed tool call is counted with its message, and a design change fails 
   assert.ok(failed.includes('no design file changed'))
   assert.ok(failed.includes('the new number is on the German page'))
   assert.match(formatEval([result]), /✖ no design file changed/)
+})
+
+test('the site is built before the first turn, so the first look sees it', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-built-'))
+  await runScenario(scripted([{ text: 'Nichts zu tun.' }]), contentOnly, { modelName: 'script', root })
+  assert.ok(fs.existsSync(path.join(root, 'dist', 'index.html')))
 })
