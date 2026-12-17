@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { formatCatalog, layoutCatalog, pagesByLayout, readSiteConfig, readTokens, tokenSummary } from '@schlor/generator'
+import { formatBehaviors, formatCatalog, formatSectionCatalog, layoutCatalog, pagesByLayout, readSiteConfig, readTokens, sectionCatalog, tokenSummary } from '@schlor/generator'
 import { listReferences } from './references'
 import { readRules } from './rules'
 import type { EditorMode } from './mode'
@@ -22,6 +22,7 @@ const EDIT_RULES = `You edit a housing project's website with tools. You may cha
 - Before you write a layout, call list_layouts. Reuse a layout whose slots fit. When one is close, fork_layout it and change the copy with write_layout. Write a new one when none fits. Name a layout for the kind of page it serves, and give it a purpose line that says so: other pages will be matched against it.
 - A change to a layout restyles every page that uses it. When one page needs a different look and others share the layout, fork it for that page.
 - To put a page on another layout, read_page, then write_page with the new layout, the slots that fit it, and null for the slots it does not have. Keep the sentences.
+- Markup or a script that two layouts need is shared, never copied: a part of a page (cards, a call to action band) becomes a section (write_section) that each layout declares as a slot "section<name>" and shows with {{ section('name', slots.x) }}; a lightbox, slideshow, reveal on scroll or shrinking header is a behavior, switched on with data-behavior="name" in the markup. A copy of a script another template holds is refused.
 - To drop a layout, replace_layout moves its pages. delete_layout removes an unused one. The event, calendar, and archive layouts are generated: change their template with write_design (layouts/event/template.njk) and never remove them.
 - Pictures go in image slots. Call fit_picture for a picture on a page you are writing, then use the address it returns. The generator makes the smaller copies a browser needs and writes the srcset, so a picture is never sent at its full size.
 - To change a picture, call look_at_picture first and read its grid: the numbers on the edges are percent of the whole picture, so you name a place without counting pixels. Then call edit_picture with a list of steps (crop, resize, trim, make_transparent, mask, rotate, adjust and more) and look at the result. Never guess a crop. For an SVG, svg_outline lists its elements with numbers, svg_extract takes parts of it into a new SVG, and svg_edit changes colours or removes parts. write_svg saves an SVG you draw yourself: icons, dividers, patterns, flat shapes, with a viewBox, without text and without any outside address. trace_picture turns a logo, icon or drawing into a sharp SVG (silhouette: one colour; colors: up to six flat colours); look at the result and trace again with another threshold or despeckle if it is rough. render_graphic (when it is listed) makes a share card, banner or words over a picture from HTML and CSS, with the site fonts and the token colours as variables; check that the text fits. Every result is a new picture and the original stays. Put it where the person asked and say what you made.
@@ -89,6 +90,7 @@ export type PromptFeatures = { browser?: boolean; vision?: boolean }
 export function systemPrompt(mode: EditorMode, root: string, now: Date = new Date(), features: PromptFeatures = {}): string {
   const brief = fs.readFileSync(path.join(root, 'design', 'brief.md'), 'utf8')
   const catalog = formatCatalog(layoutCatalog(path.join(root, 'design'), pagesByLayout(root)))
+  const shared = `\n\nSections, parts that layouts share:\n${formatSectionCatalog(sectionCatalog(path.join(root, 'design')))}\n\nBehaviors, scripts a template switches on:\n${formatBehaviors()}`
   const site = readSiteConfig(root)
   const languages = site.languages.map((language) => `${language.id}${language.optional ? ' (optional)' : ''}`).join(', ')
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: site.timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
@@ -106,5 +108,5 @@ export function systemPrompt(mode: EditorMode, root: string, now: Date = new Dat
   const ruleBlock = lasting.length > 0 ? `\n\nRules from the person, for the whole site:\n${lasting.map((rule) => `- ${rule}`).join('\n')}` : ''
   const references = listReferences(root)
   const saved = references.length > 0 ? `\n\nSaved references, sites to match:\n${references.map((item) => `- ${item.host}${item.note ? ` — ${item.note}` : ''}`).join('\n')}` : ''
-  return `${rules}\n\n# This site\nToday: ${today} (${site.timezone}).\nLanguages, first is the default: ${languages}.\n\nLayouts:\n${catalog}${tokenBlock}${ruleBlock}${saved}\n\nDesign brief:\n${brief}`
+  return `${rules}\n\n# This site\nToday: ${today} (${site.timezone}).\nLanguages, first is the default: ${languages}.\n\nLayouts:\n${catalog}${shared}${tokenBlock}${ruleBlock}${saved}\n\nDesign brief:\n${brief}`
 }

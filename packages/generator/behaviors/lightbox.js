@@ -35,10 +35,9 @@
 
   const captionOf = (opener) => {
     const figure = opener.closest('figure')
-    const caption = figure && figure.querySelector('figcaption')
-    if (caption && caption.textContent.trim()) return caption.textContent.trim()
-    const img = opener.querySelector('img')
-    return (img && img.getAttribute('alt')) || ''
+    const caption = figure?.querySelector('figcaption')
+    if (caption?.textContent.trim()) return caption.textContent.trim()
+    return opener.querySelector('img')?.getAttribute('alt') || ''
   }
 
   const openersIn = (root) => {
@@ -90,8 +89,7 @@
       current = (index + openers.length) % openers.length
       const opener = openers[current]
       img.src = sourceOf(opener)
-      const inner = opener.querySelector('img')
-      img.alt = (inner && inner.getAttribute('alt')) || ''
+      img.alt = opener.querySelector('img')?.getAttribute('alt') || ''
       const text = captionOf(opener)
       caption.textContent = text
       caption.hidden = !text
@@ -128,7 +126,7 @@
     })
     dialog.addEventListener('close', () => {
       img.removeAttribute('src')
-      if (returnTo && typeof returnTo.focus === 'function') returnTo.focus()
+      if (typeof returnTo?.focus === 'function') returnTo.focus()
     })
   }
 
