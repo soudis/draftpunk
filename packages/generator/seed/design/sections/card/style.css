@@ -1,0 +1,13 @@
+/* Scoped to the card: :scope is the card itself. */
+.card-picture {
+  display: block;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .card-picture img {
+    transition: scale 0.3s ease-out;
+  }
+  :scope:hover .card-picture img {
+    scale: 1.03;
+  }
+}

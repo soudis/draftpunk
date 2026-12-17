@@ -21,6 +21,7 @@ const SITE_WRITES = new Set([
   'discard_picture',
   'accept_setup',
   'import_pages',
+  'import_events',
   'copy_menu',
   'set_asset',
   'set_picture_alt',
@@ -45,6 +46,7 @@ export function savedChange(part: { type: string; toolName?: string; state?: str
   if (typeof part.output === 'string' && part.output.trim()) {
     const first = part.output.trim().split('\n')[0]
     if (name === 'import_pages') return first.startsWith('No page was imported') ? null : first
+    if (name === 'import_events') return first.startsWith('Imported') ? first : null
     if (name === 'describe_pictures') return first
     return part.output.trim()
   }

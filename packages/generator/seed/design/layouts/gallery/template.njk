@@ -9,7 +9,7 @@
 <section class="mx-auto max-w-content px-6 py-12">
   {% for group in slots.groups %}
   <h2 class="mt-10 font-serif text-2xl text-heading">{{ group.title }}</h2>
-  <ul class="mt-4 grid gap-4 md:grid-cols-3">
+  <ul class="mt-4 grid gap-4 md:grid-cols-3" data-behavior="lightbox" data-lightbox-close-label="{{ labels.close }}" data-lightbox-previous-label="{{ labels.previous }}" data-lightbox-next-label="{{ labels.next }}">
     {% for item in group.items %}
     <li class="border border-border p-3">
       {% if item.src %}<a href="{{ item.href or item.src }}"><img class="h-40 w-full object-cover" src="{{ item.src }}" alt="{{ item.label or '' }}"></a>{% endif %}

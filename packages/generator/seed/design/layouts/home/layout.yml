@@ -5,13 +5,5 @@ slots:
   body: markdown
   cards:
     type: list
-    of:
-      title: text
-      text: text
-      href: link
-      image: image
-  band:
-    title: text
-    text: text
-    label: text
-    href: link
+    of: section<card>
+  band: section<cta-band>

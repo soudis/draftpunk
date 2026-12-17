@@ -1,7 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
-import { layoutExists, listLayoutNames, listPageSlugs, pagesByLayout, pageUrl, readSiteConfig } from '@schlor/generator'
+import { layoutExists, listLayoutNames, listPageSlugs, pagesByLayout, pageUrl, readSiteConfig, sectionExists } from '@schlor/generator'
+import { sectionShownBy } from './section-tools'
 import { fail } from './tool-kit'
 import { pagesToCheck } from './verify'
 
@@ -32,6 +33,8 @@ const UNSEEN = new Set(['brief.md', 'rules.md'])
 export function defaultScope(target: string): Scope | null {
   const layout = /^layouts\/([a-z0-9-]+)\//.exec(target)
   if (layout) return { kind: 'layout', name: layout[1] }
+  const section = /^sections\/([a-z0-9-]+)\//.exec(target)
+  if (section) return { kind: 'section', name: section[1] }
   if (UNSEEN.has(target)) return null
   return { kind: 'site' }
 }
@@ -98,6 +101,16 @@ export function scopeReach(root: string, scope: Scope, target?: string): Reach {
       break
     }
     case 'section':
+      if (sectionExists(path.join(root, 'design'), name as string)) {
+        // A section of the design (design/sections/<name>/) reaches the pages of the layouts that show it.
+        const shown = sectionShownBy(path.join(root, 'design'), name as string)
+        if (shown.shell) reach = { scope, label: `section ${name} (in the shell, so every page)`, pages: sitePages(root), checked: pagesToCheck(root).slice(0, MAX_CHECKED) }
+        else if (shown.layouts.length > 0) reach = { scope, label: `section ${name} (in layouts ${shown.layouts.join(', ')})`, ...layoutPages(root, shown.layouts) }
+        else reach = { scope, label: `section ${name}`, pages: [], checked: [], note: 'No layout shows it yet, so no page is checked.' }
+        break
+      }
+    // A name that is not a section of the design: a part of the page found by its class or id, as a token is found.
+    // falls through
     case 'token': {
       const pattern =
         scope.kind === 'token'

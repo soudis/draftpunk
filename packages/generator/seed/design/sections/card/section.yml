@@ -1,0 +1,6 @@
+purpose: "A card that leads to another page: a picture, a title and a line of text, all linking to the page. For rows of cards on any layout."
+slots:
+  title: text
+  text: text
+  href: link
+  image: image

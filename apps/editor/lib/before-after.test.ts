@@ -152,6 +152,26 @@ test('in a browser: an edit that changes nothing visible, or whose done check fa
   }
 })
 
+test('in a browser: a section edit lists the pages of the layouts that show it and is compared before and after', { skip: CHROME ? false : 'no Chrome on this machine', timeout: 120_000 }, async () => {
+  process.env.BROWSER_PATH = CHROME
+  process.env.BROWSER_NO_SANDBOX = '1'
+  try {
+    const root = site()
+    const verifier = createVerifier()
+    const tools = designTools(root, { verifier })
+    const result = String(
+      await tools.edit_section.execute!({ name: 'card', part: 'style', find: '/* Scoped to the card: :scope is the card itself. */', replace: '/* The card. */' }, call),
+    )
+    assert.match(result, /Scope section card \(in layouts home\): reaches 1 page \(\/\)\. Checked: \/\./)
+    assert.match(result, /Before and after: nothing changed visibly on \/ at phone, at rest; \/ at desktop, at rest\./)
+    assert.equal(verifier.gate.latest?.unchanged, true)
+  } finally {
+    await closeBrowser()
+    delete process.env.BROWSER_PATH
+    delete process.env.BROWSER_NO_SANDBOX
+  }
+})
+
 test('in a browser: through the agent loop, a claim after an unseen change is held and the model is told what the harness saw', { skip: CHROME ? false : 'no Chrome on this machine', timeout: 120_000 }, async () => {
   process.env.BROWSER_PATH = CHROME
   process.env.BROWSER_NO_SANDBOX = '1'

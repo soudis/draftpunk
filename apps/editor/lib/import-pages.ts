@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { checkPage, listPageSlugs, pageUrl, readLayout, readPage, readSiteConfig, readYaml, writePage, writeYaml, type PageFile } from '@schlor/generator'
+import { checkPage, listPageSlugs, pageFilePath, pageUrl, readLayout, readPage, readSiteConfig, readYaml, writePage, writeYaml, type PageFile } from '@schlor/generator'
+import type { ImportNotes } from './import-coverage'
 import { limitPictureWidth, normalizeDescription, pictureHash, picturesByHash, stemFromFilename, storePicture } from './pictures'
 import type { Embed } from './site-text'
 import { fail } from './tool-kit'
@@ -55,9 +57,14 @@ export type ImportDeps = {
   knownPicture?(url: string): string | null
   /** How long a call may keep starting page reads. Default 75 seconds. */
   budgetMs?: number
+  /** The coverage report of the source site, given when nothing is left for this call's rules. */
+  coverage?(record: SourceRecord): Promise<string>
 }
 
-type SourceRecord = {
+/** A page that could not be read is tried once more in the next call, then left out. */
+export const READ_TRIES = 2
+
+export type SourceRecord = ImportNotes & {
   source: string
   pages: Record<string, string>
   pictures: Record<string, string>
@@ -88,7 +95,9 @@ function readRecord(root: string, origin: string): SourceRecord {
   const untranslated = Object.fromEntries(Object.entries(stored.untranslated ?? {}).filter(([slug]) => kept.has(slug)))
   // A picture that was discarded since is fetched again when a page asks for it.
   const pictures = Object.fromEntries(Object.entries(stored.pictures ?? {}).filter(([, address]) => typeof address === 'string' && fs.existsSync(path.join(root, address.replace(/^\//, '')))))
-  return { source: origin, pages, pictures, aliases, ...(Object.keys(untranslated).length > 0 ? { untranslated } : {}) }
+  // What other imports (events) and the coverage noted is kept as it is.
+  const { untranslated: _untranslated, ...notes } = stored
+  return { ...notes, source: origin, pages, pictures, aliases, ...(Object.keys(untranslated).length > 0 ? { untranslated } : {}) }
 }
 
 /** The pages of this site that were imported from a part of the source (an address in the form of a rule's match). */
@@ -382,22 +391,38 @@ export async function importPages(root: string, input: ImportInput, deps: Import
   let aliased = 0
   const exclusions = input.exclude ?? []
   const pending: { group: Group; rule: ImportRule }[] = []
+  // Why each address is left out, as this call's rules say, for the coverage report.
+  const left: NonNullable<ImportNotes['left']> = {}
+  const failed = { ...(record.failed ?? {}) }
+  const firstPass = new Set(record.firstPass ?? [])
+  let gaveUp = 0
+  const note = (group: Group, reason: NonNullable<ImportNotes['left']>[string]) => {
+    for (const address of Object.values(group.paths)) left[address] = reason
+  }
   for (const group of [...groups.values()].sort((a, b) => a.rest.localeCompare(b.rest))) {
     if (!group.paths[defaultLang]) {
       missingDefault.push(Object.values(group.paths)[0])
+      note(group, 'other language')
       continue
     }
     if (skip.has(group.rest)) {
       covered += 1
+      for (const address of Object.values(group.paths)) firstPass.add(address)
       continue
     }
     if (exclusions.some((pattern) => matchesPath(pattern, group.rest))) {
       excluded += 1
+      note(group, 'excluded')
       continue
     }
     const rule = matchRule(input.rules, group.rest)
     if (!rule) {
       unmatched.push(group.rest)
+      note(group, 'no rule')
+      continue
+    }
+    if ((failed[group.paths[defaultLang]]?.tries ?? 0) >= READ_TRIES && !input.refresh) {
+      gaveUp += 1
       continue
     }
     if (record.aliases[group.paths[defaultLang]] && !input.refresh) {
@@ -424,6 +449,7 @@ export async function importPages(root: string, input: ImportInput, deps: Import
     batch.push(item)
   }
   const stoppedByLimit = pending.length > batch.length && room <= 0
+  if (stoppedByLimit) for (const item of pending.slice(batch.length)) note(item.group, 'limit')
 
   // Phase 1: choose the page names, then read the pages, a few at a time.
   const staged: Staged[] = []
@@ -464,7 +490,9 @@ export async function importPages(root: string, input: ImportInput, deps: Import
         }
         entry.reads[lang] = read
       } catch (error) {
-        entry.failed.push(`${address}: ${error instanceof Error ? error.message : 'could not be read'}`)
+        const reason = error instanceof Error ? error.message : 'could not be read'
+        entry.failed.push(`${address}: ${reason}`)
+        if (lang === defaultLang) failed[address] = { reason: reason.slice(0, 160), tries: (failed[address]?.tries ?? 0) + 1 }
       }
     },
   )
@@ -604,6 +632,7 @@ export async function importPages(root: string, input: ImportInput, deps: Import
       continue
     }
     writePage(root, page)
+    noteWritten(root, record, entry.slug)
     for (const [lang, address] of Object.entries(entry.group.paths)) if (entry.reads[lang]) record.pages[address] = entry.slug
     record.untranslated ??= {}
     if (lacking.length > 0) {
@@ -613,15 +642,21 @@ export async function importPages(root: string, input: ImportInput, deps: Import
     if (Object.keys(record.untranslated).length === 0) delete record.untranslated
     const hosts = [...new Set(Object.values(entry.reads).flatMap((read) => (read.embeds ?? []).map((embed) => embed.host)))]
     if (hosts.length > 0) framed.push({ address: entry.group.paths[defaultLang], hosts })
+    delete failed[entry.group.paths[defaultLang]]
     done.push(entry)
   }
 
   // Phase 4: a page imported earlier may link to one that exists now.
-  const relinked = relinkEarlier(root, record, origin, known, new Set(done.map((entry) => entry.slug)))
+  const { relinked, keptAsEdited } = relinkEarlier(root, record, origin, known, new Set(done.map((entry) => entry.slug)))
+  record.left = left
+  record.failed = failed
+  record.firstPass = [...firstPass].sort()
   writeYaml(recordPath(root), record)
   const redirected = writeRedirects(root, record)
 
   const remaining = pending.length - batch.length + waiting.length
+  // A page that failed in this call for the first time is tried again in the next one.
+  const retry = staged.filter((entry) => !entry.reads[defaultLang] && !entry.alias?.[defaultLang] && (failed[entry.group.paths[defaultLang]]?.tries ?? 0) < READ_TRIES).length
   const lines = [
     done.length === 0
       ? 'No page was imported in this call.'
@@ -631,7 +666,8 @@ export async function importPages(root: string, input: ImportInput, deps: Import
   if (done.length > 20) lines.push(`… and ${done.length - 20} more.`)
   if (stoppedByLimit) lines.push('', `Stopped at the limit of ${MAX_PAGES} pages for one source site. ${remaining} matching pages were left out.`)
   else if (remaining > 0) lines.push('', `${remaining} more pages match your rules. Call import_pages again with the same rules to continue.`)
-  else if (done.length > 0 || already > 0) lines.push('', 'Every page that matches your rules is imported.')
+  else if (retry > 0) lines.push('', `${retry} pages could not be read in this call. Call import_pages again with the same rules: they are tried once more.`)
+  else if (done.length > 0 || already > 0) lines.push('', `Every page that matches your rules is imported${gaveUp > 0 || skipped.length > 0 ? ', except the ones that could not be read (below)' : ''}.`)
   const report: string[] = []
   if (excluded > 0) report.push(`${excluded} pages were left out because they match exclude.`)
   if (aliased > 0 || aliasNotes.length > 0) {
@@ -645,10 +681,12 @@ export async function importPages(root: string, input: ImportInput, deps: Import
   if (missingLang.length > 0) report.push(`${missingLang.length} translated versions could not be read, so those pages miss that language, for example ${missingLang.slice(0, 3).join(', ')}.`)
   for (const line of skipped.slice(0, 12)) report.push(line)
   if (skipped.length > 12) report.push(`… and ${skipped.length - 12} more pages that failed.`)
+  if (gaveUp > 0) report.push(`${gaveUp} pages could not be read in ${READ_TRIES} calls and are left out (refresh: true tries them again).`)
   if (pictureSkips.read > 0) report.push(`${pictureSkips.read} pictures could not be saved (too large, not a supported format, or not reachable) and are not on the pages.`)
   if (samePictures > 0) report.push(`${samePictures} pictures were already in the site under another address (the same picture) and were used from there, not saved twice.`)
   if (pictureSkips.over > 0) report.push(`${pictureSkips.over} pictures were left out: ${MAX_PICTURES} pictures is the limit for one source site.`)
   if (relinked > 0) report.push(`${relinked} earlier pages now link to the new pages.`)
+  if (keptAsEdited > 0) report.push(`${keptAsEdited} earlier pages link to the source address of a new page and were left as they are, because they changed since the import wrote them (or were written before the import kept track).`)
   if (!listing.sitemap) report.push('The site has no sitemap, so the list of pages came from the links on its front page and may be incomplete.')
   if (report.length > 0) lines.push('', 'Not imported:', ...report.map((line) => `- ${line}`))
   if (untranslated.length > 0) {
@@ -666,6 +704,10 @@ export async function importPages(root: string, input: ImportInput, deps: Import
   }
   if (redirected > 0) lines.push('', `${redirected} old address${redirected === 1 ? '' : 'es'} of the source now lead${redirected === 1 ? 's' : ''} to the new page${redirected === 1 ? '' : 's'} (content/redirects.yml).`)
   if (done.length > 0) lines.push('', 'The new pages are not in the menu yet. Pictures are stored at the largest size the source page offered, at most 2048 pixels wide; fit_picture makes smaller copies.')
+  if (((remaining === 0 && retry === 0) || stoppedByLimit) && deps.coverage) {
+    const coverage = await deps.coverage(record).catch(() => '')
+    if (coverage) lines.push('', coverage)
+  }
   return lines.join('\n')
 }
 
@@ -696,16 +738,42 @@ function mapStrings(value: unknown, change: (text: string) => string): { value: 
   return { value, changed: false }
 }
 
-function relinkEarlier(root: string, record: SourceRecord, origin: string, known: Map<string, string>, justWritten: Set<string>): number {
-  let count = 0
+/** What a page's file holds, to tell later whether a person changed it since the import wrote it. */
+function fileHash(root: string, slug: string): string | null {
+  try {
+    return createHash('sha1').update(fs.readFileSync(pageFilePath(root, slug))).digest('hex').slice(0, 16)
+  } catch {
+    return null
+  }
+}
+
+function noteWritten(root: string, record: SourceRecord, slug: string): void {
+  const hash = fileHash(root, slug)
+  if (!hash) return
+  record.written ??= {}
+  record.written[slug] = hash
+}
+
+/**
+ * Links in pages imported earlier that lead to the source address of a page that exists now point at that page. Only pages
+ * that are still as the import wrote them are changed: a page someone edited since is theirs, and stays as it is.
+ */
+function relinkEarlier(root: string, record: SourceRecord, origin: string, known: Map<string, string>, justWritten: Set<string>): { relinked: number; keptAsEdited: number } {
+  let relinked = 0
+  let keptAsEdited = 0
   for (const slug of new Set(Object.values(record.pages))) {
     if (justWritten.has(slug)) continue
     const page = readPage(root, slug)
     if (!page) continue
     const result = mapStrings(page.slots, (text) => rewriteLinks(text, origin, known))
     if (!result.changed) continue
+    if (!record.written?.[slug] || record.written[slug] !== fileHash(root, slug)) {
+      keptAsEdited += 1
+      continue
+    }
     writePage(root, { ...page, slots: result.value as Record<string, unknown> })
-    count += 1
+    noteWritten(root, record, slug)
+    relinked += 1
   }
-  return count
+  return { relinked, keptAsEdited }
 }

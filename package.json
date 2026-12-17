@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "pnpm --filter @schlor/editor dev",
     "build": "pnpm --filter @schlor/editor build",
-    "test": "pnpm --filter @schlor/generator test && pnpm --filter @schlor/editor test",
+    "test": "node scripts/test-in-temp.mjs \"pnpm --filter @schlor/generator test && pnpm --filter @schlor/importer test && pnpm --filter @schlor/editor test\"",
     "generate": "pnpm --filter @schlor/generator generate",
     "import": "pnpm --filter @schlor/importer run --",
     "typecheck": "pnpm -r typecheck"

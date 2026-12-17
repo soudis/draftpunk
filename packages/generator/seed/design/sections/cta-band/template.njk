@@ -1,0 +1,9 @@
+{% if slots.title %}
+<section class="mx-auto max-w-content px-6 py-12">
+  <div class="bg-accent px-6 py-8 text-on-accent">
+    <h2 class="font-serif text-3xl">{{ slots.title }}</h2>
+    {% if slots.text %}<p class="mt-3 max-w-text">{{ slots.text }}</p>{% endif %}
+    {% if slots.href %}<a class="mt-4 inline-block bg-surface px-4 py-2 text-on-surface" href="{{ slots.href }}">{{ slots.label or slots.href }}</a>{% endif %}
+  </div>
+</section>
+{% endif %}

@@ -42,6 +42,8 @@ import { sanitizeSvg } from './svg'
 import { upgradeDesign } from './upgrade'
 import { fontFaceCss, fontPreloadLinks, readFonts } from './fonts'
 import { resolveSlots } from './slots'
+import { markSection, sectionExists, sectionStyles, sectionTemplatePath } from './sections'
+import { addBehaviorScripts, behaviorCss, writeBehaviorScripts } from './behaviors'
 import { readTokens, tokensCss } from './tokens'
 
 export type GenerateResult = {
@@ -80,6 +82,13 @@ function generateInto(root: string, outDir: string, hints: boolean): GenerateRes
   const site = readSiteConfig(root)
   const env = nunjucks.configure([designDir], { autoescape: true, noCache: true, throwOnUndefined: false })
   env.addGlobal('assets', site.assets)
+  // {{ section('cta-band', slots.cta) }}: the section's template with the page's context and the section's own slots.
+  env.addGlobal('section', function (this: { ctx?: Record<string, unknown> }, name: unknown, values: unknown) {
+    const section = typeof name === 'string' ? name : ''
+    if (!sectionExists(designDir, section)) throw new Error(`A template shows section ${String(name)}, which the design does not have`)
+    const slots = values && typeof values === 'object' && !Array.isArray(values) ? values : {}
+    return safe(markSection(env.render(sectionTemplatePath(section), { ...(this?.ctx ?? {}), slots }), section))
+  })
   env.addFilter('plain', (value: unknown) => (typeof value === 'string' ? plainContent(value) : value))
   env.addFilter('formatDay', (iso: string, lang: Lang) => {
     const date = new Date(iso)
@@ -129,8 +138,9 @@ function generateInto(root: string, outDir: string, hints: boolean): GenerateRes
   const sizes = new SizePlan(root)
   const missing: MissingAlt = new Map()
   const notes = readPictureNotes(root)
+  const behaviors = new Set<string>()
   const put = (urlPath: string, html: string, meta: PageMeta) => {
-    writeHtml(outDir, urlPath, html, hints, (shown) => enhanceHead(enhancePictures(shown, root, { lang: meta.lang, notes, sizes, page: meta.path, missing }), meta, seoSite, { preload, themeColor }))
+    writeHtml(outDir, urlPath, html, hints, behaviors, (shown) => enhanceHead(enhancePictures(shown, root, { lang: meta.lang, notes, sizes, page: meta.path, missing }), meta, seoSite, { preload, themeColor }))
     if (!meta.noindex) written.push(urlPath)
     if (meta.modified) modified[urlPath] = meta.modified
   }
@@ -234,7 +244,7 @@ function generateInto(root: string, outDir: string, hints: boolean): GenerateRes
     const notFoundPath = `${prefixFor(language, site)}/404.html`
     env.addGlobal('labels', labels)
     env.addGlobal('search', searchOn ? routePath('/suche/', language, site) : '')
-    writeHtml(outDir, notFoundPath, renderNotFound(env, language, site, menu, footer, hints, notFoundPath), hints, (shown) =>
+    writeHtml(outDir, notFoundPath, renderNotFound(env, language, site, menu, footer, hints, notFoundPath), hints, behaviors, (shown) =>
       enhanceHead(enhancePictures(shown, root, { lang: language, notes, sizes }), { title: labels.not_found_title ?? '404', lang: language, path: notFoundPath, noindex: true }, { name: site.name }, { preload, themeColor }),
     )
   }
@@ -272,9 +282,11 @@ function generateInto(root: string, outDir: string, hints: boolean): GenerateRes
       from,
       `<!doctype html><meta charset="utf-8"><link rel="canonical" href="${redirect.to}"><meta http-equiv="refresh" content="0; url=${redirect.to}"><title>Weiterleitung</title><p><a href="${redirect.to}">Weiter</a></p>`,
       hints,
+      behaviors,
     )
   }
 
+  writeBehaviorScripts(outDir, behaviors)
   sizes.write(outDir)
   fingerprintStyles(outDir)
   return {
@@ -719,11 +731,13 @@ function textFor(values: Record<string, string>, lang: string): string {
   return values[lang]?.trim() || Object.values(values).find((value) => value?.trim()) || ''
 }
 
-function writeHtml(outDir: string, urlPath: string, html: string, hints: boolean, post: (html: string) => string = (shown) => shown): void {
+function writeHtml(outDir: string, urlPath: string, html: string, hints: boolean, behaviors: Set<string>, post: (html: string) => string = (shown) => shown): void {
   const rel = urlPath.endsWith('/') ? `${urlPath}index.html` : urlPath
   const file = path.join(outDir, rel)
   fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(file, post(hints ? revealContentHints(html) : html))
+  const done = addBehaviorScripts(post(hints ? revealContentHints(html) : html))
+  for (const name of done.used) behaviors.add(name)
+  fs.writeFileSync(file, done.html)
 }
 
 function copyMedia(from: string, to: string): void {
@@ -771,7 +785,9 @@ function buildCss(designDir: string, outFile: string, fontCss = ''): void {
     })
     .filter(Boolean)
     .join('\n')
-  fs.writeFileSync(input, `${imported}\n${fontCss}\n${theme}\n${layoutStyles}\n`)
+  // Sections and behaviors add nothing to a design that has none, so an older site's stylesheet stays as it was.
+  const shared = [sectionStyles(designDir), behaviorCss(designDir)].filter(Boolean).join('\n')
+  fs.writeFileSync(input, `${imported}\n${fontCss}\n${theme}\n${layoutStyles}\n${shared ? `${shared}\n` : ''}`)
   try {
     const result = spawnSync(process.execPath, [cli, '--input', input, '--output', outFile], {
       cwd: designDir,

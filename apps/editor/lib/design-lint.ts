@@ -10,8 +10,8 @@ const NO_COLOR_PROPERTIES = /^(?:box-shadow|text-shadow|filter|backdrop-filter|d
 
 function kindOf(rel: string): 'template' | 'style' | null {
   const normalized = rel.replaceAll('\\', '/')
-  if (normalized === 'shell.njk' || /^layouts\/[^/]+\/template\.njk$/.test(normalized)) return 'template'
-  if (normalized === 'styles.css' || /^layouts\/[^/]+\/style\.css$/.test(normalized)) return 'style'
+  if (normalized === 'shell.njk' || /^(?:layouts|sections)\/[^/]+\/template\.njk$/.test(normalized)) return 'template'
+  if (normalized === 'styles.css' || /^(?:layouts|sections)\/[^/]+\/style\.css$/.test(normalized)) return 'style'
   return null
 }
 

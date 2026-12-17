@@ -14,8 +14,8 @@ function site() {
     name: 'room',
     purpose: 'A room.',
     slots: { body: 'markdown' },
-    template: '{% extends "shell.njk" %}{% block body %}<section class="card text-accent-ink"><h1>{{ title }}</h1>{{ slots.body }}</section>{% endblock %}',
-    style: '.card { border-radius: var(--radius-soft); }\n',
+    template: '{% extends "shell.njk" %}{% block body %}<section class="tile text-accent-ink"><h1>{{ title }}</h1>{{ slots.body }}</section>{% endblock %}',
+    style: '.tile { border-radius: var(--radius-soft); }\n',
   })
   for (const slug of ['werkstatt', 'atelier', 'keller', 'dach']) writePage(root, { slug, layout: 'room', title: { de: slug }, slots: { body: { de: 'Text.' } } })
   return root
@@ -39,10 +39,13 @@ test('each kind of scope lists the pages it reaches and checks a few of them', (
   const whole = scopeReach(root, { kind: 'site' })
   assert.ok(whole.pages.includes('/') && whole.pages.length > 4)
   assert.ok(whole.checked.includes('/'))
-  // The starter's home layout has cards too.
-  const section = scopeReach(root, { kind: 'section', name: 'card' })
-  assert.match(section.label, /section card \(in layouts home, room\)/)
-  assert.deepEqual(section.pages, ['/', '/atelier/', '/dach/', '/keller/', '/werkstatt/'])
+  // A section of the design reaches the pages of the layouts that show it: the starter's home layout shows card.
+  assert.equal(describeReach(scopeReach(root, { kind: 'section', name: 'card' })), 'Scope section card (in layouts home): reaches 1 page (/). Checked: /.')
+  assert.deepEqual(defaultScope('sections/card/style.css'), { kind: 'section', name: 'card' })
+  // Any other name is a part of the page found by its class, as a token is.
+  const section = scopeReach(root, { kind: 'section', name: 'tile' })
+  assert.match(section.label, /section tile \(in layouts room\)/)
+  assert.deepEqual(section.pages, ['/atelier/', '/dach/', '/keller/', '/werkstatt/'])
   const token = scopeReach(root, { kind: 'token', name: 'soft' })
   assert.match(token.label, /token soft \(in layouts room\)/)
   assert.match(scopeReach(root, { kind: 'token', name: 'colors.accent-ink' }).label, /in layouts room/)
