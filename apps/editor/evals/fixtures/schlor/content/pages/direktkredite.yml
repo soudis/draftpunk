@@ -1,0 +1,98 @@
+layout: funding
+title:
+  de: Direktkredite
+  en: Direct loans
+slots:
+  footer_logo: /media/umverteilen-logo.png
+  claim_heading:
+    de: SchloR jetzt unterstützen!
+    en: Support SchloR now!
+  claim:
+    de: Lieber 1000 Freund*innen im Rücken als eine Bank im Nacken…
+    en: Better 1000 friends behind us than a bank on our back…
+  lede:
+    de: …lautet unser Motto. Du möchtest dein Geld in einem sinnvollen Projekt anlegen und dabei auch Zinsen bekommen? Kein Problem! Bei SchloR werden laufend Direktkreditgeber\*innen gesucht.
+    en: …is our motto. Would you like to invest your money in a meaningful project and earn interest at the same time? No problem! SchloR is always looking for direct lenders.
+  benefits_heading:
+    de: "Das bringt folgende Vorteile:"
+    en: "This brings the following advantages:"
+  benefits:
+    - de: Du kannst den Zinssatz zwischen 0% bis 1,5% frei wählen
+      en: You can freely choose the interest rate between 0% and 1.5%
+    - de: Keine fixen Laufzeiten – der Direktkredit ist jederzeit kündbar (Rückzahlungsfrist max. 6 Monate)
+      en: No fixed terms – the direct loan can be cancelled at any time (repayment period max. 6 months)
+    - de: Direktkredite kannst du ab €500 und bis zu €50.000 geben
+      en: You can give direct loans from €500 up to €50,000
+    - de: Du bekommst regelmäßige Informationen über die Entwicklung des Projekts
+      en: You receive regular information about the development of the project
+    - de: Du kannst jederzeit vor Ort sehen, wo dein Geld steckt und was damit geschieht
+      en: You can see on site at any time where your money is and what happens with it
+    - de: Du setzt dein Geld für soziale Zwecke ein und nicht für Bankinteressen
+      en: You use your money for social purposes and not for bank interests
+  contact:
+    de: |-
+      Möchtest du uns mit einem Direktkredit unterstützen oder einfach mehr Informationen erhalten? Wir senden sie dir gerne!
+
+      Du kannst uns aber auch gerne per Email an [direktkredit@schlor.org](mailto:direktkredit@schlor.org) schreiben.
+    en: |-
+      Would you like to support us with a direct loan or simply receive more information? We are happy to send it to you!
+
+      You can also write to us by email at [direktkredit@schlor.org](mailto:direktkredit@schlor.org).
+  faq_heading:
+    de: FAQs Direktkredite
+    en: FAQs direct loans
+  faq:
+    - q:
+        de: Was ist ein Direktkredit?
+        en: What is a direct loan?
+      a:
+        de: Bankkreditzinsen treiben die Mieten in die Höhe. Zudem stellt die Bank in der Regel nur einen Teil der Investitionskosten zur Verfügung und setzt voraus, dass der andere Teil als Eigenkapital vorhanden ist. Als Ausweg bietet sich eine Art Abkürzung an – der Direktkredit. Damit kannst du deine Ersparnisse direkt bei unserer SchloR GmbH anlegen, ohne Umweg über eine Bank. Eine ausreichende Zahl von Direktkrediten hält die Mieten auf einem erträglichen Niveau, da sie im Finanzierungs- und Nutzungsplan eine zinsgünstige Alternative zu teuren Bankkrediten darstellen.
+        en: Bank loan interest drives rents up. In addition, the bank usually provides only part of the investment costs and requires the other part to be available as equity. One way out is a kind of short cut – the direct loan. With it you can invest your savings directly in our SchloR GmbH, without going through a bank. A sufficient number of direct loans keeps rents at a bearable level, since in the financing and use plan they are a low-interest alternative to expensive bank loans.
+    - q:
+        de: Was hast du davon?
+        en: What do you get out of it?
+      a:
+        de: Was wir bieten können, ist die Gewissheit, dass dein Geld für einen sozialen Zweck statt für eine Bank „arbeitet“. Wir spekulieren nicht mit Wohn- und Gewerberaum, sondern stellen ihn zu erschwinglichen Preisen zur Verfügung. Bei uns kannst du überdies jederzeit vorbeischauen, um zu sehen, was dein Geld gerade macht.
+        en: What we can offer is the certainty that your money "works" for a social purpose instead of for a bank. We do not speculate with residential and commercial space but provide it at affordable prices. You can also drop by at any time to see what your money is doing.
+    - q:
+        de: Welche Konditionen gibt es?
+        en: What conditions are there?
+      a:
+        de: Du kannst uns einen Kredit zwischen 500€ und 50.000€ zur Verfügung stellen. Kredite unter 500€ sind wegen des Verwaltungsaufwands ungünstig. Die Zinsen können von 0 bis 1,5% frei gewählt werden, das ist mehr als derzeit durch eine Anlage in Sparbüchern oder Tagesgeldkonten möglich ist. Die Zinsen bleiben stehen und werden am Ende der Laufzeit ausbezahlt.
+        en: You can provide us with a loan between €500 and €50,000. Loans under €500 are unfavourable because of the administrative effort. The interest can be freely chosen between 0 and 1.5%, which is more than is currently possible with savings books or overnight money accounts. The interest remains and is paid out at the end of the term.
+    - q:
+        de: Welche Kündigungsfrist und Laufzeit gibt es?
+        en: What notice period and term are there?
+      a:
+        de: Das Darlehen ist jederzeit mittels schriftlicher Aufforderung rückforderbar. Danach wird der Betrag innerhalb einer sechsmonatigen Kündigungsfrist auf das im Darlehensvertrag angegebene Konto zurückbezahlt. Der ständige Austausch von auslaufenden Darlehen ist ein Kern unseres Modells.
+        en: The loan can be reclaimed at any time by written request. The amount is then repaid within a six-month notice period to the account stated in the loan agreement. The constant exchange of expiring loans is a core part of our model.
+    - q:
+        de: Wie viel Sicherheit gibt es?
+        en: How much security is there?
+      a:
+        de: "Für den Fall eines ökonomischen Engpasses des Projekts können Direktkredite nicht sofort zurückgezahlt werden, wenn also dadurch das Projekt bedroht und zahlungsunfähig gemacht werden würde. Gesetzlich werden dabei private Kreditgeber\\*innen im Fall einer Insolvenz nachrangig bedient. Das bedeutet, dass zuerst andere Gläubiger, in dem Fall die Bank, ihr Geld zurück bekommen würden. Jedoch übersteigen die Gesamtschulden den Wert des Hauses nicht. Somit steht den Schulden ein realer Wert gegenüber und sorgt dadurch für eine Sicherheit. Zusätzlich profitieren wir durch den Erfahrungstransfer des großen Kooperationsnetzwerks unseres Hausprojekts:"
+        en: "In the event of an economic bottleneck of the project, direct loans cannot be repaid immediately if this would threaten the project and make it insolvent. By law, private lenders are subordinated in the event of insolvency. This means that other creditors, in this case the bank, would get their money back first. However, the total debt does not exceed the value of the house. The debt thus faces a real value, which provides security. In addition, we benefit from the transfer of experience of the large cooperation network of our housing project:"
+    - q:
+        de: Wie realistisch ist eure Finanzplanung?
+        en: How realistic is your financial planning?
+      a:
+        de: Unser Finanzierungsplan wurde in enger Zusammenarbeit mit Expert\*innen des Mietshäuser Syndikats erstellt und von den Projektinitiativen des HabiTats, sowie von einer Bank geprüft. Die Kalkulationen sind solide und berücksichtigen Instandhaltungskosten, Mietausfälle und die realistische Ertragskraft des Wohnprojektes. Diese ergibt sich aus den Mieteinnahmen, die das Fundament zur Tilgung der Kredite bilden werden. Mit zunehmender Tilgung sinkt die Verschuldung, entsprechend erhöht sich die Stabilität.
+        en: Our financing plan was drawn up in close cooperation with experts of the Mietshäuser Syndikat and checked by the project initiatives of habiTAT as well as by a bank. The calculations are solid and take maintenance costs, rent losses and the realistic earning power of the housing project into account. This arises from the rental income, which will form the foundation for repaying the loans. As repayment increases, debt falls and stability rises accordingly.
+    - q:
+        de: Wie kann ich sehen, was mit meinem Geld passiert?
+        en: How can I see what happens with my money?
+      a:
+        de: Du kannst jederzeit vor Ort sehen, wo dein Geld steckt und was damit geschieht. Du bekommst regelmäßige Informationen über die Entwicklung des Projekts. So bleibt die Verwendung deiner Geldanlage transparent.
+        en: You can see on site at any time where your money is and what happens with it. You receive regular information about the development of the project. This keeps the use of your investment transparent.
+    - q:
+        de: Wie werde ich von euch als Anleger_in informiert?
+        en: How am I informed as an investor?
+      a:
+        de: Jeweils nach dem Jahreswechsel erhältst du deinen Kontoauszug. Wir informieren dich über die Entwicklung des Wohnprojektes und laden dich zu unseren Veranstaltungen und Festen ein.
+        en: After each turn of the year you receive your account statement. We inform you about the development of the housing project and invite you to our events and parties.
+    - q:
+        de: Kann ich auch aus Deutschland einen Direktkredit geben?
+        en: Can I also give a direct loan from Germany?
+      a:
+        de: Wir nehmen Vermögensanlagen von Menschen, die uns aus Deutschland mit einem Direktkredit unterstützen möchten, entgegen solange innerhalb von 12 Monaten ein Gesamtwert von 100.000€ pro Zinssatz nicht überschritten wird. Im Rahmen des deutschen Rechts bzw. gemäß dem Vermögensanlagengesetz sind wir demnach mit diesen Einschränkungen nicht prospektpflichtig.
+        en: We accept investments from people who wish to grant us a direct loan from Germany as long as a total value of €100,000 per interest rate is not exceeded within 12 months. Under German law and according to the German Investment Products Act (Vermögensanlagengesetz) we are therefore not subject to the prospectus requirement with these restrictions.

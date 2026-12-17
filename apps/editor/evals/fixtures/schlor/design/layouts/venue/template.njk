@@ -1,0 +1,110 @@
+{% extends "shell.njk" %}
+{% block body %}
+<article class="mx-auto max-w-content px-6 py-12">
+  <h1 class="max-w-text text-3xl font-medium leading-tight text-heading md:text-4xl">{{ title }}</h1>
+
+  <div class="mt-8 grid gap-10 md:grid-cols-2 md:items-start md:gap-12">
+    <div>
+      {% if slots.intro %}<div class="prose">{{ slots.intro }}</div>{% endif %}
+
+      {% if slots.equipment %}
+      <section class="mt-10">
+        <h2 class="text-2xl font-medium text-heading md:text-3xl">{{ slots.equipment_heading }}</h2>
+        <div class="prose mt-4">{{ slots.equipment }}</div>
+      </section>
+      {% endif %}
+    </div>
+
+    <div>
+      {% if slots.lead %}
+      <figure>
+        <button type="button" class="block w-full cursor-zoom-in" data-figure-open aria-label="{{ labels.enlarge }}">
+          <img class="aspect-[4/3] w-full border border-border object-cover" src="{{ slots.lead }}" alt="">
+        </button>
+        {% if slots.lead_caption %}<figcaption class="mt-2 text-sm text-muted">{{ slots.lead_caption }}</figcaption>{% endif %}
+      </figure>
+      {% endif %}
+      {% if slots.access %}
+      <div class="mt-6 bg-surface px-6 py-5">
+        <div class="prose prose-sm">{{ slots.access }}</div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if slots.gallery and slots.gallery.length %}
+  <section class="mt-14">
+    <h2 class="text-2xl font-medium text-heading md:text-3xl">{{ slots.gallery_heading }}</h2>
+    <ul class="mt-6 grid gap-6 sm:grid-cols-2">
+      {% for image in slots.gallery %}
+      <li>
+        <figure>
+          <button type="button" class="block w-full cursor-zoom-in" data-figure-open aria-label="{{ labels.enlarge }}">
+            <img class="aspect-[4/3] w-full border border-border object-cover" src="{{ image.src }}" alt="">
+          </button>
+          <figcaption class="mt-2 text-sm text-muted">{{ image.caption }}</figcaption>
+        </figure>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if slots.formats %}
+  <section class="mt-14">
+    <h2 class="text-2xl font-medium text-heading md:text-3xl">{{ slots.formats_heading }}</h2>
+    <div class="prose mt-4 max-w-text">{{ slots.formats }}</div>
+  </section>
+  {% endif %}
+
+  {% if slots.booking %}
+  <section class="mt-14">
+    <h2 class="text-2xl font-medium text-heading md:text-3xl">{{ slots.booking_heading }}</h2>
+    <div class="booking-box mt-5 border-l-4 border-red bg-surface px-6 py-6">
+      <div class="prose max-w-text">{{ slots.booking }}</div>
+      {% if slots.email %}
+      <div class="mt-5">
+        {% if slots.contact_label %}<p class="text-xs font-semibold uppercase tracking-wide text-muted">{{ slots.contact_label }}</p>{% endif %}
+        <a class="mt-2 inline-block bg-primary px-5 py-2.5 font-semibold text-on-primary" href="mailto:{{ slots.email }}">{{ slots.email }}</a>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if slots.plan %}
+  <section class="mt-14">
+    <h2 class="text-2xl font-medium text-heading md:text-3xl">{{ slots.plan_heading }}</h2>
+    <figure class="mt-5 max-w-text">
+      <button type="button" class="block w-full cursor-zoom-in" data-figure-open aria-label="{{ labels.enlarge }}">
+        <img class="w-full border border-border" src="{{ slots.plan }}" alt="">
+      </button>
+    </figure>
+  </section>
+  {% endif %}
+</article>
+
+<dialog id="figure-dialog" class="lightbox">
+  <form method="dialog" class="lightbox-bar">
+    <button class="lightbox-close">{{ labels.close }}</button>
+  </form>
+  <img src="" alt="">
+</dialog>
+<script>
+  (function () {
+    var dialog = document.getElementById('figure-dialog');
+    if (!dialog || !dialog.showModal) { return; }
+    var big = dialog.querySelector('img');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-figure-open]'), function (opener) {
+      opener.addEventListener('click', function () {
+        var picture = opener.querySelector('img');
+        if (picture) { big.src = picture.src; }
+        dialog.showModal();
+      });
+    });
+    dialog.addEventListener('click', function (event) {
+      if (event.target === dialog) { dialog.close(); }
+    });
+  })();
+</script>
+{% endblock %}

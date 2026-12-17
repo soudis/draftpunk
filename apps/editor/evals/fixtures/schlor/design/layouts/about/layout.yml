@@ -1,0 +1,19 @@
+purpose: A page that tells the story of a project in a few dated or thematic
+  chapters, with links onward to related pages.
+slots:
+  footer_logo: image
+  links:
+    type: list
+    of:
+      type: group
+      fields:
+        href: link
+        label: text
+  links_heading: text
+  sections:
+    type: list
+    of:
+      type: group
+      fields:
+        body: markdown
+        title: text

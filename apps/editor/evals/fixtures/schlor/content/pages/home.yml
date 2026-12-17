@@ -1,0 +1,69 @@
+layout: home
+title:
+  de: SchloR – Schöner leben in der Rappachgasse
+  en: SchloR – Live better at Rappachgasse
+slots:
+  lede:
+    de: Ein Ort für selbstverwaltetes Wohnen und kreatives Arbeiten
+    en: A place for self-organised living and creative work
+  body:
+    de: |-
+      Wir sind ein selbstverwaltetes Kunst-, Kultur-, Werkstätten- und Wohnprojekt. Als Teil der Dachverbände [habiTAT](https://habitat.servus.at/) und [Mietshäuser-Syndikat](https://www.syndikat.org/der-projektverbund/) setzen wir uns für solidarische Mieten jenseits von Spekulation und Immobilienmarkt ein.
+
+      Unser **Ziel** ist es, solidarisch zu wirtschaften und kollektiv zu wohnen. Wir schaffen dadurch Räume, die für Interessierte möglichst niederschwellig nutzbar sind. Dadurch möchten wir Kultur, politischen Austausch und Kreativität in Wien-Simmering und darüber hinaus stärken und fördern.
+
+      Unser Projekt gliedert sich in [Betriebswohnungen (SchloR)](/betriebe/), [Creatives@Rappachgasse (CRAP)](/crap/) und [Trainingszentrum Rappachgasse (TRAP)](https://www.circus-trap.org/) für zeitgenössischen Zirkus und andere Körperkünste.
+    en: |-
+      We are a self-organised art, culture, workshop and housing project. As part of the umbrella organisations [habiTAT](https://habitat.servus.at/) and [Mietshäuser-Syndikat](https://www.syndikat.org/der-projektverbund/) we work for solidarity-based rents beyond speculation and the property market.
+
+      Our **aim** is to run our economy in solidarity and to live collectively. In this way we create spaces that are as easy to use as possible for anyone interested. We want to strengthen culture, political exchange and creativity in Vienna-Simmering and beyond.
+
+      Our project is made up of [business flats (SchloR)](/betriebe/), [Creatives@Rappachgasse (CRAP)](/crap/) and the [training centre Rappachgasse (TRAP)](https://www.circus-trap.org/) for contemporary circus and other body arts.
+  cards:
+    - title:
+        de: Über uns
+        en: About us
+      text:
+        de: "»Schöner leben« (SchloR) ist ein Zusammenschluss von Aktivist*innen mit einer klaren Vision: Langfristig abgesicherte und leistbare Räume für ein solidarisches, selbstverwaltetes und gemeinschaftliches Arbeiten und Wohnen in Wien zu schaffen."
+        en: "»Schöner leben« (SchloR) is a coming together of activists with a clear vision: to create long-term secure and affordable spaces for solidarity-based, self-organised and communal work and living in Vienna."
+      href: /ueber-uns/
+      image: /media/schlor-kerngruppe-gruppenfoto-wiese.jpg
+    - title:
+        de: CRAP – Creatives @ Rappachgasse
+        en: CRAP – Creatives @ Rappachgasse
+      text:
+        de: Die CRAP GmbH verwaltet verschiedene kreative Räume. Dazu zählen Seminarraum, Veranstaltungsraum, Werkstatt, Proberäume, Ateliers und Studio – sprich alle Flächen bei SchloR, die gewerblich und für kreative Zwecke genutzt werden können. Das alles nicht gewinnorientiert!
+        en: "The CRAP GmbH manages various creative spaces: seminar room, event room, workshop, rehearsal rooms, studios and atelier – in short, all areas at SchloR that can be used commercially and for creative purposes. All of it not for profit!"
+      href: /crap/
+      image: /media/feminismus-gebaeude.jpg
+    - title:
+        de: TRAP – Trainingszentrum Rappachgasse
+        en: TRAP – Training centre Rappachgasse
+      text:
+        de: Der gemeinnützige Verein TRAP betreibt unsere 500m² große Trainingshalle für zeitgenössischen Zirkus und andere Körperkünste.
+        en: The non-profit association TRAP runs our 500m² training hall for contemporary circus and other body arts.
+      href: https://www.circus-trap.org/
+      image: /media/halle-innen-2023.jpg
+  band:
+    title:
+      de: Termine, Termine, Termine
+      en: Dates, dates, dates
+    text:
+      de: In unserem Kalender findest du alle Termine, was bei und rund um SchloR passiert. Wir freuen uns auf dich!
+      en: Our calendar lists every date, everything happening at and around SchloR. We look forward to seeing you!
+    label:
+      de: Zum Kalender
+      en: To the calendar
+    href: /kalender/
+  slides:
+    - /media/halle-innen-2023-1120.webp
+    - /media/white-building-red-frames-courtyard-1120.webp
+    - /media/berlin-wall-graffiti-raiffeisen-bank-1120.webp
+    - /media/120190-01-01-1120.webp
+    - /media/schlor-katze-mai-2022-1120.webp
+    - /media/boxing-gym-holzraum-1120.webp
+    - /media/innenhof-mit-weissen-gebaeuden-1120.webp
+    - /media/orange-wall-with-schriftzug-1120.webp
+    - /media/two-cats-cuddling-on-bed-1120.webp
+    - /media/uebersicht-schlor-2023-gewerbehof-1120.webp
+  footer_logo: /media/umverteilen-logo-440.webp

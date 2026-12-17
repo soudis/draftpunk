@@ -1,0 +1,7 @@
+.prose-sm {
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+.prose-sm :where(p, ul, ol) {
+  margin-top: 0.6rem;
+}

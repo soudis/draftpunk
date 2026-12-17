@@ -1,0 +1,15 @@
+layout: article
+title:
+  de: Newsletter
+  en: Newsletter
+slots:
+  body:
+    de: |-
+      Melde dich hier für unseren Newsletter an:
+
+      [**Zum Anmeldeformular**](https://schlor.news.habidat.org/subscription/form)
+    en: |-
+      Sign up for our newsletter here:
+
+      [**Go to the sign-up form**](https://schlor.news.habidat.org/subscription/form)
+  footer_logo: /media/umverteilen-logo.png

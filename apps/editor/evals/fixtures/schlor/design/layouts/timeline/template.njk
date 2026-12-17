@@ -1,0 +1,48 @@
+{% extends "shell.njk" %}
+{% block body %}
+<article class="mx-auto max-w-content px-6 py-12">
+  <h1 class="max-w-text text-3xl font-medium leading-tight text-heading md:text-4xl">{{ title }}</h1>
+
+  {% if slots.lead %}
+  <figure class="mt-8">
+    <button type="button" class="block w-full cursor-zoom-in" data-figure-open aria-label="{{ labels.enlarge }}">
+      <img class="aspect-[16/9] w-full border border-border object-cover" src="{{ slots.lead }}" alt="">
+    </button>
+  </figure>
+  {% endif %}
+
+  {% if slots.phases and slots.phases.length %}
+  <ol class="mt-12">
+    {% for phase in slots.phases %}
+    <li class="relative border-l-2 border-ink/20 pb-12 pl-8 last:pb-0 md:pl-12">
+      <span class="absolute -left-[5px] top-1.5 h-3 w-3 bg-primary" aria-hidden="true"></span>
+      {% if phase.period %}<p class="text-sm font-semibold uppercase tracking-wide text-muted">{{ phase.period }}</p>{% endif %}
+      <h2 class="mt-1 text-2xl font-medium text-heading md:text-3xl">{{ phase.title }}</h2>
+      {% if phase.lead %}<p class="mt-2 text-lg leading-relaxed text-ink">{{ phase.lead }}</p>{% endif %}
+      {% if phase.items %}<div class="prose phase-list mt-4">{{ phase.items }}</div>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+</article>
+
+{% if slots.lead %}
+<dialog id="figure-dialog" class="lightbox">
+  <form method="dialog" class="lightbox-bar">
+    <button class="lightbox-close">{{ labels.close }}</button>
+  </form>
+  <img src="{{ slots.lead }}" alt="">
+</dialog>
+<script>
+  (function () {
+    var dialog = document.getElementById('figure-dialog');
+    var opener = document.querySelector('[data-figure-open]');
+    if (!dialog || !opener || !dialog.showModal) return;
+    opener.addEventListener('click', function () { dialog.showModal(); });
+    dialog.addEventListener('click', function (event) {
+      if (event.target === dialog) { dialog.close(); }
+    });
+  })();
+</script>
+{% endif %}
+{% endblock %}

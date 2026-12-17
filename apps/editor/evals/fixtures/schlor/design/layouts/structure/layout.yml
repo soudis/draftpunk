@@ -1,0 +1,16 @@
+purpose: "A page that explains how something is organised: a lead paragraph
+  beside a diagram, a boxed section and three principle cards."
+slots:
+  body: markdown
+  caption: text
+  figure: image
+  network: markdown
+  pillars:
+    type: list
+    of:
+      type: group
+      fields:
+        text: markdown
+        title: text
+  pillars_heading: text
+  footer_logo: image

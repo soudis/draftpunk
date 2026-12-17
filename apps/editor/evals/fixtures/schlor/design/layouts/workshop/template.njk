@@ -1,0 +1,81 @@
+{% extends "shell.njk" %}
+{% block body %}
+<article class="mx-auto max-w-content px-6 py-12">
+  <h1 class="max-w-text text-3xl font-medium leading-tight text-heading md:text-4xl">{{ title }}</h1>
+
+  {% if slots.intro %}<div class="prose mt-4 max-w-text text-lg">{{ slots.intro }}</div>{% endif %}
+
+  {% if slots.lead %}
+  <figure class="mt-8">
+    <img class="aspect-[16/9] w-full border border-border object-cover" src="{{ slots.lead }}" alt="">
+  </figure>
+  {% endif %}
+
+  {% if slots.areas and slots.areas.length %}
+  <section class="mt-14">
+    {% if slots.areas_heading %}<h2 class="text-2xl font-medium text-heading md:text-3xl">{{ slots.areas_heading }}</h2>{% endif %}
+    <ul class="mt-6 grid gap-5 md:grid-cols-3">
+      {% for area in slots.areas %}
+      <li class="card p-6">
+        <h3 class="card-title text-lg">{{ area.title }}</h3>
+        {% if area.text %}<p class="card-text mt-2">{{ area.text }}</p>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if slots.stock %}
+  <div class="card mt-8 px-6 py-6">
+    <div class="prose prose-sm max-w-text">{{ slots.stock }}</div>
+  </div>
+  {% endif %}
+
+  {% if slots.offers %}
+  <section class="mt-14">
+    {% if slots.offers_heading %}<h2 class="text-2xl font-medium text-heading md:text-3xl">{{ slots.offers_heading }}</h2>{% endif %}
+    <div class="prose mt-4 max-w-text">{{ slots.offers }}</div>
+  </section>
+  {% endif %}
+
+  {% if slots.rental %}
+  <section class="mt-14">
+    {% if slots.rental_heading %}<h2 class="text-2xl font-medium text-heading md:text-3xl">{{ slots.rental_heading }}</h2>{% endif %}
+    <div class="cta notice mt-4 px-6 py-6 md:px-8 md:py-8">
+      <div class="prose">{{ slots.rental }}</div>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if slots.principles and slots.principles.length %}
+  <section class="mt-14">
+    {% if slots.principles_heading %}<h2 class="text-2xl font-medium text-heading md:text-3xl">{{ slots.principles_heading }}</h2>{% endif %}
+    <ul class="mt-6 grid gap-x-10 gap-y-8 md:grid-cols-2">
+      {% for item in slots.principles %}
+      <li class="card p-5">
+        <h3 class="text-lg font-semibold leading-snug text-ink">{{ item.title }}</h3>
+        <div class="prose prose-sm mt-2">{{ item.text }}</div>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if slots.gallery and slots.gallery.length %}
+  <ul class="mt-12 grid gap-4 sm:grid-cols-3">
+    {% for image in slots.gallery %}
+    <li><img class="aspect-[4/3] w-full border border-border object-cover" src="{{ image }}" alt=""></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if slots.usage %}
+  <section class="mt-12">
+    <div class="prose max-w-text">{{ slots.usage }}</div>
+    {% if slots.email %}
+    <p class="mt-5"><a class="inline-block bg-primary px-5 py-2.5 font-semibold text-on-primary" href="mailto:{{ slots.email }}">{{ slots.email }}</a></p>
+    {% endif %}
+  </section>
+  {% endif %}
+</article>
+{% endblock %}

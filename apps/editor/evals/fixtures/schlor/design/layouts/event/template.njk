@@ -1,0 +1,31 @@
+{% extends "shell.njk" %}
+{% block body %}
+<article class="mx-auto max-w-content px-6 py-12">
+  <h1 class="max-w-text text-3xl font-medium leading-tight text-heading md:text-4xl">{{ title }}</h1>
+  <div class="mt-8 grid gap-10 md:grid-cols-[minmax(0,1fr)_18rem]">
+    <aside class="h-fit border border-border bg-surface p-5 md:order-2">
+      <h2 class="text-sm font-semibold uppercase tracking-wide text-ink">{{ labels.upcoming }}</h2>
+      <ul class="mt-3">
+        {% for date in dates %}
+        <li class="border-t border-border py-2 text-sm leading-snug first:border-t-0 first:pt-0">
+          <span class="block font-semibold text-ink">{{ date.start.slice(8,10) }}.{{ date.start.slice(5,7) }}.{{ date.start.slice(0,4) }}</span>
+          <span class="block text-muted">{{ date.start.slice(11,16) }}{% if date.end %}{% if date.end.slice(0,10) == date.start.slice(0,10) %}–{{ date.end.slice(11,16) }}{% else %}– {{ date.end.slice(8,10) }}.{{ date.end.slice(5,7) }}.{{ date.end.slice(0,4) }}, {{ date.end.slice(11,16) }}{% endif %}{% endif %}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% if place %}
+      <p class="mt-4 border-t border-border pt-4 text-sm">
+        <span class="block font-semibold text-ink">{{ place }}</span>
+        {% if address %}<span class="block text-muted">{{ address }}</span>{% endif %}
+      </p>
+      {% endif %}
+    </aside>
+    <div class="md:order-1">
+      <div class="prose max-w-text">{{ body | safe }}</div>
+      {% for field in shownFields %}
+      <p class="mt-3 text-sm"><span class="font-semibold text-heading">{{ field.label }}:</span> {{ field.value }}</p>
+      {% endfor %}
+    </div>
+  </div>
+</article>
+{% endblock %}

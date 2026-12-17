@@ -1,0 +1,20 @@
+purpose: "A page that asks for money: a campaign claim on a red band, the offer,
+  its advantages, a contact box and a grid of questions and answers."
+slots:
+  footer_logo: image
+  claim_heading: text
+  claim: text
+  lede: markdown
+  benefits_heading: text
+  benefits:
+    type: list
+    of: text
+  contact: markdown
+  faq_heading: text
+  faq:
+    type: list
+    of:
+      type: group
+      fields:
+        q: text
+        a: markdown

@@ -1,0 +1,74 @@
+layout: directions
+title:
+  de: Anfahrt
+  en: How to find us
+slots:
+  footer_logo: /media/umverteilen-logo.png
+  address:
+    de: Rappachgasse 26, 1110 Wien
+    en: Rappachgasse 26, 1110 Vienna
+  map: /media/stadtplan-wien-simmering-schlor.png
+  map_caption:
+    de: |-
+      Ausschnitt einer Landkarte von Wien Simmering mit Markierung für SchloR und umliegenden Straßen.
+
+      [Karte auf Google-Maps öffnen](https://maps.app.goo.gl/UNqMX5HR2URmaeVU9)
+    en: |-
+      Map excerpt of Vienna Simmering with SchloR marked and the surrounding streets.
+
+      [Open the map in Google Maps](https://maps.app.goo.gl/UNqMX5HR2URmaeVU9)
+  lines:
+    - line:
+        de: U-Bahn Linie U3
+        en: Metro line U3
+      stops:
+        - stop:
+            de: Enkplatz (Grillgasse)
+            en: Enkplatz (Grillgasse)
+          steps:
+            de: entlang Krausegasse > bei Rappachgasse links einbiegen – ca. 3min Fußweg bis zur Rappachgasse 26
+            en: along Krausegasse > turn left into Rappachgasse – about a 3-minute walk to Rappachgasse 26
+          walk:
+            de: Fußweg 10min
+            en: 10 min on foot
+        - stop:
+            de: Simmering
+            en: Simmering
+          steps:
+            de: entlang Simmeringer Hauptstraße > rechts einbiegen bei Mautner-Markhof-Gasse > rechts abbiegen auf Krausegasse > bei Rappachgasse links einbiegen – ca. 3min Fußweg bis zur Rappachgasse 26
+            en: along Simmeringer Hauptstraße > turn right into Mautner-Markhof-Gasse > turn right into Krausegasse > turn left into Rappachgasse – about a 3-minute walk to Rappachgasse 26
+          walk:
+            de: Fußweg 12min
+            en: 12 min on foot
+    - line:
+        de: Straßenbahnlinie 11, 71
+        en: Tram lines 11, 71
+      stops:
+        - stop:
+            de: Enkplatz (Grillgasse)
+            en: Enkplatz (Grillgasse)
+          steps:
+            de: entlang Krausegasse > bei Rappachgasse links einbiegen – ca. 3min Fußweg bis zur Rappachgasse 26
+            en: along Krausegasse > turn left into Rappachgasse – about a 3-minute walk to Rappachgasse 26
+          walk:
+            de: Fußweg 10min
+            en: 10 min on foot
+  bike_heading:
+    de: Fahrrad
+    en: By bike
+  transit_heading:
+    de: Öffis
+    en: Public transport
+  bike_intro:
+    de: Wir befinden uns 7 Minuten von Donaukanal und Prater entfernt.
+    en: We are 7 minutes from the Danube Canal and the Prater.
+  bike_stops:
+    - stop:
+        de: Innenstadt
+        en: City centre
+      steps:
+        de: am schönsten Donaukanal folgen oder Prater stadtauswärts entlang bis zum Ostbahnsteg > über Steg radeln > entlang 1. Haidequerstraße > weiter gerade Lautenschlägergasse > rechts abbiegen Unterführung Wachthausgasse > links abbiegen Rappachgasse
+        en: follow the Danube Canal or the Prater out of town to the Ostbahnsteg > cycle over the footbridge > along 1. Haidequerstraße > straight on Lautenschlägergasse > turn right into the Wachthausgasse underpass > turn left into Rappachgasse
+      walk:
+        de: Radweg 25min
+        en: 25 min by bike

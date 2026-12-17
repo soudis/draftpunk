@@ -1,0 +1,68 @@
+/* Die Bilder der Startseite: eine ruhige Überblendung, die ohne Skript auskommt.
+   Jedes Bild ist so lange sichtbar, wie sein Versatz zum nächsten beträgt (6s). */
+/* Bänder auf der Startseite heben sich mit demselben schmalen Schatten ab wie der Kopf. */
+.band-shadow {
+  box-shadow: 0 4px 8px 0 color-mix(in srgb, var(--color-dark) 45%, transparent);
+}
+
+/* Das Band trägt die rote Fläche selbst, weil der Kopf keine eigene mehr malt. */
+.home-band {
+  background-color: color-mix(in srgb, var(--color-primary) 88%, var(--color-dark));
+  color: var(--color-on-primary);
+}
+/* Band und Leiste rücken zusammen: unten am Band und oben an der Leiste weniger Luft,
+   und die Navigation sitzt ohne den Versatz, der für das Logo gedacht war. */
+.home-band > div {
+  padding-bottom: 0.5rem;
+}
+.site-bar > div {
+  padding-top: 0.25rem;
+  padding-bottom: 0.75rem;
+}
+.site-bar nav {
+  margin-top: 0;
+}
+/* Zeichen und Wortmarke stehen schon im Band – im Kopf erscheinen sie erst, wenn die Leiste klebt. */
+.site-bar .site-logo {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.35s ease-out, visibility 0.35s;
+}
+.site-bar.is-stuck .site-logo {
+  opacity: 1;
+  visibility: visible;
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-bar .site-logo {
+    transition: none;
+  }
+}
+
+
+
+.slides {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--color-surface);
+}
+.slides .slide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.9s ease-in-out;
+}
+.slides .slide.is-active {
+  opacity: 1;
+}
+
+
+
+/* Wer Bewegung nicht mag, sieht das erste Bild ohne Überblendung. */
+@media (prefers-reduced-motion: reduce) {
+  .slides .slide {
+    transition: none;
+  }
+}

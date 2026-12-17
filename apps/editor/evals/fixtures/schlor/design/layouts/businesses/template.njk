@@ -1,0 +1,38 @@
+{% extends "shell.njk" %}
+{% block body %}
+<article class="mx-auto max-w-content px-6 py-12">
+  <h1 class="max-w-text text-3xl font-medium leading-tight text-heading md:text-4xl">{{ title }}</h1>
+  {% if slots.intro %}<div class="prose mt-5 max-w-text">{{ slots.intro }}</div>{% endif %}
+
+  {% for unit in slots.units %}
+  <section class="mt-12 border-t border-border pt-10">
+    <div class="{% if unit.image %}grid gap-8 md:grid-cols-2 md:items-start md:gap-12{% endif %}">
+      <div>
+        {% if unit.kicker %}<p class="text-xs font-bold uppercase tracking-[0.18em] text-muted">{{ unit.kicker }}</p>{% endif %}
+        <h2 class="mt-2 text-2xl font-medium leading-tight text-heading md:text-3xl">{{ unit.title }}</h2>
+        {% if unit.text %}<div class="prose mt-4">{{ unit.text }}</div>{% endif %}
+        {% if unit.items and unit.items.length %}
+        <ul class="mt-5 flex flex-wrap gap-2">
+          {% for item in unit.items %}
+          <li class="chip">{{ item }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        {% if unit.note %}<div class="prose mt-4">{{ unit.note }}</div>{% endif %}
+        {% if unit.href %}
+        <p class="mt-6">
+          <a class="inline-flex items-start gap-2 font-semibold leading-snug text-link underline underline-offset-4 hover:decoration-2" href="{{ unit.href }}">
+            <span>{{ unit.link_label }}</span>
+            <svg class="mt-0.5 h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13"></path><path d="M13 6l6 6-6 6"></path></svg>
+          </a>
+        </p>
+        {% endif %}
+      </div>
+      {% if unit.image %}
+      <img class="w-full border border-border object-cover" src="{{ unit.image }}" alt="">
+      {% endif %}
+    </div>
+  </section>
+  {% endfor %}
+</article>
+{% endblock %}

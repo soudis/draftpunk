@@ -1,0 +1,76 @@
+layout: contact
+title:
+  de: Kontakt
+  en: Contact
+slots:
+  footer_logo: /media/umverteilen-logo.png
+  address_heading:
+    de: Postanschrift
+    en: Postal address
+  addresses:
+    - lines:
+        de: |-
+          Rappachgasse 26, A-1110 Wien
+
+          Konto (Direktkredite):  
+          IBAN: AT32 2011 1838 4416 0800  
+          BIC: GIBAATWWXXX
+        en: |-
+          Rappachgasse 26, A-1110 Wien
+
+          Account (direct loans):  
+          IBAN: AT32 2011 1838 4416 0800  
+          BIC: GIBAATWWXXX
+      name:
+        de: SchloR GmbH (FN 486488z)
+        en: SchloR GmbH (FN 486488z)
+    - lines:
+        de: Rappachgasse 26, A-1110 Wien
+        en: Rappachgasse 26, A-1110 Wien
+      name:
+        de: Verein zur Förderung kollektiven Wohnens und kreativer Lebensvisionen (ZVR 236108850)
+        en: Verein zur Förderung kollektiven Wohnens und kreativer Lebensvisionen (ZVR 236108850)
+    - lines:
+        de: Rappachgasse 26, A-1110 Wien
+        en: Rappachgasse 26, A-1110 Wien
+      name:
+        de: Schlorina – Verein für Kultur-, Unterstützungs- und Bildungsarbeit (ZVR 1642359787)
+        en: Schlorina – Verein für Kultur-, Unterstützungs- und Bildungsarbeit (ZVR 1642359787)
+  emails:
+    - address:
+        de: trap@schlor.org
+        en: trap@schlor.org
+      label:
+        de: Trainingshallennutzung
+        en: Training hall use
+    - address:
+        de: anfrage@schlor.org
+        en: anfrage@schlor.org
+      label:
+        de: Raumnutzung
+        en: Room use
+    - address:
+        de: contact@schlor.org
+        en: contact@schlor.org
+      label:
+        de: Sonstige Anfragen
+        en: Other enquiries
+  intro:
+    de: Du möchtest bei uns selber ein Event (Lesung, Party, Filmscreening…) veranstalten oder bist einfach auf der Suche nach einem Raum für ein Treffen deiner Gruppe? Dann nimm gerne mit uns Kontakt auf!
+    en: Would you like to organise an event yourself with us (reading, party, film screening…) or are you simply looking for a room for a meeting of your group? Then get in touch with us!
+  social_heading:
+    de: Social Media
+    en: Social media
+  socials:
+    - href: https://www.instagram.com/schlor_/
+      label:
+        de: Instagram
+        en: Instagram
+    - href: https://twitter.com/schlorrr
+      label:
+        de: Twitter
+        en: Twitter
+    - href: https://www.facebook.com/schlor.org/
+      label:
+        de: Facebook
+        en: Facebook

@@ -1,0 +1,57 @@
+layout: venue
+title:
+  de: Seminarraum
+  en: Seminar room
+slots:
+  footer_logo: /media/umverteilen-logo.png
+  access:
+    de: Ebenerdig begehbar. Das barrierefreie WC befindet sich ebenfalls im Erdgeschoß.
+    en: Step-free access. The accessible toilet is on the ground floor as well.
+  booking:
+    de: |-
+      **Raumnutzungsgebühr nach Absprache**
+
+      Du benötigst mehr Platz? Kein Problem! Unser Seminarraum kann auch in Kombination mit unserem 68 m² [Veranstaltungsraum](/veranstaltungsraum/) genutzt werden.
+
+      Für Anfragen und Buchungen kontaktiere uns bitte unter:
+    en: |-
+      **Room fee by arrangement**
+
+      Need more space? No problem! Our seminar room can also be used together with our 68 m² [event room](/veranstaltungsraum/).
+
+      For enquiries and bookings please contact us at:
+  booking_heading:
+    de: Raumnutzung und Anfrage
+    en: Room use and booking
+  contact_label:
+    de: Kontakt
+    en: Contact
+  email:
+    de: anfrage@crap.wien
+    en: anfrage@crap.wien
+  equipment:
+    de: |-
+      - Flipcharts
+      - Beamer
+      - Leinwand
+      - Kleine Teeküche
+      - Terrasse
+      - Ruhe: Blick in den Rappacher Forst
+    en: |-
+      - Flipcharts
+      - Projector
+      - Screen
+      - Small kitchenette
+      - Terrace
+      - Quiet: a view into the Rappacher Forst
+  equipment_heading:
+    de: Ausstattung und Technik
+    en: Facilities and equipment
+  gallery: []
+  intro:
+    de: Du suchst einen Ort für konzentriertes Arbeiten, Plenieren oder Klausieren? Dann bist du bei uns genau richtig! Unser **37 m²** großer Seminarraum bietet alles, was du für Treffen und Seminare benötigst.
+    en: Looking for a place for concentrated work, plenary sessions or strategy meetings? Then you have come to the right place! Our **37 m²** seminar room offers everything you need for meetings and seminars.
+  lead: /media/img-20231016-131641-1.jpg
+  lead_caption:
+    de: Der Seminarraum mit Tischen, Stühlen und Blick ins Grüne.
+    en: The seminar room with tables, chairs and a view of the greenery.

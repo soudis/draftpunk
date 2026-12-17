@@ -14,20 +14,38 @@ type ChatBody = {
   [key: string]: unknown
 }
 
+/**
+ * Remembers the thought signature of every tool call in an answer, streamed (the editor's chat) or whole (a
+ * request that does not stream, such as the evals'), so the next step can send it back.
+ */
 export function tapThoughtSignatures(response: Response, store: Map<string, string>): Response {
   if (!response.body) return response
   const decoder = new TextDecoder()
   const pending = new Map<number, { id?: string; signature?: string }>()
   let buffer = ''
+  // An answer that is not streamed is one JSON document, kept whole until it is read at the end.
+  let whole = ''
+  let streamed = false
   const stream = response.body.pipeThrough(
     new TransformStream<Uint8Array, Uint8Array>({
       transform(chunk, controller) {
-        buffer += decoder.decode(chunk, { stream: true })
-        buffer = takeLines(buffer, (line) => rememberLine(line, pending, store))
+        const text = decoder.decode(chunk, { stream: true })
+        if (!streamed) whole += text
+        buffer += text
+        buffer = takeLines(buffer, (line) => {
+          if (line.trim().startsWith('data:')) streamed = true
+          rememberLine(line, pending, store)
+        })
         controller.enqueue(chunk)
       },
       flush() {
         takeLines(`${buffer}\n`, (line) => rememberLine(line, pending, store))
+        if (streamed || !whole.trim().startsWith('{')) return
+        try {
+          rememberPayload(JSON.parse(whole) as Payload, new Map(), store)
+        } catch {
+          // not JSON: nothing to remember
+        }
       },
     }),
   )
@@ -75,16 +93,22 @@ function rememberLine(
   if (!trimmed.startsWith('data:')) return
   const data = trimmed.slice(5).trim()
   if (!data || data === '[DONE]') return
-  let payload: { choices?: { delta?: { tool_calls?: ToolCall[] }; message?: { tool_calls?: ToolCall[] } }[] }
+  let payload: Payload
   try {
-    payload = JSON.parse(data) as typeof payload
+    payload = JSON.parse(data) as Payload
   } catch {
     return
   }
+  rememberPayload(payload, pending, store)
+}
+
+type Payload = { choices?: { delta?: { tool_calls?: ToolCall[] }; message?: { tool_calls?: ToolCall[] } }[] }
+
+function rememberPayload(payload: Payload, pending: Map<number, { id?: string; signature?: string }>, store: Map<string, string>) {
   for (const choice of payload.choices ?? []) {
     const calls = choice.delta?.tool_calls ?? choice.message?.tool_calls ?? []
-    for (const call of calls) {
-      const index = call.index ?? 0
+    for (const [position, call] of calls.entries()) {
+      const index = call.index ?? (choice.message ? position : 0)
       const current = pending.get(index) ?? {}
       if (call.id) current.id = call.id
       const signature = call.extra_content?.google?.thought_signature

@@ -49,3 +49,28 @@ test('a signature split across chunks is kept once the tool call id arrives', as
   await response.text()
   assert.equal(store.get('call-2'), 'sig-b')
 })
+
+test('a tool call in an answer that is not streamed keeps its thought signature too', async () => {
+  const store = new Map<string, string>()
+  const json = JSON.stringify(
+    {
+      choices: [
+        {
+          message: {
+            role: 'assistant',
+            tool_calls: [
+              { id: 'call-3', type: 'function', extra_content: { google: { thought_signature: 'sig-c' } }, function: { name: 'read_design', arguments: '{}' } },
+              { id: 'call-4', type: 'function', extra_content: { google: { thought_signature: 'sig-d' } }, function: { name: 'read_layout', arguments: '{}' } },
+            ],
+          },
+        },
+      ],
+    },
+    null,
+    2,
+  )
+  const response = tapThoughtSignatures(new Response(json, { headers: { 'content-type': 'application/json' } }), store)
+  assert.equal(await response.text(), json)
+  assert.equal(store.get('call-3'), 'sig-c')
+  assert.equal(store.get('call-4'), 'sig-d')
+})
