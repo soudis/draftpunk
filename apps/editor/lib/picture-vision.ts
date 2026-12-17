@@ -40,7 +40,7 @@ export async function suggestPicture(bytes: Uint8Array, kind: PictureKind, hint 
       : { type: 'image' as const, image: bytes, mediaType: mediaType(kind) }
   const svgText = kind === 'svg' ? new TextDecoder().decode(bytes.subarray(0, 8000)) : ''
   const result = await generateText({
-    model: modelFor(modelSettings, { task: 'content', model: modelSettings.model, thinking: 'off' }),
+    model: modelFor(modelSettings, { model: modelSettings.model, thinking: 'lowest' }),
     messages: [
       {
         role: 'user',

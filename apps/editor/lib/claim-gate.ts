@@ -85,7 +85,7 @@ export function claimGateMiddleware(gate: ReplyGate): LanguageModelMiddleware {
 }
 
 /** The model for a step: wrapped by the gate when the latest comparison says the change is not done. */
-export function gatedModel(gate: ReplyGate, model: LanguageModel): { model: LanguageModel } | Record<string, never> {
-  if (!gate.pendingHold() || typeof model === 'string') return {}
+export function gatedModel(gate: ReplyGate, model: LanguageModel | undefined): { model: LanguageModel } | Record<string, never> {
+  if (!gate.pendingHold() || !model || typeof model === 'string') return {}
   return { model: wrapLanguageModel({ model, middleware: claimGateMiddleware(gate) }) }
 }

@@ -87,7 +87,11 @@ export function checkShots(check: DoneCheck, path: string): ShotKey[] {
   return checkWidths(check).flatMap((viewport) => picked.map((state) => ({ path, viewport, state })))
 }
 
-export type GateResult = { id: number; blocking: boolean; report: string }
+/**
+ * The latest comparison of a reply: blocking when the change is not done, because nothing changed visibly (unchanged)
+ * or a done check fails (failing: what each failing check was for). The turn summary reads it too.
+ */
+export type GateResult = { id: number; blocking: boolean; report: string; unchanged: boolean; failing: string[] }
 
 const width = (viewport: ViewportName) => (viewport === 'mobile' ? 'phone' : 'desktop')
 
@@ -157,6 +161,8 @@ export class ReplyGate {
     ])
     const lines: string[] = []
     let blocking = false
+    let unchanged = false
+    let failing: string[] = []
     if (shots) {
       const changed: string[] = []
       const same: string[] = []
@@ -186,6 +192,7 @@ export class ReplyGate {
       }
       if (changed.length === 0 && same.length > 0) {
         blocking = true
+        unchanged = true
         lines.push(`Before and after: nothing changed visibly on ${same.join('; ')}.`)
       } else if (changed.length > 0) {
         lines.push(`Before and after, since this reply's first design change: changed on ${changed.join('; ')}.${same.length > 0 ? ` No visible change on ${same.join('; ')}.` : ''}`)
@@ -193,7 +200,8 @@ export class ReplyGate {
     } else lines.push('(The pictures after the change could not be taken.)')
     if (results && results.length > 0) {
       lines.push(`Done checks:\n- ${describeResults(results).join('\n- ')}`)
-      if (results.some((result: CheckResult) => result.ok === false)) blocking = true
+      failing = results.filter((result: CheckResult) => result.ok === false).map((result: CheckResult) => result.check.what)
+      if (failing.length > 0) blocking = true
     } else if (!results && this.checks.size > 0) lines.push('(The done checks could not be run.)')
     if (blocking) {
       lines.push(
@@ -201,7 +209,7 @@ export class ReplyGate {
       )
     }
     this.runs += 1
-    this.latest = { id: this.runs, blocking, report: lines.join('\n') }
+    this.latest = { id: this.runs, blocking, report: lines.join('\n'), unchanged, failing }
     return this.latest
   }
 

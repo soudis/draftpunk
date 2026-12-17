@@ -4,4 +4,4 @@ Phase 7 of the harness plan classified each request as setup, design or content 
 
 This replaces the thinking part of ADR 0018; the history rebuilt from the site stays. Which model is the default is decided by the evals of Stage H: `deepseek-flash` is the baseline, Gemini 4 Hydrogen and Gemini 3.8 Flash are the candidates, and Gemini 4 Carbon is the ceiling. A Gemini model becomes the default if it at least halves corrections and false claims of done on the evals while at least 80% of input is read from the cache. At December 2026 prices the two schlor chats would have cost about $5 to $9 on DeepSeek and about $60 to $80 on Gemini 4 Hydrogen or Gemini 3.8 Flash.
 
-Decided in December 2026 from the schlor review; not built yet.
+Decided in December 2026 from the schlor review; built in part 1 of Stage H.

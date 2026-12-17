@@ -28,6 +28,7 @@ test('a tool is a read, a change or a check', () => {
   assert.equal(toolKind('read_page'), 'read')
   assert.equal(toolKind('inspect_website'), 'read')
   assert.equal(toolKind('site_map'), 'read')
+  assert.equal(toolKind('measure'), 'check')
   assert.equal(toolKind('write_page'), 'change')
   assert.equal(toolKind('add_font'), 'change')
   assert.equal(toolKind('check_design'), 'check')

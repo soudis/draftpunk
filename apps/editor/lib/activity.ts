@@ -68,7 +68,7 @@ export type ToolKind = 'read' | 'change' | 'check' | 'other'
 export function toolKind(name: string): ToolKind {
   if (SITE_WRITES.has(name) || /^(?:add|propose|save|write|edit|set|fork|replace|delete)_/.test(name)) return 'change'
   if (/^(?:read|list|search|inspect|site_map)/.test(name)) return 'read'
-  if (/^(?:check|preview)_/.test(name)) return 'check'
+  if (/^(?:check|preview)_/.test(name) || name === 'measure') return 'check'
   return 'other'
 }
 

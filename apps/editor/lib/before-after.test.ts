@@ -34,7 +34,7 @@ test('two pictures are compared by the share of pixels that differ, where, and t
 /** A gate whose latest comparison says the change is not done. */
 function heldGate(): ReplyGate {
   const gate = new ReplyGate()
-  gate.latest = { id: 1, blocking: true, report: 'Before and after: nothing changed visibly on / at desktop, at rest.' }
+  gate.latest = { id: 1, blocking: true, report: 'Before and after: nothing changed visibly on / at desktop, at rest.', unchanged: true, failing: [] }
   return gate
 }
 
@@ -79,7 +79,7 @@ test('a step that calls a tool passes as it is, and nothing is held when the cha
   assert.equal(count, 1)
   assert.equal(gate.heldFor, 0)
   const seen = new ReplyGate()
-  seen.latest = { id: 1, blocking: false, report: 'changed' }
+  seen.latest = { id: 1, blocking: false, report: 'changed', unchanged: false, failing: [] }
   assert.deepEqual(gatedModel(seen, model), {})
 })
 
@@ -132,6 +132,7 @@ test('in a browser: an edit that changes nothing visible, or whose done check fa
     assert.match(unseen, /FAILS: menu centred vertically in the band \(\/band\/, desktop: 2px below the vertical centre\)/)
     assert.match(unseen, /So the change is not done: do not say it is\./)
     assert.equal(verifier.gate.pendingHold()?.blocking, true)
+    assert.deepEqual([verifier.gate.latest?.unchanged, verifier.gate.latest?.failing], [true, ['menu centred vertically in the band']])
 
     const fixed = String(await tools.edit_layout.execute!({ name: 'band', part: 'style', find: 'top: 22px;', replace: 'top: 20px;', scope: { kind: 'layout', name: 'band' } }, call))
     assert.match(fixed, /Before and after, since this reply's first design change: changed on \/band\/ at phone, at rest \(.*\); \/band\/ at desktop, at rest/)

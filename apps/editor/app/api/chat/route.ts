@@ -3,22 +3,30 @@ import { imageSettingsPath, readStoredImageSettings, resolveImageSettings } from
 import { convertToModelMessages, streamText, type UIMessage } from 'ai'
 import { commitAll } from '@/lib/git'
 import { chatErrorText } from '@/lib/api-error'
-import { modelFor, quietModelFor } from '@/lib/provider'
-import { classifyRequest, planRequest } from '@/lib/routing'
+import { modelFor } from '@/lib/provider'
 import { modelSupportsVision } from '@/lib/model-catalog'
 import { needsReasoningPassBack, outputLimit } from '@/lib/thinking'
 import { sessionFromRequest } from '@/lib/session'
 import { chatDatabasePath, siteRoot } from '@/lib/site'
 import { setupAccepted } from '@schlor/generator'
-import { agentRun } from '@/lib/agent'
+import { agentRun, STEP_LIMIT } from '@/lib/agent'
+import { summaryTransform } from '@/lib/turn-summary'
+import { createVerifier } from '@/lib/verify'
+import { replySubject, requestBody } from '@/lib/commit-message'
+import { parseEditorLanguage } from '@/lib/ui-text'
 import { withoutEmptyReplies } from '@/lib/history'
 import { parseMode } from '@/lib/mode'
 import { nameFromFirstInput } from '@/lib/chat-name'
 import { currentModelSettings } from '@/lib/model-settings'
 import { chatFor, chatsFor, editorDatabase, rememberReply, storeChat } from '@/lib/sessions'
-import { recordBadCall, recordStep, stepTools } from '@/lib/usage-log'
+import { recordBadCall, recordLimitation, recordStep, stepTools } from '@/lib/usage-log'
 
 export const runtime = 'nodejs'
+
+function lastUserText(messages: UIMessage[]): string {
+  const user = [...messages].reverse().find((message) => message.role === 'user')
+  return (user?.parts ?? []).flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n')
+}
 
 export async function GET(request: Request) {
   const session = await sessionFromRequest(request)
@@ -33,7 +41,7 @@ export async function POST(request: Request) {
   if (!modelSettings.apiKey) {
     return new Response('LLM_API_KEY is not set', { status: 400 })
   }
-  const posted = (await request.json()) as { messages: UIMessage[]; mode?: string; sessionId?: string }
+  const posted = (await request.json()) as { messages: UIMessage[]; mode?: string; sessionId?: string; language?: string }
   // A request that failed leaves an empty reply in the chat; it is neither sent again nor stored.
   const body = { ...posted, messages: withoutEmptyReplies(posted.messages) }
   const mode = parseMode(body.mode)
@@ -50,17 +58,31 @@ export async function POST(request: Request) {
       ? nameFromFirstInput(firstText.text)
       : undefined
   const root = siteRoot()
-  const plan = planRequest(modelSettings, classifyRequest(body.messages, mode))
+  // Every chat turn goes to the one configured model with thinking on (ADR 0026). The step log keeps a task for
+  // reports: the editor's mode.
+  const model = modelSettings.model
   let step = 0
+  let unfinished = false
+  // One verifier for the turn: the agent's design tools fill its reply gate, and the turn summary reads it.
+  const verifier = createVerifier()
   const result = streamText({
-    model: modelFor(modelSettings, plan),
+    model: modelFor(modelSettings, { model, thinking: 'on' }),
     ...agentRun(mode, root, {
-      vision: modelSupportsVision(modelSettings.baseURL, plan.model, process.env.LLM_VISION),
+      vision: modelSupportsVision(modelSettings.baseURL, model, process.env.LLM_VISION),
       cacheDir: path.join(path.dirname(chatDatabasePath()), 'web-cache'),
-      keepReasoning: needsReasoningPassBack(modelSettings.baseURL) && plan.thinking === 'default',
+      keepReasoning: needsReasoningPassBack(modelSettings.baseURL),
       maxOutputTokens: outputLimit(modelSettings.baseURL),
-      quietModel: quietModelFor(modelSettings, plan),
+      request: lastUserText(body.messages),
+      person: session.email,
+      verifier,
       image: resolveImageSettings(readStoredImageSettings(imageSettingsPath()), undefined, { baseURL: modelSettings.baseURL, apiKey: modelSettings.apiKey }),
+      onLimitation: (report) => {
+        try {
+          recordLimitation(editorDatabase(), { sessionId, turn: userCount, model, ...report })
+        } catch (error) {
+          console.error('Could not record the limitation report', error)
+        }
+      },
       onBadCall: (call) => {
         try {
           recordBadCall(editorDatabase(), { sessionId, turn: userCount, ...call })
@@ -71,14 +93,16 @@ export async function POST(request: Request) {
     }),
     messages: await convertToModelMessages(body.messages),
     abortSignal: request.signal,
+    // A turn that hits the step cap or stops early ends with a summary from the tool log, never an empty reply.
+    experimental_transform: summaryTransform({ stepLimit: STEP_LIMIT, language: parseEditorLanguage(body.language), onSummary: () => (unfinished = true), gate: () => verifier.gate.latest }),
     onStepFinish: (finished) => {
       try {
         recordStep(editorDatabase(), {
           sessionId,
           turn: userCount,
           step: (step += 1),
-          model: plan.model,
-          task: plan.task,
+          model,
+          task: mode,
           inputTokens: finished.usage.inputTokens ?? 0,
           cachedInputTokens: finished.usage.cachedInputTokens ?? 0,
           outputTokens: finished.usage.outputTokens ?? 0,
@@ -101,13 +125,11 @@ export async function POST(request: Request) {
       return chatErrorText(error)
     },
     onFinish: async ({ messages }) => {
-      const latestUser = [...body.messages].reverse().find((message) => message.role === 'user')
-      const text = latestUser?.parts.find((part) => part.type === 'text')
-      const revision = commitAll(root, text && 'text' in text ? text.text : 'Editor change', {
-        name: session.name,
-        email: session.email,
-      }, 'reply')
+      // The change is named by a sentence the agent wrote about it; the person's request goes into the body.
+      const request = lastUserText(body.messages)
       const assistant = [...messages].reverse().find((message) => message.role === 'assistant')
+      const reply = (assistant?.parts ?? []).flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n\n')
+      const revision = commitAll(root, replySubject(reply, request, unfinished), { name: session.name, email: session.email }, 'reply', requestBody(request))
       if (revision && assistant?.id) rememberReply(sessionId, assistant.id, revision)
       // A chat leaves setup when the setup is accepted, by the agent or by the person.
       const savedMode = mode === 'setup' && setupAccepted(root) ? 'edit' : mode

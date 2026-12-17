@@ -35,6 +35,9 @@ export const MODEL_PROVIDERS: ModelProvider[] = [
     baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai',
     models: [
       'gemini-3.8-flash',
+      'gemini-4-hydrogen',
+      'gemini-4-neon',
+      'gemini-4-carbon',
       'gemini-3.7-flash',
       'gemini-3.6-flash',
       'gemini-3.5-flash',
@@ -99,7 +102,7 @@ export const MODEL_PROVIDERS: ModelProvider[] = [
   {
     name: 'DeepSeek',
     baseURL: 'https://api.deepseek.com',
-    models: ['deepseek-flash', 'deepseek-v4-pro'],
+    models: ['deepseek-flash'],
   },
   {
     // One key for many models, by Runware's own ids (provider:model@variant). Its chat endpoint follows the OpenAI format.
