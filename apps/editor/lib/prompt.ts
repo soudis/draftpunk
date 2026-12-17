@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { formatCatalog, layoutCatalog, pagesByLayout, readSiteConfig, readTokens, tokenSummary } from '@schlor/generator'
+import { formatOthersChanges, othersChanges } from './history-log'
 import { listReferences } from './references'
 import { readRules } from './rules'
 import type { EditorMode } from './mode'
@@ -32,6 +33,7 @@ const EDIT_RULES = `You edit a housing project's website with tools. You may cha
 ## Tokens and rules
 - Colors, fonts, corner radii, and content widths are design tokens, kept in tokens.yml and listed below. In a layout or a stylesheet use them by name: bg-primary, text-on-primary, text-heading, font-serif, rounded-card, max-w-content in a class, or var(--color-primary) in CSS. Do not write a color value or name a font that is not a token. To change the look of the whole site, change a token with edit_design. When the site needs a new color, add it to tokens.yml first, with an on- color that reads well on it.
 - The tool tells you when a file uses a raw color, a font that is not a token, a default palette color, or an inline style. That is advice: change what is worth changing. check_design reviews the whole design.
+- A value the person gives exactly, such as a hex color or a size, is used as given: in the token or the style it belongs to, not darkened, mixed, rounded or replaced by a value you find better. If it reads badly (too little contrast, too large for a phone), apply it and say so, and let the person decide. A design tool's result lists the values the person gave beside the values the change writes.
 - When the person states a preference that should hold for the whole site, such as “buttons are always square” or “no full-bleed photos”, call add_rule with one short line. Follow the rules listed below.
 
 ## What every site has, and what it loads
@@ -52,7 +54,7 @@ design/brief.md is the shared look of the whole site: colors, type, spacing, moo
 - save_picture only for a picture the person named, and call list_pictures first in case it is stored. Put a picture on a page only when the person says which page.
 - Events and places: call read_event, then write_event with the same slug. Event field option ids must already exist. Event files are not design files. Write every language that is not optional.
 - To remove content older than a period, use today's date in the site's timezone. A news item is old when its date is before the cutoff. An event is old when the later of its start and end, across every date, is before the cutoff. Skip pages with no date, events with no dates, places, pictures, and the home page unless the person names them. Delete each match, say what you removed, and call set_homepage_news if a deleted slug was listed there.
-- Finish by saying what changed. If nothing was saved, say that.`
+- Finish by saying what changed. Begin that reply with one plain sentence that names the change, such as "The band under the header is #d65050 now." or "Die Seite Anfahrt hat jetzt die Wegbeschreibung mit dem Rad.": it becomes the line of this change in the site's history. If nothing was saved, say that.`
 
 const SETUP_RULES = `You are in setup: the first conversation that decides a new site's languages, layouts, labels, event fields, look, and first content. Besides the content and design tools you may use propose_setup and accept_setup.
 
@@ -85,7 +87,8 @@ const BROWSER_RULES = `## Looking at the result
 
 const VISION_RULES = `- Call preview_page to look at a page when the question is how it looks: after a redesign, or when the person wants it to match another site. You see the picture once, in the next step, so say what you see, then act on it.`
 
-export type PromptFeatures = { browser?: boolean; vision?: boolean }
+/** person: the email of the person in this chat; the draft's last changes by everyone else are listed for them. */
+export type PromptFeatures = { browser?: boolean; vision?: boolean; person?: string }
 
 export function systemPrompt(mode: EditorMode, root: string, now: Date = new Date(), features: PromptFeatures = {}): string {
   const brief = fs.readFileSync(path.join(root, 'design', 'brief.md'), 'utf8')
@@ -107,5 +110,17 @@ export function systemPrompt(mode: EditorMode, root: string, now: Date = new Dat
   const ruleBlock = lasting.length > 0 ? `\n\nRules from the person, for the whole site:\n${lasting.map((rule) => `- ${rule}`).join('\n')}` : ''
   const references = listReferences(root)
   const saved = references.length > 0 ? `\n\nSaved references, sites to match:\n${references.map((item) => `- ${item.host}${item.note ? ` — ${item.note}` : ''}`).join('\n')}` : ''
-  return `${rules}\n\n# This site\nToday: ${today} (${site.timezone}).\nLanguages, first is the default: ${languages}.\n\nLayouts:\n${catalog}${tokenBlock}${ruleBlock}${saved}\n\nDesign brief:\n${brief}`
+  // Last, so the rest of the prompt stays the same when someone else changes the draft.
+  const others = features.person === undefined ? [] : recentByOthers(root, features.person)
+  const othersBlock = others.length > 0 ? `\n\nThe last changes other people made to the draft, newest first. Keep them unless the person asks to change them, and say so when your change touches one:\n${formatOthersChanges(others)}` : ''
+  return `${rules}\n\n# This site\nToday: ${today} (${site.timezone}).\nLanguages, first is the default: ${languages}.\n\nLayouts:\n${catalog}${tokenBlock}${ruleBlock}${saved}\n\nDesign brief:\n${brief}${othersBlock}`
+}
+
+function recentByOthers(root: string, person: string) {
+  try {
+    return othersChanges(root, person)
+  } catch {
+    // A site folder without history (a test fixture, a fresh copy) has no one else's changes to show.
+    return []
+  }
 }

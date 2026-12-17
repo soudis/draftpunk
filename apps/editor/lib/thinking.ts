@@ -1,18 +1,27 @@
-import type { ModelMessage } from 'ai'
 import { normalizeModelBase } from './model-catalog'
 
-export type Thinking = 'default' | 'off'
+/**
+ * on: the model thinks as its provider sets it, for every chat turn (ADR 0026). lowest: as little as the provider
+ * allows, for small helper calls such as naming a chat or describing a picture.
+ */
+export type Thinking = 'on' | 'lowest'
 
 const DEEPSEEK = 'https://api.deepseek.com'
 const ZAI = 'https://api.z.ai/api/paas/v4'
 const OPENAI = 'https://api.openai.com/v1'
+const GOOGLE = 'https://generativelanguage.googleapis.com/v1beta/openai'
 
-/** What a provider needs in the request to answer without a long chain of thought. Unknown providers get nothing. */
+/**
+ * What a provider needs in the request to answer with as little chain of thought as it allows. Gemini 3 and later
+ * cannot switch thinking off, so they get the lowest effort. Unknown providers get nothing.
+ */
 export function thinkingParams(baseURL: string, model: string, thinking: Thinking): Record<string, unknown> {
-  if (thinking !== 'off') return {}
+  if (thinking !== 'lowest') return {}
   const base = normalizeModelBase(baseURL)
+  const name = model.trim().toLowerCase()
   if (base === normalizeModelBase(DEEPSEEK) || base === normalizeModelBase(ZAI)) return { thinking: { type: 'disabled' } }
-  if (base === normalizeModelBase(OPENAI) && /^gpt-(5|6)/.test(model.trim().toLowerCase())) return { reasoning_effort: 'minimal' }
+  if (base === normalizeModelBase(OPENAI) && /^gpt-(5|6)/.test(name)) return { reasoning_effort: 'minimal' }
+  if (base === normalizeModelBase(GOOGLE) && /^gemini-/.test(name)) return { reasoning_effort: 'low' }
   return {}
 }
 
@@ -34,7 +43,7 @@ type ChatBody = {
 export function shapeRequestBody<T extends ChatBody>(body: T, context: { baseURL: string; model: string; thinking: Thinking }): T {
   const extra = thinkingParams(context.baseURL, context.model, context.thinking)
   const shaped: ChatBody = { ...body, ...extra }
-  if (context.thinking === 'default' && needsReasoningPassBack(context.baseURL) && Array.isArray(shaped.tools) && shaped.tools.length > 0 && shaped.messages) {
+  if (context.thinking === 'on' && needsReasoningPassBack(context.baseURL) && Array.isArray(shaped.tools) && shaped.tools.length > 0 && shaped.messages) {
     shaped.messages = shaped.messages.map((message) =>
       message.role === 'assistant' && typeof message.reasoning_content !== 'string' ? { ...message, reasoning_content: '' } : message,
     )
@@ -49,33 +58,4 @@ export function shapeRequestBody<T extends ChatBody>(body: T, context: { baseURL
 export function outputLimit(baseURL: string): number | undefined {
   const base = normalizeModelBase(baseURL)
   return base === normalizeModelBase(DEEPSEEK) || base === normalizeModelBase(ZAI) ? 32_768 : undefined
-}
-
-// Tools that write content or take it over. The step after one of them is mostly the next such call, which needs no
-// chain of thought. The step after a read is left alone: it may be the one that decides a design.
-const MECHANICAL_TOOLS = new Set([
-  'import_pages',
-  'copy_menu',
-  'write_page',
-  'set_slot',
-  'edit_slot',
-  'write_event',
-  'write_place',
-  'delete_page',
-  'delete_event',
-  'delete_place',
-  'set_homepage_news',
-  'save_picture',
-  'fit_picture',
-  'discard_picture',
-  'set_picture_alt',
-  'describe_pictures',
-])
-
-/** Whether the step that is about to run answers only the results of content-writing tools. */
-export function isMechanicalStep(messages: ModelMessage[]): boolean {
-  const last = messages[messages.length - 1]
-  if (!last || last.role !== 'tool' || !Array.isArray(last.content)) return false
-  const results = (last.content as { type: string; toolName?: string }[]).filter((part) => part.type === 'tool-result')
-  return results.length > 0 && results.every((part) => MECHANICAL_TOOLS.has(String(part.toolName)))
 }

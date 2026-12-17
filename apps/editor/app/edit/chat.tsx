@@ -907,12 +907,14 @@ function ChatConversation({
   const onSavedRef = useRef(onSaved)
   onSavedRef.current = onSaved
   const sessionRef = useRef(sessionId)
+  const languageRef = useRef(language)
+  languageRef.current = language
   const transport = useMemo(
     () =>
       new DefaultChatTransport<UIMessage>({
         api: '/api/chat',
         prepareSendMessagesRequest: ({ messages, body }) => ({
-          body: { ...body, messages, mode: modeRef.current, sessionId: sessionRef.current },
+          body: { ...body, messages, mode: modeRef.current, sessionId: sessionRef.current, language: languageRef.current },
         }),
       }),
     [],
