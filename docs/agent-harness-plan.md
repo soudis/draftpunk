@@ -676,7 +676,23 @@ What these runs point at:
 
 Found later, when the run log kept tool inputs: a scenario's site was never built before its first turn (`initSite` and the fixture copy leave no `dist`, while the editor's `siteRoot()` builds one). Until the agent's first write built it, every look tool was served a "Not found" page, silently: `measure` found nothing and an `open` found no menu. Every run above, the baseline included, started blind in this way. `runScenario` builds the site before the first turn since.
 
-Eval spend so far: about $4.45 of the $25 cap.
+#### Menu centred, run again (deepseek-flash)
+
+Three more runs of the menu scenario, each after a change made because of the one before:
+
+| Main at | What was new | Checks | What the model did | Cost |
+|---|---|---|---|---|
+| `8f0d86b` | the `open` state | fail, as before | opened the phone menu and centred its entries; two `measure` calls with `open` failed, then unexplained | $0.04 |
+| `7c47213` | tool inputs in the run log | fail, as before | the log showed the two failures came from the unbuilt site (see above); fixed the phone submenu, shifted 96 px left | $0.05 |
+| `098aa9f` | the site built before the first turn | fail, as before | every look worked; measured the bar, then fixed the phone submenu again | $0.07 |
+
+What the last run shows: the tools found the defect, and the model did not act on it. At step 8 `measure` at 1280 px said `.site-bar nav` sits "4px above the vertical centre" of `.site-bar > div`, whose padding is 4 px at the top and 12 px at the bottom. At step 9, at 375 px, it said the same of the "Menü" label. The model then opened the menu, found the submenu lists shifted 96 px left (real, and fixed), and called that the request. Its three done checks test horizontal centring and staying in the column, though the request says "nicht vertikal mittig". They hold, so the gate has nothing to hold back. The reply claims done, and the eval's checks find the bar 3.5 px high (1280) and the label 4 px high (375), as at the start.
+
+Next, not decided:
+- A prompt rule: before a design change, quote the measurement that shows what the person named, and write a done check on that axis or property.
+- The same scenario on a stronger model once the Gemini credits are back, to tell a deepseek-flash limit from a harness one.
+
+Eval spend so far: about $4.60 of the $25 cap.
 
 
 ### Stage H, part 3 is built (seeing and verifying)
