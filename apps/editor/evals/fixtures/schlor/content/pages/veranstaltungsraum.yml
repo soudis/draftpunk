@@ -1,0 +1,90 @@
+layout: venue
+title:
+  de: Veranstaltungsraum
+  en: Event room
+slots:
+  footer_logo: /media/umverteilen-logo.png
+  access:
+    de: Der Raum ist **barrierearm zugänglich**, das WC ebenfalls. **Bühne und Theke sind leider nicht barrierefrei.**
+    en: The room is **accessible with few barriers**, as is the toilet. **The stage and the bar are unfortunately not accessible.**
+  booking:
+    de: |-
+      Die Raumnutzungsgebühr hilft, Raum und Gelände abzubezahlen – niemand profitiert privat. Sie richtet sich nach finanziellen Möglichkeiten, Zweck der Veranstaltung und Betreuungsaufwand.
+
+      Der Raum wird ehrenamtlich betreut, daher kann die Antwort etwas dauern. Wenn ihr den Raum nutzen wollt, schreibt uns bitte: Was geplant ist, Datum und Dauer.
+
+      Falls ihr für eure Veranstaltung zusätzliche Räume (z. B. Werkstatt- oder Seminarraum) benötigt, gebt das bitte gleich bei der Anfrage an. Gerne besichtigen wir die Räumlichkeiten gemeinsam. Wir freuen uns außerdem, wenn ihr uns sagt, wie ihr auf uns aufmerksam geworden seid.
+    en: |-
+      The room fee helps to pay off the room and the grounds – nobody profits privately. It depends on financial means, the purpose of the event and the amount of support needed.
+
+      The room is looked after on a voluntary basis, so an answer may take a while. If you want to use the room, please tell us: what is planned, the date and the duration.
+
+      If you need additional rooms for your event (e.g. workshop or seminar room), please mention this in your enquiry. We are happy to show you the rooms together. We are also glad if you tell us how you found out about us.
+  booking_heading:
+    de: Raumnutzung und Anfrage
+    en: Use of the room and enquiries
+  contact_label:
+    de: Kontakt
+    en: Contact
+  email:
+    de: schlorina@crap.wien
+    en: schlorina@crap.wien
+  equipment:
+    de: |-
+      Vor Ort gibt es fast alles, was man für eine Veranstaltung braucht: Bühne, rollbare Bar, Waschbecken, Mikrofone, PA, (Allen & Heath-)Digitalmischpult sowie Beamer mit großer Leinwand. Backline (außer Mikrofone & Monitore) ist nicht fix vorhanden, kann aber nach Absprache ausgeliehen werden.
+
+      Für alles, was über einfaches Musikabspielen hinausgeht: Wenn ihr selbst niemanden für Technik habt, stellen wir gerne den Kontakt zu Tontechniker\*innen her – faire Bezahlung ist uns dabei wichtig.
+    en: |-
+      Almost everything you need for an event is on site: stage, mobile bar, washbasin, microphones, PA, (Allen & Heath) digital mixing desk and a projector with a large screen. Backline (except microphones and monitors) is not permanently available but can be borrowed by arrangement.
+
+      For anything beyond simply playing music: if you have no one for the technical side, we are happy to put you in touch with sound technicians\* – fair pay matters to us.
+  equipment_heading:
+    de: Ausstattung und Technik
+    en: Equipment and technical setup
+  formats:
+    de: |-
+      Wir freuen uns über Konzerte, Filmscreenings, Lesekreise, Diskussionen, Workshops, Spieleabende, Ausstellungen, Brunches, Soli-Events, Vernetzung und vieles mehr.
+
+      Uns ist wichtig, dass bei Veranstaltungen **FINTA\***-Personen auf der Bühne vertreten sind – mindestens so, dass es keinen Überhang an Cis-Männern gibt.
+
+      (FINTA\* = Frauen, inter-, nicht-binäre, trans- und agender Personen)
+    en: |-
+      We are happy about concerts, film screenings, reading circles, discussions, workshops, games nights, exhibitions, brunches, benefit events, networking and much more.
+
+      It matters to us that **FINTA\*** people are represented on stage at events – at least so that there is no surplus of cis men.
+
+      (FINTA\* = women, inter, non-binary, trans and agender people)
+  formats_heading:
+    de: Formate
+    en: Formats
+  gallery:
+    - caption:
+        de: Spieleabend
+        en: Games night
+      src: /media/img-20221112-213412.jpg
+    - caption:
+        de: DIYT
+        en: DIYT
+      src: /media/img-20230218-171037-1.jpg
+    - caption:
+        de: its always sunny in...
+        en: its always sunny in...
+      src: /media/img-20221109-183015.jpg
+    - caption:
+        de: Tontechnik-Workshop
+        en: Sound workshop
+      src: /media/2022-06-20-tontechnik-workshop-for-dummies-in-schlorida.jpg
+  gallery_heading:
+    de: Fotogalerie
+    en: Photo gallery
+  intro:
+    de: Der Veranstaltungsraum bei **SchloR** ist ca. **68 m²** groß und eignet sich für unterschiedliche Formate – von Konzerten bis Workshops. Der Raum liegt im **Erdgeschoss**, hat **Tageslicht** und es gibt **Platz zum Draußensitzen**.
+    en: The event room at **SchloR** is about **68 m²** and suits different formats – from concerts to workshops. It is on the **ground floor**, has **daylight** and there is **room to sit outside**.
+  lead: /media/veranstaltungsraum-riuvj2xkzhdpa1i3avuc1urwdfrta54diya559kdog.jpg
+  lead_caption:
+    de: Veranstaltungsraum bei SchloR
+    en: Event room at SchloR
+  plan: /media/plan-crap-eg-1.jpg
+  plan_heading:
+    de: Raumplan
+    en: Floor plan

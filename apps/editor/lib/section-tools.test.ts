@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { initSite, listSectionNames, writePage } from '@schlor/generator'
+import { initSite, listSectionNames, withoutAddresses, writePage } from '@schlor/generator'
 import { readContentForm } from './content-form'
 import { designContentRefusal, guardDesignWrite, namedPages } from './layout-guard'
 import { systemPrompt } from './prompt'
@@ -60,7 +60,7 @@ test('sections are listed with the behaviors, written, read, edited and shown by
 
   const edited = await run('edit_section', { name: 'quote', part: 'template', find: '<figcaption>', replace: '<figcaption class="who">' })
   assert.match(edited, /^Replaced one match in sections\/quote\/template\.njk\. Updated section quote\. It is shown by the layouts talk\./)
-  const html = fs.readFileSync(path.join(root, 'dist', 'vortrag', 'index.html'), 'utf8')
+  const html = withoutAddresses(fs.readFileSync(path.join(root, 'dist', 'vortrag', 'index.html'), 'utf8'))
   assert.match(html, /<figure class="quote" data-section="quote"><blockquote>[\s\S]*Wohnen ist Recht[\s\S]*<figcaption class="who">/)
 
   // The stylesheet checks of a layout apply to a section's style.css too.

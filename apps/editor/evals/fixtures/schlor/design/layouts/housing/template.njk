@@ -1,0 +1,32 @@
+{% extends "shell.njk" %}
+{% block body %}
+<article class="mx-auto max-w-content px-6 py-12">
+  <h1 class="max-w-text text-3xl font-medium leading-tight text-heading md:text-4xl">{{ title }}</h1>
+
+  {% if slots.intro %}<div class="lead prose mt-6 max-w-text">{{ slots.intro }}</div>{% endif %}
+
+  {% if slots.units and slots.units.length %}
+  <ul class="mt-10 grid gap-5 md:grid-cols-3">
+    {% for unit in slots.units %}
+    <li class="card p-6">
+      <h2 class="card-title text-lg">{{ unit.title }}</h2>
+      {% if unit.text %}<p class="card-text mt-2">{{ unit.text }}</p>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  <div class="mt-8 grid gap-5 {{ 'md:grid-cols-2' if slots.note and slots.notice }}">
+    {% if slots.note %}
+    <div class="card px-6 py-6">
+      <div class="prose prose-sm">{{ slots.note }}</div>
+    </div>
+    {% endif %}
+    {% if slots.notice %}
+    <div class="cta px-6 py-6">
+      <div class="prose prose-sm notice">{{ slots.notice }}</div>
+    </div>
+    {% endif %}
+  </div>
+</article>
+{% endblock %}

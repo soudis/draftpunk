@@ -1,0 +1,118 @@
+menu:
+  - href: /ueber-uns/
+    label:
+      de: Über uns
+      en: About us
+    children:
+      - href: /wer-wir-sind/
+        label:
+          de: Wer wir sind
+          en: Who we are
+      - href: /organisation/
+        label:
+          de: Organisation
+          en: Organisation
+      - href: /rechtsstruktur/
+        label:
+          de: Rechtsstruktur
+          en: Legal structure
+      - href: /finanzierung/
+        label:
+          de: Finanzierung
+          en: Financing
+  - href: /grundstueck/
+    label:
+      de: Unser Grundstück
+      en: Our site
+    children:
+      - href: /betriebe/
+        label:
+          de: Betriebe
+          en: Businesses
+      - href: /bauphasen/
+        label:
+          de: Bauphasen
+          en: Building phases
+      - href: /barrierefreiheitserklaerung/
+        label:
+          de: Barrierearmut
+          en: Accessibility information
+      - href: /anfahrt/
+        label:
+          de: Anfahrt
+          en: How to get here
+  - href: /mitmachen/
+    label:
+      de: Mitmachen
+      en: Get involved
+    children:
+      - href: /direktkredite/
+        label:
+          de: Direktkredite
+          en: Direct loans
+      - href: /wohnen/
+        label:
+          de: Betriebswohnungen
+          en: Business flats
+      - href: /newsletter/
+        label:
+          de: Newsletter
+          en: Newsletter
+      - href: /kontakt/
+        label:
+          de: Kontakt
+          en: Contact
+      - href: /kalender/
+        label:
+          de: Kalender
+          en: Calendar
+  - href: /crap/
+    label:
+      de: CRAP
+      en: CRAP
+    children:
+      - href: /crap-ateliers/
+        label:
+          de: Ateliers
+          en: Studios
+      - href: /crap-noise/
+        label:
+          de: Proberäume und Tonstudio
+          en: Rehearsal rooms and studio
+      - href: /seminarraum/
+        label:
+          de: Seminarraum
+          en: Seminar room
+      - href: /veranstaltungsraum/
+        label:
+          de: Veranstaltungsraum
+          en: Event room
+      - href: /crap-werkstatt/
+        label:
+          de: Werkstatt
+          en: Workshop
+  - href: https://www.circus-trap.org/
+    label:
+      de: TRAP
+      en: TRAP
+footer:
+  - href: /impressum/
+    label:
+      de: Impressum
+      en: Imprint
+  - href: /datenschutz/
+    label:
+      de: Datenschutz
+      en: Privacy
+  - href: /presse/
+    label:
+      de: Presse
+      en: Press
+  - href: /material/
+    label:
+      de: Material
+      en: Material
+  - href: /blog/
+    label:
+      de: Aktuelles
+      en: News

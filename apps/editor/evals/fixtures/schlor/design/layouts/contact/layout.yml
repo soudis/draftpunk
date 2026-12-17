@@ -1,0 +1,28 @@
+purpose: "A contact page: an introduction, the ways to reach the team by email,
+  social media links with icons, and the postal addresses."
+slots:
+  intro: markdown
+  emails:
+    type: list
+    of:
+      type: group
+      fields:
+        label: text
+        address: text
+  social_heading: text
+  socials:
+    type: list
+    of:
+      type: group
+      fields:
+        label: text
+        href: link
+  address_heading: text
+  addresses:
+    type: list
+    of:
+      type: group
+      fields:
+        name: text
+        lines: markdown
+  footer_logo: image

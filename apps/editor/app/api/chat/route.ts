@@ -5,6 +5,7 @@ import { commitAll } from '@/lib/git'
 import { chatErrorText } from '@/lib/api-error'
 import { modelFor } from '@/lib/provider'
 import { modelSupportsVision } from '@/lib/model-catalog'
+import { pointedMessages } from '@/lib/pointing'
 import { outputLimit } from '@/lib/thinking'
 import { sessionFromRequest } from '@/lib/session'
 import { chatDatabasePath, siteRoot } from '@/lib/site'
@@ -66,10 +67,11 @@ export async function POST(request: Request) {
   let unfinished = false
   // One verifier for the turn: the agent's design tools fill its reply gate, and the turn summary reads it.
   const verifier = createVerifier()
+  const vision = modelSupportsVision(modelSettings.baseURL, model, process.env.LLM_VISION)
   const result = streamText({
     model: modelFor(modelSettings, { model, thinking: 'on' }),
     ...agentRun(mode, root, {
-      vision: modelSupportsVision(modelSettings.baseURL, model, process.env.LLM_VISION),
+      vision,
       cacheDir: path.join(path.dirname(chatDatabasePath()), 'web-cache'),
       maxOutputTokens: outputLimit(modelSettings.baseURL),
       request: lastUserText(body.messages),
@@ -92,7 +94,7 @@ export async function POST(request: Request) {
         }
       },
     }),
-    messages: await convertToModelMessages(body.messages),
+    messages: await convertToModelMessages(pointedMessages(body.messages, { vision })),
     abortSignal: request.signal,
     // A turn that hits the step cap or stops early ends with a summary from the tool log, never an empty reply.
     experimental_transform: summaryTransform({ stepLimit: STEP_LIMIT, language: parseEditorLanguage(body.language), onSummary: () => (unfinished = true), gate: () => verifier.gate.latest }),

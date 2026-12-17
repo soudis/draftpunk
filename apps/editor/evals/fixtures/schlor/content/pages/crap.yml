@@ -1,0 +1,33 @@
+layout: room
+title:
+  de: CRAP
+  en: CRAP
+slots:
+  body:
+    de: |-
+      CRAP ist unser Kreativzentrum und betreibt:
+
+      - eine [Werkstatt](/crap-werkstatt/)
+      - einen [Seminarraum](/seminarraum/)
+      - einen [Veranstaltungsraum](/veranstaltungsraum/)
+      - [Proberäume und ein Tonstudio](/crap-noise/)
+      - [Ateliers](/crap-ateliers/)
+      - eine [Töpferwerkstatt](/crap-toepferwerkstatt-scherben/)
+
+      – sprich alle Flächen, die gewerblich und für kreative Zwecke genutzt werden können. Das alles möglichst niederschwellig nutzbar!
+
+      Aktuelle Termine und Informationen zur Raumnutzung finden sich auf den jeweiligen Seiten und im [Kalender](/kalender/).
+    en: |-
+      CRAP is our creative centre and runs:
+
+      - a [workshop](/crap-werkstatt/)
+      - a [seminar room](/seminarraum/)
+      - an [event room](/veranstaltungsraum/)
+      - [rehearsal rooms and a recording studio](/crap-noise/)
+      - [studios](/crap-ateliers/)
+      - a [pottery workshop](/en/crap-toepferwerkstatt-scherben/)
+
+      – in other words, every space that can be used commercially and for creative purposes. All of it as easy to use as possible!
+
+      Current dates and information on using the rooms can be found on the respective pages and in the [calendar](/kalender/).
+  footer_logo: /media/umverteilen-logo.png

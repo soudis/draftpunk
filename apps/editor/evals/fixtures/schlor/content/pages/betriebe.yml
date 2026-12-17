@@ -1,0 +1,72 @@
+layout: businesses
+title:
+  de: Betriebe
+  en: Businesses
+slots:
+  footer_logo: /media/umverteilen-logo.png
+  intro:
+    de: "Unser Projekt gliedert sich in folgende Bereiche:"
+    en: "Our project is made up of the following parts:"
+  units:
+    - kicker:
+        de: Creatives@Rappachgasse
+        en: Creatives@Rappachgasse
+      title:
+        de: CRAP
+        en: CRAP
+      text:
+        de: "Bedeutet: wir stellen Flächen zur Verfügung, die gewerblich und für kreative Zwecke genützt werden können."
+        en: "Which means: we provide spaces that can be used commercially and for creative purposes."
+      items:
+        - de: Ateliers
+          en: Studios
+        - de: Proberäume und Tonstudio
+          en: Rehearsal rooms and recording studio
+        - de: Seminarraum
+          en: Seminar room
+        - de: Veranstaltungsraum
+          en: Event room
+        - de: Werkstatt
+          en: Workshop
+      href: /crap/
+      link_label:
+        de: Weitere Informationen zu CRAP und wie du die einzelnen Räume nützen kannst
+        en: Further information on CRAP and how to use the individual rooms
+      image: /media/feminismus-gebaeude.jpg
+    - kicker:
+        de: Trainingszentrum Rappachgasse
+        en: Training centre Rappachgasse
+      title:
+        de: TRAP
+        en: TRAP
+      text:
+        de: Das Herzstück von **TRAP** ist die sanierte 500 m² große Halle. Diese mietet „TRAP – Verein zur Förderung des zeitgenössischen Zirkus, der Artistik und der darstellenden Künste“ und wird im Zuge dessen von unterschiedlichen Künstler*innen und Gruppen für zirzensische und andere Bewegungskünste rege genutzt. Es handelt sich um nicht weniger als Wiens erstes Zirkuszentrum!\n\nDie umfassende Sanierung der TRAP-Halle wurde aus Mitteln des [Klima- und Energiefonds](https://www.klimafonds.gv.at/) gefördert und im Rahmen des Programms „klimafitte Kulturbetriebe“ durchgeführt.
+        en: The heart of **TRAP** is the renovated 500 m² hall. It is rented by „TRAP – Verein zur Förderung des zeitgenössischen Zirkus, der Artistik und der darstellenden Künste“ and is used intensively by various artists and groups for circus and other movement arts. It is nothing less than Vienna's first circus centre!\n\nThe comprehensive renovation of the TRAP hall was funded by the [Climate and Energy Fund](https://www.klimafonds.gv.at/) and carried out within the programme „klimafitte Kulturbetriebe“.
+      href: https://www.circus-trap.org/
+      link_label:
+        de: Weitere Informationen zu TRAP
+        en: Further information on TRAP
+      image: /media/trap-logo-magenta-trace.svg
+    - kicker:
+        de: Betriebswohnungen
+        en: Business flats
+      title:
+        de: SchloR
+        en: SchloR
+      text:
+        de: "Unser **Wohnbereich (SchloR)** besteht aus:"
+        en: "Our **residential area (SchloR)** consists of:"
+      items:
+        - de: 3-Zimmer-Betriebswohnung (80 m²)
+          en: 3-room business flat (80 m²)
+        - de: Neubau Wohntrakt (614 m²) mit drei Betriebswohnungen (ca. 15 Personen)
+          en: New residential wing (614 m²) with three business flats (about 15 people)
+        - de: Wagenplatz für drei Bauwägen bzw. LKWs
+          en: Wagon site for three construction wagons or lorries
+      note:
+        de: Alle Betriebswohnungen sind als Wohngemeinschaften (WGs) konzipiert, um ein gemeinschaftliches und interaktives Wohnen zu schaffen.
+        en: All business flats are designed as shared flats (WGs) in order to create communal and interactive living.
+      href: /wohnen/
+      link_label:
+        de: Mehr zu den Betriebswohnungen
+        en: More about the business flats

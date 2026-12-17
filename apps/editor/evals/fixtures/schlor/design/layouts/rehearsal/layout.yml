@@ -1,0 +1,20 @@
+purpose: "A page for rooms that are let by regular monthly fee: a price board,
+  photos of the rooms and a contact address."
+slots:
+  contact_label: text
+  email:
+    type: text
+    translate: false
+  footer_logo: image
+  gallery:
+    type: list
+    of: image
+  prices:
+    type: list
+    of:
+      type: group
+      fields:
+        label: text
+        note: text
+        value: text
+  prices_heading: text

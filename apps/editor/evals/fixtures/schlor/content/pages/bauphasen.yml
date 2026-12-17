@@ -1,0 +1,86 @@
+layout: timeline
+title:
+  de: Bauphasen
+  en: Construction phases
+slots:
+  lead: /media/schlor-baustelle-20221007.jpg
+  phases:
+    - items:
+        de: |-
+          - 3 Ateliers zwischen 20 und 28m² plus Teeküche und Außenbereich
+          - 3 Proberäume zwischen 16 und 32m²
+          - Werkstatt 52m²
+          - Veranstaltungs- / Seminarraum 68m²
+          - Seminarraum (47m²) mit ruhiger Terrasse in den Rappacher Forst
+          - Errichtung eines barrierefreien WCs
+          - 3-Zimmer-Wohnung (80m²)
+          - Errichtung eines ökologisch nachhaltigen Heizsystems mittels Wärmepumpe (zukünftig in Kombination mit Photovoltaik)
+        en: |-
+          - 3 studios between 20 and 28 m² plus kitchenette and outdoor area
+          - 3 rehearsal rooms between 16 and 32 m²
+          - workshop 52 m²
+          - event/seminar room 68 m²
+          - seminar room (47 m²) with a quiet terrace facing the Rappacher Forst
+          - construction of an accessible toilet
+          - three-room flat (80 m²)
+          - installation of an ecologically sustainable heating system with a heat pump (in future combined with photovoltaics)
+      lead:
+        de: Aufstockung in Holzbauweise mit Zellulosedämmung
+        en: Extension in timber construction with cellulose insulation
+      period:
+        de: November 2020 – September 2021
+        en: November 2020 – September 2021
+      title:
+        de: Bauphase I
+        en: Construction phase I
+    - items:
+        de: |-
+          - Abriss von ca. 200m² Altbestand
+          - Neubau von 3 Wohneinheiten (mit Wohnraum für ca. weitere 15 Personen)
+        en: |-
+          - demolition of about 200 m² of the existing building
+          - new building with 3 residential units (space for about 15 more people)
+      lead:
+        de: Neubau Wohntrakt in Holz- / Lehmbauweise mit Zellulose oder Strohdämmung
+        en: New residential building in timber/clay construction with cellulose or straw insulation
+      period:
+        de: März 2022 – Juni 2023
+        en: March 2022 – June 2023
+      title:
+        de: Bauphase II
+        en: Construction phase II
+    - items:
+        de: |-
+          - Thermische Hallensanierung, statische Verbesserungen, Dämmung und Isolierung, Lüftungs-/Heizsystem
+          - Photovoltaik-Großanlage
+          - Innenausbau der Halle für flexiblere Nutzungsmöglichkeiten
+        en: |-
+          - thermal renovation of the hall, structural improvements, insulation, ventilation and heating system
+          - large photovoltaic system
+          - interior fit-out of the hall for more flexible uses
+      period:
+        de: Dezember 2022 – September 2023
+        en: December 2022 – September 2023
+      title:
+        de: Bauphase III
+        en: Construction phase III
+    - items:
+        de: |-
+          - Fassadenbegrünung
+          - Dachbegrünung
+          - Gestaltung der Aussenanlagen mit Baumpflanzungen
+          - Entsiegelung und Begrünung asphaltierter Fläche und somit ein neutraler Bodenverbrauch in Bezug auf Neubau
+          - Errichtung von Versickerungsmulden zur vollständigen Versickerung von Regenwasser und somit Wiederherstellung des natürlichen Wasserkreislaufs
+        en: |-
+          - green façade
+          - green roof
+          - design of the outdoor areas with tree planting
+          - unsealing and greening of the asphalted area, giving neutral soil consumption in relation to the new building
+          - creation of infiltration hollows so that rainwater seeps away completely, restoring the natural water cycle
+      period:
+        de: ab Herbst 2023
+        en: from autumn 2023
+      title:
+        de: Bauphase IV
+        en: Construction phase IV
+  footer_logo: /media/umverteilen-logo.png

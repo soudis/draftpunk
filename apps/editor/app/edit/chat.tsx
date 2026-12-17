@@ -21,6 +21,8 @@ import { CommitView, HistoryList } from './history'
 import { PictureDesk } from './pictures'
 import { SettingsDrawer } from './settings'
 import { TopBar } from './topbar'
+import { PointChips, PointQuestion, PointToggle, pointUi, usePointing } from './pointing'
+import { pointsOf, POINT_PART, type PointData } from '@/lib/pointing'
 import { pageForPath, previewAddress, type PageEntry } from '@/lib/page-match'
 
 type SessionSummary = {
@@ -115,6 +117,12 @@ export function ChatPanel({
   const reloadPreviewRef = useRef<() => void>(() => {})
   const syncCorrectionRef = useRef<() => void>(() => {})
   correctingRef.current = correcting
+  const pointing = usePointing(previewRef, {
+    // On a phone the chat and the preview are tabs: after the answer the message is written in the chat.
+    onAnswered: () => {
+      if (window.matchMedia('(max-width: 800px)').matches) setTab('chat')
+    },
+  })
 
   useEffect(() => {
     const stored = Number(localStorage.getItem('schlor-chat-width'))
@@ -631,6 +639,10 @@ export function ChatPanel({
             undoIds={undoIds}
             undoing={undoing}
             onUndo={(messageId) => void undoReply(messageId)}
+            points={pointing.points}
+            onRemovePoint={pointing.remove}
+            onTogglePoint={pointing.toggle}
+            onPointsSent={pointing.clear}
           />
         )}
         </div>
@@ -670,11 +682,20 @@ export function ChatPanel({
               onChange={() => {
                 setCorrectError('')
                 setCorrecting((value) => !value)
+                pointing.setActive(false)
               }}
             />
             <span className="edit-mode-switch" aria-hidden="true" />
             {t('preview.editMode')}
           </label>
+          <PointToggle
+            language={language}
+            active={pointing.active}
+            onChange={() => {
+              setCorrecting(false)
+              pointing.setActive((value) => !value)
+            }}
+          />
           {pages.length > 0 && (
             <label className="page-switch" title={t('bar.pageHelp')}>
               <span className="page-label">{t('bar.page')}</span>
@@ -688,7 +709,7 @@ export function ChatPanel({
               </select>
             </label>
           )}
-          <span className="edit-mode-tip" id="edit-mode-tip">{correcting ? t('preview.editHint') : ''}</span>
+          <span className="edit-mode-tip" id="edit-mode-tip">{correcting ? t('preview.editHint') : pointing.active ? pointUi(language, 'hint') : ''}</span>
           <div className="segmented device-switch" role="group" aria-label={t('bar.device')}>
             <button type="button" aria-pressed={device === 'desktop'} onClick={() => setDevice('desktop')}>
               {t('bar.desktop')}
@@ -699,6 +720,9 @@ export function ChatPanel({
           </div>
           <button type="button" className="quiet-button" onClick={reloadPreview}>{t('preview.reload')}</button>
         </div>
+        {pointing.asking && (
+          <PointQuestion language={language} point={pointing.asking} onAnswer={pointing.answer} onLarger={pointing.larger} onRemove={() => pointing.asking && pointing.remove(pointing.asking.id)} />
+        )}
         <div className="preview-stage" data-device={device}>
           <iframe
             title="Draft preview"
@@ -706,6 +730,7 @@ export function ChatPanel({
             src={previewSrc}
             onLoad={() => {
               syncCorrectionRef.current()
+              pointing.sync()
               noteShownPath()
             }}
           />
@@ -865,6 +890,10 @@ function ChatConversation({
   undoIds,
   undoing,
   onUndo,
+  points,
+  onRemovePoint,
+  onTogglePoint,
+  onPointsSent,
 }: {
   sessionId: string
   initialMessages: UIMessage[]
@@ -882,6 +911,10 @@ function ChatConversation({
   undoIds: string[]
   undoing: boolean
   onUndo: (messageId: string) => void
+  points: PointData[]
+  onRemovePoint: (id: string) => void
+  onTogglePoint: (id: string) => void
+  onPointsSent: () => void
 }) {
   const modeRef = useRef(mode)
   modeRef.current = mode
@@ -936,7 +969,10 @@ function ChatConversation({
       field.value = ''
       growDraft()
     }
-    void sendMessage({ text: value }).then(() => {
+    // Pointed elements go with the words, each as its own part; the chat route turns them into text for the model.
+    const sent = points.length > 0 ? sendMessage({ parts: [{ type: 'text', text: value }, ...points.map((point) => ({ type: POINT_PART, data: point }) as const)] }) : sendMessage({ text: value })
+    if (points.length > 0) onPointsSent()
+    void sent.then(() => {
       onFinished()
     })
   }
@@ -988,6 +1024,7 @@ function ChatConversation({
               workShown = true
               return <WorkNotes key={index} language={language} entries={work.entries} lines={work.lines} />
             })}
+            {message.role === 'user' && <PointChips language={language} points={pointsOf(message)} />}
             {madePictures(message.parts).length > 0 && (
               <div className="made-pictures">
                 {madePictures(message.parts).map((picture) => (
@@ -1044,6 +1081,7 @@ function ChatConversation({
             submitDraft()
           }}
         >
+          <PointChips language={language} points={points} onRemove={onRemovePoint} onToggle={onTogglePoint} />
           <textarea
             ref={draftRef}
             name="draft"

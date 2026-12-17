@@ -1,0 +1,32 @@
+purpose: "A page that tells how to find a place: the address, the routes by
+  public transport and by bike, and a map picture."
+slots:
+  address: text
+  transit_heading: text
+  lines:
+    type: list
+    of:
+      type: group
+      fields:
+        line: text
+        stops:
+          type: list
+          of:
+            type: group
+            fields:
+              stop: text
+              steps: markdown
+              walk: text
+  bike_heading: text
+  bike_intro: text
+  bike_stops:
+    type: list
+    of:
+      type: group
+      fields:
+        stop: text
+        steps: markdown
+        walk: text
+  map: image
+  map_caption: markdown
+  footer_logo: image

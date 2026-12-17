@@ -1,0 +1,21 @@
+- id: beisl
+  de: Café/Beisl
+  en: Café/pub
+- id: ausstellung
+  de: Ausstellung
+  en: Exhibition
+- id: konzert
+  de: Konzert
+  en: Concert
+- id: zirkus
+  de: Zirkus und Tanz
+  en: Circus and dance
+- id: workshop
+  de: Workshop
+  en: Workshop
+- id: mitmachen
+  de: Mitmachen
+  en: Hands-on
+- id: fest
+  de: Fest
+  en: Party

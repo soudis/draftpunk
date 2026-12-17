@@ -1,0 +1,86 @@
+/* Der Einstieg liest sich als Vorspann: etwas größer als der Fließtext. */
+.lead p {
+  font-size: 1.25rem;
+  line-height: 1.55;
+}
+
+/* Kleiner Fließtext in den Karten, damit drei Spalten lesbar bleiben. */
+.prose-sm {
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+
+/* Die Karten heben sich nur über Fläche und eine farbige Kante ab, ohne Schatten. */
+.pillar {
+  border-top-width: 4px;
+  border-top-style: solid;
+  border-top-color: var(--color-red);
+}
+
+/* Auf der hellen Fläche reicht Petrol für Links nicht: Navy mit roter Linie. */
+.pillar .prose a {
+  color: var(--color-ink);
+  text-decoration-color: var(--color-red);
+}
+
+/* Der Kasten der Dachverbände: Satz in Lesebreite, die drei Aufgaben nebeneinander. */
+.network p {
+  max-width: 46rem;
+}
+.network ul {
+  column-count: 1;
+  column-gap: 2.5rem;
+}
+.network li {
+  break-inside: avoid;
+  margin-top: 0.5rem;
+}
+@media (min-width: 48rem) {
+  .network ul {
+    column-count: 3;
+  }
+}
+.network a {
+  color: var(--color-ink);
+  text-decoration-color: var(--color-red);
+}
+
+/* Das Schaubild im Großformat: Vollbild über einem dunklen Schleier. */
+.lightbox {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 1.5rem;
+  border: 0;
+  background: transparent;
+}
+.lightbox::backdrop {
+  background: color-mix(in srgb, var(--color-dark) 92%, transparent);
+}
+.lightbox[open] {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.75rem;
+}
+.lightbox-bar {
+  display: flex;
+  justify-content: flex-end;
+}
+.lightbox-close {
+  background: var(--color-page);
+  color: var(--color-ink);
+  padding: 0.4rem 0.9rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lightbox img {
+  align-self: center;
+  width: auto;
+  max-width: 100%;
+  max-height: calc(100vh - 6rem);
+  background: var(--color-page);
+}

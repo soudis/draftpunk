@@ -1,0 +1,81 @@
+{% extends "shell.njk" %}
+{% block body %}
+<article class="mx-auto max-w-content px-6 py-12">
+  <h1 class="max-w-text text-3xl font-medium leading-tight text-heading md:text-4xl">{{ title }}</h1>
+
+  <div class="mt-10 grid gap-10 md:grid-cols-2 md:items-start md:gap-12">
+    <div>
+      {% if slots.address %}
+      <p class="text-2xl font-medium leading-snug text-heading">{{ slots.address }}</p>
+      {% endif %}
+
+      {% if slots.lines and slots.lines.length %}
+      <section class="mt-8">
+        {% if slots.transit_heading %}<h2 class="text-xl font-semibold text-ink">{{ slots.transit_heading }}</h2>{% endif %}
+        <ol class="mt-4 space-y-8">
+          {% for line in slots.lines %}
+          <li class="border-t-2 border-t-accent pt-5">
+            <p class="inline-block bg-primary px-2.5 py-1 text-sm font-bold tracking-wide text-on-primary">{{ line.line }}</p>
+            <ul class="mt-4 space-y-4">
+              {% for stop in line.stops %}
+              <li>
+                <p class="font-semibold text-ink">{{ stop.stop }}{% if stop.walk %} <span class="ml-1 text-sm font-normal text-muted">({{ stop.walk }})</span>{% endif %}</p>
+                {% if stop.steps %}<div class="prose prose-sm mt-1">{{ stop.steps }}</div>{% endif %}
+              </li>
+              {% endfor %}
+            </ul>
+          </li>
+          {% endfor %}
+        </ol>
+      </section>
+      {% endif %}
+
+      {% if slots.bike_stops and slots.bike_stops.length %}
+      <ul class="mt-8">
+        <li class="border-t-2 border-t-accent pt-5">
+          {% if slots.bike_heading %}<p class="inline-block bg-primary px-2.5 py-1 text-sm font-bold tracking-wide text-on-primary">{{ slots.bike_heading }}</p>{% endif %}
+          {% if slots.bike_intro %}<p class="mt-4 font-semibold text-ink">{{ slots.bike_intro }}</p>{% endif %}
+          <ul class="mt-4 space-y-4">
+            {% for stop in slots.bike_stops %}
+            <li>
+              <p class="font-semibold text-ink">{{ stop.stop }}{% if stop.walk %} <span class="ml-1 text-sm font-normal text-muted">({{ stop.walk }})</span>{% endif %}</p>
+              {% if stop.steps %}<div class="prose prose-sm mt-1">{{ stop.steps }}</div>{% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+        </li>
+      </ul>
+      {% endif %}
+    </div>
+
+    {% if slots.map %}
+    <figure class="md:sticky md:top-6">
+      <button type="button" class="block w-full cursor-zoom-in" data-figure-open aria-label="{{ labels.enlarge }}">
+        <img class="w-full border border-border" src="{{ slots.map }}" alt="">
+      </button>
+      {% if slots.map_caption %}<figcaption class="prose prose-sm mt-3 text-sm text-muted">{{ slots.map_caption }}</figcaption>{% endif %}
+    </figure>
+    {% endif %}
+  </div>
+</article>
+
+{% if slots.map %}
+<dialog id="figure-dialog" class="lightbox">
+  <form method="dialog" class="lightbox-bar">
+    <button class="lightbox-close">{{ labels.close }}</button>
+  </form>
+  <img src="{{ slots.map }}" alt="">
+</dialog>
+<script>
+  (function () {
+    var dialog = document.getElementById('figure-dialog');
+    var opener = document.querySelector('[data-figure-open]');
+    if (!dialog || !opener || !dialog.showModal) return;
+    opener.addEventListener('click', function () { dialog.showModal(); });
+    dialog.addEventListener('click', function (event) {
+      if (event.target === dialog) { dialog.close(); }
+    });
+  })();
+</script>
+{% endif %}
+{% endblock %}

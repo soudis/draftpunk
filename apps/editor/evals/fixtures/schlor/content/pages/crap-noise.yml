@@ -1,0 +1,55 @@
+layout: rehearsal
+title:
+  de: Proberäume und Tonstudio
+  en: Rehearsal rooms and recording studio
+slots:
+  contact_label:
+    de: Kontakt
+    en: Contact
+  email: noise@crap.wien
+  footer_logo: /media/umverteilen-logo.png
+  gallery:
+    - /media/soundlab-title.jpg
+    - /media/noise-2.jpg
+    - /media/noise-3.jpg
+    - /media/noise-4.jpg
+  prices:
+    - label:
+        de: Einzelperson
+        en: One person
+      note:
+        de: inkl. Reparaturkassa
+        en: incl. repair fund
+      value:
+        de: 60€
+        en: €60
+    - label:
+        de: 2er-Kombo
+        en: Duo
+      note:
+        de: inkl. Reparaturkassa
+        en: incl. repair fund
+      value:
+        de: 95€
+        en: €95
+    - label:
+        de: 3er
+        en: Three people
+      note:
+        de: inkl. Reparaturkassa
+        en: incl. repair fund
+      value:
+        de: 120€
+        en: €120
+    - label:
+        de: ab 4 Personen
+        en: From four people
+      note:
+        de: inkl. Reparaturkassa
+        en: incl. repair fund
+      value:
+        de: 140€
+        en: €140
+  prices_heading:
+    de: "monatliche Nutzungsgebühren (fair use mit Online-Kalender):"
+    en: "monthly usage fees (fair use with online calendar):"

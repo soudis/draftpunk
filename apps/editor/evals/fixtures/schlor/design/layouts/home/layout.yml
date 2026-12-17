@@ -1,0 +1,26 @@
+purpose: "The front page: a slideshow of project pictures with the title and
+  lede in a translucent bar, the introduction, cards that lead to other pages, a
+  yellow call-to-action band, then the latest news and upcoming events."
+slots:
+  slides:
+    type: list
+    of: image
+  lede: text
+  body: markdown
+  cards:
+    type: list
+    of:
+      type: group
+      fields:
+        title: text
+        text: text
+        href: link
+        image: image
+  band:
+    type: group
+    fields:
+      title: text
+      text: text
+      label: text
+      href: link
+  footer_logo: image

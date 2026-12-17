@@ -1,0 +1,13 @@
+/* Etwas kleinerer Fließtext in den Einträgen, damit die Karten kompakt bleiben. */
+.prose-sm {
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+/* Sprungmarken sollen nicht unter dem oberen Rand kleben. */
+[id^="bereich-"] {
+  scroll-margin-top: 1.5rem;
+}
+/* Bilder laden ruhig auf hellem Grund. */
+[aria-labelledby], figure, li > img {
+  background-color: var(--color-surface);
+}

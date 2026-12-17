@@ -1,0 +1,51 @@
+{% extends "shell.njk" %}
+{% block body %}
+<section class="mx-auto max-w-content px-6 py-12">
+  <header class="border-b-2 border-ink pb-5">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p class="text-2xl font-bold leading-none text-red md:text-3xl">{{ year }}</p>
+        <h1 class="mt-2 text-4xl font-medium leading-none text-heading md:text-6xl">{{ title }}</h1>
+      </div>
+      <a class="inline-flex items-center border-2 border-primary px-4 py-2 text-xs font-bold uppercase tracking-widest text-link transition-colors hover:bg-primary hover:text-on-primary" href="{{ ical }}">{{ labels.ical }}</a>
+    </div>
+  </header>
+
+  {% if months.length %}
+  <div class="mt-10 space-y-10">
+    {% for month in months %}
+    <section class="border border-border">
+      <h2 class="bg-red px-5 py-3 text-2xl font-medium leading-tight text-on-red md:px-6 md:py-4 md:text-3xl">{{ month.label }}</h2>
+      <table class="months-table w-full table-fixed border-collapse">
+        <thead class="bg-surface">
+          <tr>
+            {% for day in weekdays %}
+            <th scope="col" class="px-2 pt-3 pb-2 text-left text-[0.65rem] font-bold uppercase tracking-widest text-muted md:text-xs">{{ day }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for week in month.weeks %}
+          <tr>
+            {% for day in week %}
+            <td class="h-24 border-t border-border p-1.5 align-top {{ 'text-muted' if not day.inMonth }}">
+              {% if day.inMonth %}
+              <span class="inline-flex h-6 min-w-6 items-center justify-center px-1 text-sm font-semibold text-ink">{{ day.label }}</span>
+              {% endif %}
+              {% for event in day.events %}
+              <a class="mt-1 block bg-primary px-2 py-1 text-[0.7rem] font-medium leading-tight text-on-primary transition-colors hover:bg-link" href="{{ event.href }}">{{ event.title }}</a>
+              {% endfor %}
+            </td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="mt-10 max-w-text text-lg text-muted">{{ labels.no_events }}</p>
+  {% endif %}
+</section>
+{% endblock %}

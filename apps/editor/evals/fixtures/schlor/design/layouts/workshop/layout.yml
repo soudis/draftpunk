@@ -1,0 +1,35 @@
+purpose: "A page for a shared workshop: a photo and introduction, the trades it
+  covers as cards, a note on materials, the offers, the conditions and
+  principles, photos and a contact address."
+slots:
+  areas:
+    type: list
+    of:
+      type: group
+      fields:
+        text: text
+        title: text
+  areas_heading: text
+  email:
+    type: text
+    translate: false
+  footer_logo: image
+  gallery:
+    type: list
+    of: image
+  intro: markdown
+  lead: image
+  offers: markdown
+  offers_heading: text
+  principles:
+    type: list
+    of:
+      type: group
+      fields:
+        text: markdown
+        title: text
+  principles_heading: text
+  rental: markdown
+  rental_heading: text
+  stock: markdown
+  usage: markdown

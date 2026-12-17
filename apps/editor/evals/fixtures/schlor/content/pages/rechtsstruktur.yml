@@ -1,0 +1,45 @@
+layout: structure
+title:
+  de: Rechtsstruktur
+  en: Legal structure
+slots:
+  body:
+    de: Wohnen ist keine Ware. Wir setzen uns gegen Immobilienspekulation ein. Es war unser Ziel, langfristig bezahlbaren und selbstverwalteten Wohn- und Projektraum in Wien zu schaffen. Deshalb funktioniert SchloR nach dem Modell des [Mietshäuser Syndikats](https://www.syndikat.org/de/) bzw. des österreichischen Schwesterverbundes [habiTAT](https://habitat.servus.at/).
+    en: Living is not a commodity. We work against property speculation. It was our goal to create affordable and self-organised housing and project space in Vienna in the long term. That is why SchloR works on the model of the [Mietshäuser Syndikat](https://www.syndikat.org/de/) and its Austrian sister network [habiTAT](https://habitat.servus.at/).
+  network:
+    de: |-
+      Als SchloR sind wir Teil beider Dachverbünde. Diese …
+
+      - beraten selbstorganisierte Hausprojekte, die sich für das Syndikatsmodell interessieren
+      - beteiligen sich an Projekten, damit diese dem Immobilienmarkt entzogen werden
+      - helfen mit Know How bei der Projektfinanzierung und initiieren neue Projekte
+    en: |-
+      As SchloR we are part of both umbrella organisations. They …
+
+      - advise self-organised housing projects that are interested in the syndicate model
+      - take part in projects so that they are withdrawn from the property market
+      - help with know-how in project financing and initiate new projects
+  pillars_heading:
+    de: Unser Syndikats-Modell im Detail
+    en: Our syndicate model in detail
+  pillars:
+    - title:
+        de: Selbstorganisiert wohnen, solidarisch wirtschaften im Gemeineigentum
+        en: Self-organised living, solidarity-based economy in common ownership
+      text:
+        de: Unser Syndikats-Modell ist eine Weiterentwicklung des Genossenschaftsgedankens. So wird bei uns die Nutzung vom Eigentum getrennt. Das Grundstückseigentum wird im Netzwerk verteilt. Das bedeutet konkret, alle beteiligten Projekte sind über den gemeinsamen Dachverein [habiTAT](https://habitat.servus.at/) Miteigentümer\*innen aller Immobilien im gemeinsamen Netzwerk. Der Verein der jeweiligen Bewohner\*innen einer Immobilie darf dabei jedoch weiterhin 100% über die Nutzung des Grundstücks entscheiden. Gemeinsam sind beide Vereine (Bewohner\*innen und habiTAT) Gesellschafter einer GmbH für den Besitz jeder einzelnen Immobilie. Ein Verkauf des Grundstücks oder Profite mit der Miete zu machen, sind dabei nicht vorgesehen.
+        en: Our syndicate model is a further development of the cooperative idea. With us, use is separated from ownership. Ownership of the land is spread across the network. Concretely, all participating projects are co-owners of all properties in the network through the joint umbrella association [habiTAT](https://habitat.servus.at/). The association of the residents of a property may still decide 100% about the use of the plot. Together both associations (residents and habiTAT) are partners in a limited company for the ownership of each property. Selling the plot or making profits with the rent is not intended.
+    - title:
+        de: Soziale Niederschwelligkeit
+        en: Socially low-threshold
+      text:
+        de: Im Gegensatz zu einer herkömmlichen Genossenschaft brauchen Bewohner\*innen in unserem Syndikats-Modell keine finanziellen Eigenmittel einzubringen. Wir finanzieren die Eigenmittel über [Direktkredite](/direktkredite/). Dies gewährleistet eine soziale Niederschwelligkeit.
+        en: Unlike a conventional cooperative, residents in our syndicate model do not need to contribute equity. We finance the equity through [direct loans](/direktkredite/). This guarantees social low-threshold access.
+    - title:
+        de: Miete ohne Profite
+        en: Rent without profits
+      text:
+        de: Nutzer\*innen müssen – wie sonst auch üblich – Miete zahlen. Da im Syndikat keine Profite gemacht werden dürfen, ist diese jedoch besonders niedrig. Ein Teil der Miete aller Nutzer\*innen fließt in einen gemeinsamen Solidarfonds aller beteiligten habiTAT-Projekte. Darüber werden in Zukunft neue Projekte angekauft und finanziell unterstützt.
+        en: Users have to pay rent, as usual. Since no profits may be made in the syndicate, this rent is particularly low. Part of the rent of all users goes into a joint solidarity fund of all participating habiTAT projects. In future, new projects will be bought and supported financially from it.
+  figure: /media/rechtsstruktur-schaubild-9.png
+  footer_logo: /media/umverteilen-logo.png

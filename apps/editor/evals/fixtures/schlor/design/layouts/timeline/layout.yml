@@ -1,0 +1,14 @@
+purpose: "A page that tells work in stages over time: one wide photo at the top,
+  then dated phases with their measures down a vertical line."
+slots:
+  lead: image
+  phases:
+    type: list
+    of:
+      type: group
+      fields:
+        title: text
+        period: text
+        lead: text
+        items: markdown
+  footer_logo: image

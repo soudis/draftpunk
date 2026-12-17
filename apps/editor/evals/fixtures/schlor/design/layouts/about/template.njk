@@ -1,0 +1,34 @@
+{% extends "shell.njk" %}
+{% block body %}
+<article class="mx-auto max-w-content px-6 py-12">
+  <h1 class="max-w-text text-3xl font-medium leading-tight text-heading md:text-4xl">{{ title }}</h1>
+
+  {% if slots.sections and slots.sections.length %}
+  <div class="mt-12 max-w-text space-y-14">
+    {% for section in slots.sections %}
+    <section>
+      <h2 class="text-2xl font-medium leading-tight text-heading md:text-3xl">{{ section.title }}</h2>
+      <span class="mt-3 block h-1 w-12 bg-accent" aria-hidden="true"></span>
+      {% if section.body %}<div class="prose mt-5">{{ section.body }}</div>{% endif %}
+    </section>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if slots.links and slots.links.length %}
+  <section class="mt-16 max-w-text">
+    {% if slots.links_heading %}<h2 class="text-2xl font-medium text-heading md:text-3xl">{{ slots.links_heading }}</h2>{% endif %}
+    <ul class="mt-6 grid gap-4 sm:grid-cols-2">
+      {% for link in slots.links %}
+      <li>
+        <a class="group flex items-center justify-between gap-4 border border-border px-5 py-4 font-semibold text-ink transition-colors hover:border-primary hover:text-link" href="{{ link.href }}">
+          <span>{{ link.label }}</span>
+          <svg class="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13"></path><path d="M13 6l6 6-6 6"></path></svg>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</article>
+{% endblock %}

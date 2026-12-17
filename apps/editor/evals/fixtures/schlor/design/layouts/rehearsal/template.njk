@@ -1,0 +1,64 @@
+{% extends "shell.njk" %}
+{% block body %}
+<article class="mx-auto max-w-content px-6 py-12">
+  <h1 class="max-w-text text-3xl font-medium leading-tight text-heading md:text-4xl">{{ title }}</h1>
+
+  {% if slots.prices and slots.prices.length %}
+  <section class="mt-10">
+    {% if slots.prices_heading %}<h2 class="text-2xl font-medium text-heading md:text-3xl">{{ slots.prices_heading }}</h2>{% endif %}
+    <ul class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {% for price in slots.prices %}
+      <li class="card p-5">
+        <p class="card-title text-3xl leading-none">{{ price.value }}</p>
+        <p class="card-text mt-3 font-semibold">{{ price.label }}</p>
+        {% if price.note %}<p class="card-text mt-1 text-sm leading-snug">{{ price.note }}</p>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if slots.gallery and slots.gallery.length %}
+  <ul class="mt-12 grid gap-4 sm:grid-cols-2">
+    {% for image in slots.gallery %}
+    <li>
+      <button type="button" class="block w-full cursor-zoom-in" data-figure-open aria-label="{{ labels.enlarge }}">
+        <img class="aspect-[4/3] w-full border border-border bg-surface object-contain" src="{{ image }}" alt="">
+      </button>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if slots.email %}
+  <section class="mt-12">
+    {% if slots.contact_label %}<p class="text-xs font-semibold uppercase tracking-wide text-muted">{{ slots.contact_label }}</p>{% endif %}
+    <a class="mt-2 inline-block bg-primary px-5 py-2.5 font-semibold text-on-primary" href="mailto:{{ slots.email }}">{{ slots.email }}</a>
+  </section>
+  {% endif %}
+</article>
+
+<dialog id="figure-dialog" class="lightbox">
+  <form method="dialog" class="lightbox-bar">
+    <button class="lightbox-close">{{ labels.close }}</button>
+  </form>
+  <img src="" alt="">
+</dialog>
+<script>
+  (function () {
+    var dialog = document.getElementById('figure-dialog');
+    if (!dialog || !dialog.showModal) { return; }
+    var big = dialog.querySelector('img');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-figure-open]'), function (opener) {
+      opener.addEventListener('click', function () {
+        var picture = opener.querySelector('img');
+        if (picture) { big.src = picture.src; }
+        dialog.showModal();
+      });
+    });
+    dialog.addEventListener('click', function (event) {
+      if (event.target === dialog) { dialog.close(); }
+    });
+  })();
+</script>
+{% endblock %}

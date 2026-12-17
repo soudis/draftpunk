@@ -1,0 +1,14 @@
+name: SchloR
+id: housing
+timezone: Europe/Vienna
+languages:
+  - id: de
+    label: Deutsch
+  - id: en
+    label: English
+    optional: true
+assets:
+  favicon: /media/schlor-favicon-schlor.png
+  logo: /media/red-house-with-umbrella-144.webp
+  mark: /media/schlor-mark.svg
+  footer-logo: /media/umverteilen-logo-440.webp

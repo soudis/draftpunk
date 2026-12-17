@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import nunjucks from 'nunjucks'
+import { addressPage, templateEnvironment } from './addresses'
 import { type EventDoc, type Lang, type PlaceDoc, readYaml, renderContent } from './content'
 import { buildMonths, toIcal, weekdayLabels, type CalendarEvent } from './calendar'
 import {
@@ -80,7 +81,7 @@ function generateInto(root: string, outDir: string, hints: boolean): GenerateRes
   const designDir = path.join(root, 'design')
   upgradeDesign(root)
   const site = readSiteConfig(root)
-  const env = nunjucks.configure([designDir], { autoescape: true, noCache: true, throwOnUndefined: false })
+  const env = templateEnvironment(designDir, hints)
   env.addGlobal('assets', site.assets)
   // {{ section('cta-band', slots.cta) }}: the section's template with the page's context and the section's own slots.
   env.addGlobal('section', function (this: { ctx?: Record<string, unknown> }, name: unknown, values: unknown) {
@@ -735,7 +736,7 @@ function writeHtml(outDir: string, urlPath: string, html: string, hints: boolean
   const rel = urlPath.endsWith('/') ? `${urlPath}index.html` : urlPath
   const file = path.join(outDir, rel)
   fs.mkdirSync(path.dirname(file), { recursive: true })
-  const done = addBehaviorScripts(post(hints ? revealContentHints(html) : html))
+  const done = addBehaviorScripts(post(hints ? addressPage(revealContentHints(html)) : html))
   for (const name of done.used) behaviors.add(name)
   fs.writeFileSync(file, done.html)
 }

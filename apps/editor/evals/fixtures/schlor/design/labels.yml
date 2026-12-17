@@ -1,0 +1,96 @@
+news:
+  de: Aktuelles
+  en: News
+upcoming:
+  de: Termine
+  en: Upcoming
+ical:
+  de: iCal
+  en: iCal
+skip:
+  de: Zum Inhalt springen
+  en: Skip to content
+menu:
+  de: Menü
+  en: Menu
+not_found_title:
+  de: Seite nicht gefunden
+  en: Page not found
+not_found_text:
+  de: Diese Adresse gibt es nicht (mehr). Vielleicht hilft die Startseite weiter.
+  en: This address does not exist (any more). The front page may help.
+back_home:
+  de: Zur Startseite
+  en: Back to the front page
+no_events:
+  de: Derzeit sind keine Termine eingetragen.
+  en: There are no dates at the moment.
+enlarge:
+  de: Bild vergrößern
+  en: Enlarge picture
+close:
+  de: Schließen
+  en: Close
+supported_by:
+  de: "Unterstützt durch:"
+  en: "Supported by:"
+no_dates:
+  de: "Zurzeit sind keine Termine eingetragen."
+  en: "No dates are scheduled at the moment."
+on_this_page:
+  de: "Auf dieser Seite"
+  en: "On this page"
+tagline:
+  de: "Schöner Leben"
+  en: "Live better"
+language:
+  de: "Sprache"
+  en: "Language"
+claim:
+  de: "Schöner leben in der Rappachgasse"
+  en: "Live better at Rappachgasse"
+lede:
+  de: "Ein Ort für selbstverwaltetes Wohnen und kreatives Arbeiten"
+  en: "A place for self-organised living and creative work"
+search:
+  de: Suche
+  en: Search
+search_title:
+  de: Suche
+  en: Search
+search_label:
+  de: Suchbegriff
+  en: Search term
+search_placeholder:
+  de: Suchen …
+  en: Search …
+search_button:
+  de: Suchen
+  en: Search
+search_none:
+  de: Nichts gefunden. Versuche ein anderes Wort.
+  en: Nothing found. Try another word.
+search_count_one:
+  de: 1 Treffer
+  en: 1 result
+search_count_many:
+  de: "{count} Treffer"
+  en: "{count} results"
+search_failed:
+  de: Die Suche konnte nicht geladen werden.
+  en: The search could not be loaded.
+search_needs_script:
+  de: Die Suche braucht JavaScript.
+  en: The search needs JavaScript.
+search_kind_page:
+  de: Seite
+  en: Page
+search_kind_post:
+  de: Beitrag
+  en: Post
+search_kind_event:
+  de: Termin
+  en: Event
+breadcrumbs_label:
+  de: Pfad
+  en: You are here

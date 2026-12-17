@@ -5,6 +5,7 @@ import { formatOthersChanges, othersChanges } from './history-log'
 import { listReferences } from './references'
 import { readRules } from './rules'
 import type { EditorMode } from './mode'
+import { POINTING_RULES } from './pointing'
 
 // The static part comes first and never changes between requests, so a provider that
 // caches by prefix can reuse it. Everything that changes with the site goes last.
@@ -107,7 +108,7 @@ export function systemPrompt(mode: EditorMode, root: string, now: Date = new Dat
   const languages = site.languages.map((language) => `${language.id}${language.optional ? ' (optional)' : ''}`).join(', ')
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: site.timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
   const looking = `\n\n${features.browser ? BROWSER_SITE_RULES : SITE_RULES}${features.browser ? `\n\n${BROWSER_RULES}${features.vision ? `\n${VISION_RULES}` : ''}\n\n${VERIFY_RULES}` : ''}`
-  const rules = mode === 'setup' ? `${EDIT_RULES}${looking}\n\n${SETUP_RULES}` : `${EDIT_RULES}${looking}`
+  const rules = mode === 'setup' ? `${EDIT_RULES}${looking}\n\n${SETUP_RULES}` : `${EDIT_RULES}${looking}\n\n${POINTING_RULES}`
   const tokens = (() => {
     try {
       return tokenSummary(readTokens(root))

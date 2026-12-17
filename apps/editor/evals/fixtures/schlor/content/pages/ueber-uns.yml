@@ -1,0 +1,45 @@
+layout: about
+title:
+  de: Über uns
+  en: About us
+slots:
+  footer_logo: /media/umverteilen-logo.png
+  links:
+    - href: /wer-wir-sind/
+      label:
+        de: Wer wir sind
+        en: Who we are
+    - href: /organisation/
+      label:
+        de: Organisation
+        en: Organisation
+    - href: /rechtsstruktur/
+      label:
+        de: Rechtsstruktur
+        en: Legal structure
+    - href: /finanzierung/
+      label:
+        de: Finanzierung
+        en: Financing
+  links_heading:
+    de: Mehr erfahren
+    en: Find out more
+  sections:
+    - body:
+        de: "»Schöner leben« (SchloR) ist ein Zusammenschluss von Aktivist\\*innen mit einer klaren Vision: Langfristig abgesicherte und leistbare Räume für ein solidarisches, selbstverwaltetes und gemeinschaftliches Arbeiten und Wohnen in Wien zu schaffen. 2015 haben wir begonnen diesem Traum zu folgen. Es wurde konkret: Gemeinsam wurden erste Schritte gegen hohe Mieten und Immobilienspekulation gesetzt."
+        en: "»Schöner leben« (SchloR) is a coming together of activists with a clear vision: to create long-term secure and affordable spaces for solidarity-based, self-organised and communal work and living in Vienna. In 2015 we began to follow this dream. It became concrete: together we took the first steps against high rents and property speculation."
+      title:
+        de: Unsere Geschichte
+        en: Our history
+    - body:
+        de: Dank der Unterstützung vieler Menschen, einer klugen Organisationsstruktur und innovativer Finanzierung konnten wir im Sommer 2019 ein 3.100 m² großes Grundstück in Wien-Simmering für solidarisches Wohnen und Arbeiten kaufen. Ab 2020 begannen die Um- und Neubauarbeiten auf dem Gelände einer ehemaligen Großtischlerei. So konnte 2021 unser Betrieb [CRAP](/crap/) seine kreativen Räume eröffnen. 2023 war es schließlich so weit und auch unsere Trainingshalle [TRAP](https://www.circus-trap.org/) für zeitgenössischen Zirkus und andere Körperkünste konnte saniert wiedereröffnet werden. Im Herbst 2023 konnte überdies die Kerngruppe nach rund 10 Jahren Projektphase das [neue Wohnhaus](/betriebe/) beziehen.
+        en: Thanks to the support of many people, a clever organisational structure and innovative financing, we were able to buy a 3,100 m² plot in Vienna-Simmering for solidarity-based living and working in summer 2019. From 2020 the conversion and new building work began on the site of a former large joinery. In 2021 our business [CRAP](/crap/) was able to open its creative spaces. In 2023 the time had come and our [TRAP](https://www.circus-trap.org/) training hall for contemporary circus and other body arts reopened after renovation. In autumn 2023 the core group was also able to move into the [new residential building](/betriebe/) after around 10 years of project phase.
+      title:
+        de: Unser Erfolg
+        en: Our success
+    - body:
+        de: Wir setzen uns für die gemeinwohlorientierte Nutzung unseres Grundstücks ein. Unser Ziel ist solidarisches Wohnen und Wirtschaften unter einem Dach. Wir streben nicht nach persönlichem Eigentum oder hohen Gewinnen, so sind wir Mitglied von [habiTAT](https://habitat.servus.at/), dem [Mietshäuser Syndikat in Österreich](https://www.syndikat.org/de/). Als Teil dieser beiden Dachverbände geht es uns nicht nur um ein schöneres Leben für uns, sondern wir wollen einen Beitrag für ein gutes Leben für alle leisten!
+        en: We work for the common-good use of our plot. Our goal is solidarity-based living and working under one roof. We do not strive for personal property or high profits, which is why we are a member of [habiTAT](https://habitat.servus.at/) and the [Miethäuser Syndikat in Austria](https://www.syndikat.org/de/). As part of these two umbrella organisations it is not only about a better life for us, but we want to contribute to a good life for all!
+      title:
+        de: Unsere Ziele
+        en: Our goals

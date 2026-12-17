@@ -1,0 +1,35 @@
+purpose: "A page that reports the state of accessibility place by place: an
+  introduction, an in-page index, and one entry per place with its barrier,
+  measurements and photos."
+slots:
+  intro: markdown
+  areas:
+    type: list
+    of:
+      type: group
+      fields:
+        title: text
+        intro: markdown
+        images:
+          type: list
+          of:
+            type: group
+            fields:
+              src: image
+              alt: text
+        entries:
+          type: list
+          of:
+            type: group
+            fields:
+              title: text
+              body: markdown
+              measures: text
+              images:
+                type: list
+                of:
+                  type: group
+                  fields:
+                    src: image
+                    alt: text
+  footer_logo: image

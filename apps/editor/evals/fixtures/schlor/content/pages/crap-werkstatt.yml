@@ -1,0 +1,131 @@
+layout: workshop
+title:
+  de: Werkstatt
+  en: Workshop
+slots:
+  footer_logo: /media/umverteilen-logo.png
+  areas:
+    - text:
+        de: Bretter für dein neues Küchenregal zuschneiden, ein Bienenhotel bauen oder Restaurierung von einem alten Möbelstück. Bei uns kannst du sägen, fräsen, bohren, hobeln, schleifen, dübeln, schrauben… wir haben eine schöne Auswahl an Handwerkzeugen und Handmaschinen, die erlauben, fast alles aus Holz auf einem professionellen Level zu bearbeiten.
+        en: Cut boards for your new kitchen shelf, build an insect hotel or restore an old piece of furniture. Here you can saw, mill, drill, plane, sand, dowel and screw… we have a fine selection of hand tools and hand machines that let you work almost any wood at a professional level.
+      title:
+        de: Holz
+        en: Wood
+    - text:
+        de: Willst du einen Fahrradanhänger bauen oder ein Metallregal? Du kannst bei uns schweißen, schneiden, bohren, fräsen. Aus Fahrradteilen, Stahlrohren usw. kann so viel werden…
+        en: Want to build a bicycle trailer or a metal shelf? You can weld, cut, drill and mill here. So much can come out of bicycle parts, steel tubes and the like…
+      title:
+        de: Metall
+        en: Metal
+    - text:
+        de: Reparaturwerkstatt mit einem umfassenden Angebot an Fahrradwerkzeug und einer begrenzten Auswahl an neuen und gebrauchten Ersatzteilen. Du kannst bei uns dein Fahrrad reparieren oder gleich ein Neues aufbauen. (Wir haben KEINE gebrauchten Fahrräder bei uns und auch KEINE Fahrradleichen)
+        en: A repair workshop with a comprehensive range of bicycle tools and a limited selection of new and used spare parts. You can repair your bike here or build a new one from scratch. (We have NO used bicycles and NO bicycle wrecks.)
+      title:
+        de: Fahrrad
+        en: Bicycle
+  areas_heading:
+    de: Werkstatt für Holz, Metall und Fahrräder
+    en: Workshop for wood, metal and bicycles
+  email: werkstatt@crap.wien
+  gallery:
+    - /media/img-20230218-172051.jpg
+    - /media/img-20220428-183648.jpg
+    - /media/img-20220422-134528.jpg
+  intro:
+    de: Eine Werkstatt für alle(s)!
+    en: A workshop for everyone and everything!
+  lead: /media/img-20230218-210633.jpg
+  offers:
+    de: |-
+      **Workshops:** Nutze die Werkstatt für einen Workshop mit mehreren Arbeitsplätzen. Suchst du einen Raum um dein eigenes Wissen weiterzuvermitteln, kontaktiere uns einfach.
+
+      **Offene Werkstatt:** unregelmäßig offene Fahrradwerkstatt, á la Bikekitchen.
+
+      Finde bestehende Termine hier im [Kalender](/kalender/) oder auf den diversen Social Media Kanälen.
+
+      **Werkstatt für Nutzer:innen von [CRAP](/crap/) und [TRAP](https://www.circus-trap.org/):** Menschen aus den Kollektiven SchloR, CRAP und TRAP können natürlich auch die Werkstatt nach Absprache nutzen.
+    en: |-
+      **Workshops:** use the workshop for a workshop with several workstations. If you are looking for a room to pass on your own knowledge, just contact us.
+
+      **Open workshop:** an irregular open bicycle workshop, in the spirit of Bikekitchen.
+
+      Find current dates in the [calendar](/kalender/) or on the various social media channels.
+
+      **Workshop for users of [CRAP](/crap/) and [TRAP](https://www.circus-trap.org/):** people from the SchloR, CRAP and TRAP collectives can of course use the workshop by arrangement too.
+  offers_heading:
+    de: "Was alles geht:"
+    en: "What is possible:"
+  principles:
+    - text:
+        de: |-
+          Unsere Werkstatt soll flexibel und angenehm nutzbar sein. Daher legen wir Wert darauf, dass alle Sachen ihren Platz haben und einsatzbereit sind.
+
+          Das bedeutet für alle Nutzer:innen: Werkzeuge sind fachgerecht zu benutzen und danach wieder zu verräumen! Wenn du zB eine Maschine/ein Werkzeug verwenden möchtest, die/das du noch nicht kennst, zeigen wir dir wie es geht. Die Werkstatt ist nur dann alleine nutzbar, wenn du vorher eine Einführung bekommen hast.
+        en: |-
+          Our workshop should be flexible and pleasant to use. That is why we value everything having its place and being ready for use.
+
+          That means for all users: tools are to be used properly and put back afterwards! If you want to use a machine or tool you do not know yet, we show you how. The workshop can only be used alone if you have had an introduction beforehand.
+      title:
+        de: Wohlfühlen, zurechtfinden und arbeiten
+        en: Feeling good, finding your way and working
+    - text:
+        de: "Unser Anspruch ist ganz klar: anti-diskriminatorisch und feministisch. Wir haben gar keine Geduld für Macker, Mansplaining oder anderes diskriminierendes oder arrogantes Verhalten. Wir gehen mit diesen Themen sensibel um und erwarten das auch von allen Nutzer:innen."
+        en: "Our stance is clear: anti-discriminatory and feminist. We have no patience at all for macho behaviour, mansplaining or other discriminatory or arrogant conduct. We deal with these issues sensitively and expect the same from all users."
+      title:
+        de: Respektvoller Umgang
+        en: Respectful conduct
+    - text:
+        de: |-
+          Für neue Nutzer:innen wird es immer eine allgemeine Einführung geben und weiters, je nach Wissensstand und Vorhaben, genauere Sicherheitseinweisungen. Das bedeutet aber keine Rundumbetreuung!
+
+          Abgesehen von Workshops sollen Nutzer:innen nach einer verpflichtenden Einführung möglichst selbstständig arbeiten können.
+        en: |-
+          New users always get a general introduction and, depending on prior knowledge and plans, more precise safety instructions. That does not mean full supervision!
+
+          Apart from workshops, users should be able to work as independently as possible after a mandatory introduction.
+      title:
+        de: Größtmögliche Sicherheit
+        en: The greatest possible safety
+    - text:
+        de: Die Werkstatt zahlt Miete, daher kostet sie auch etwas. Weil wir uns aber eine niederschwellige und zugängliche Werkstatt wünschen, wollen wir auch solidarisch mit den Preisen umgehen. Für die kommerzielle und auch für die nicht-kommerzielle Nutzung gelten momentan freie Preise. Für die kommerzielle Nutzung gibt es Preisvorschläge, die wir euch auf Anfrage mitteilen.
+        en: The workshop pays rent, so it costs something. Because we want an accessible, low-threshold workshop, we also want to handle prices in solidarity. For commercial and non-commercial use, free prices currently apply. For commercial use there are suggested prices, which we will share on request.
+      title:
+        de: Finanzierung
+        en: Financing
+  principles_heading:
+    de: "Arbeitsweise und Grundsätze:"
+    en: "How we work and our principles:"
+  rental:
+    de: |-
+      Du kannst dich für dein Projekt bei uns einmieten: stundenweise, tageweise oder auch über mehrere Tage. Dieses Angebot richtet sich sowohl an Nachbar:innen, Hobbybastler:innen, als auch an Professionals.
+
+      Richte deine konkreten Anfragen an **werkstatt@crap.wien** und wir besprechen alles weitere individuell. Wir freuen uns auf haufenweise tolle Projekte!
+    en: |-
+      You can rent the workshop for your project: by the hour, by the day or for several days. This offer is aimed at neighbours, hobby makers and professionals alike.
+
+      Send your concrete enquiries to **werkstatt@crap.wien** and we will discuss everything individually. We look forward to plenty of great projects!
+  rental_heading:
+    de: "Nutze die Werkstatt für dich:"
+    en: "Use the workshop for yourself:"
+  stock:
+    de: |-
+      **Materialien und Lagermöglichkeiten**
+
+      Du findest bei uns einen Grundstock an Verbrauchsmaterialien (zB.: Leim, Schrauben, Holz- und Metallreste…) vor. Für dein persönliches Projekt musst du für deine Materialien aber selbst sorgen. Du kannst zB Neuteile und Materialien bestellen und zur Werkstatt liefern lassen.
+
+      Unsere Lagermöglichkeiten sind begrenzt! Das bedeutet, dass wir keine Möglichkeit haben, großformatige Projekte für einen längeren Zeitraum zu lagern.
+    en: |-
+      **Materials and storage**
+
+      You will find a basic stock of consumables here (e.g. glue, screws, wood and metal offcuts…). For your own project you have to look after your own materials. You can, for example, order new parts and materials and have them delivered to the workshop.
+
+      Our storage is limited! That means we cannot store large-format projects for a longer period.
+  usage:
+    de: |-
+      **Raumnutzung**
+
+      Der Nutzungskalender zeigt, wann Leute vor Ort sind. Nutze den Raum gemeinsam oder vermerke die Slots wann du den Raum für dich alleine benötigst.
+    en: |-
+      **Using the room**
+
+      The usage calendar shows when people are on site. Share the room or note the slots when you need it to yourself.

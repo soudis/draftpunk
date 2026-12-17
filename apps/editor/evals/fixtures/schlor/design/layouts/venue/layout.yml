@@ -1,0 +1,26 @@
+purpose: "A page for a bookable room: photo, introduction, equipment, photo
+  gallery, formats, booking request with an email address and the floor plan."
+slots:
+  intro: markdown
+  lead: image
+  lead_caption: text
+  equipment_heading: text
+  equipment: markdown
+  access: markdown
+  gallery_heading: text
+  gallery:
+    type: list
+    of:
+      type: group
+      fields:
+        src: image
+        caption: text
+  formats_heading: text
+  formats: markdown
+  booking_heading: text
+  booking: markdown
+  contact_label: text
+  email: text
+  plan_heading: text
+  plan: image
+  footer_logo: image

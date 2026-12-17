@@ -1,0 +1,61 @@
+{% extends "shell.njk" %}
+{% block body %}
+<article class="mx-auto max-w-content px-6 py-12">
+  <h1 class="max-w-text text-3xl font-medium leading-tight text-heading md:text-4xl">{{ title }}</h1>
+  {% if slots.intro %}<div class="prose mt-6 max-w-text">{{ slots.intro }}</div>{% endif %}
+
+  {% if slots.areas and slots.areas.length > 1 %}
+  <nav class="mt-10 max-w-text border-y border-border py-4" aria-label="{{ labels.on_this_page }}">
+    <p class="text-xs font-semibold uppercase tracking-wide text-muted">{{ labels.on_this_page }}</p>
+    <ul class="mt-2 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+      {% for area in slots.areas %}
+      <li><a class="text-link underline underline-offset-4" href="#bereich-{{ loop.index }}">{{ area.title }}</a></li>
+      {% endfor %}
+    </ul>
+  </nav>
+  {% endif %}
+
+  {% for area in slots.areas %}
+  <section class="mt-14" id="bereich-{{ loop.index }}">
+    <h2 class="border-b border-border pb-2 text-2xl font-medium text-heading md:text-3xl">{{ area.title }}</h2>
+    {% if area.intro %}<div class="prose mt-5 max-w-text">{{ area.intro }}</div>{% endif %}
+    {% if area.images and area.images.length %}
+    <ul class="mt-6 grid gap-4 sm:grid-cols-2">
+      {% for image in area.images %}
+      <li>
+        <figure class="border border-border">
+          <img class="w-full" src="{{ image.src }}" alt="">
+          <figcaption class="border-t border-border px-3 py-2 text-sm leading-snug text-muted">{{ image.alt }}</figcaption>
+        </figure>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    {% if area.entries and area.entries.length %}
+    <ul class="mt-8 grid gap-x-10 gap-y-10 md:grid-cols-2">
+      {% for entry in area.entries %}
+      <li class="border-t-2 border-t-accent pt-4">
+        <h3 class="text-lg font-semibold leading-snug text-ink">{{ entry.title }}</h3>
+        {% if entry.body %}<div class="prose prose-sm mt-2">{{ entry.body }}</div>{% endif %}
+        {% if entry.measures %}<p class="mt-3 border border-border bg-surface px-3 py-2 text-sm leading-snug">{{ entry.measures }}</p>{% endif %}
+        {% if entry.images and entry.images.length %}
+        <ul class="mt-3 grid gap-3 sm:grid-cols-2">
+          {% for image in entry.images %}
+          <li>
+            <figure class="border border-border">
+              <img class="w-full" src="{{ image.src }}" alt="">
+              <figcaption class="border-t border-border px-3 py-2 text-sm leading-snug text-muted">{{ image.alt }}</figcaption>
+            </figure>
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  {% endfor %}
+</article>
+{% endblock %}
