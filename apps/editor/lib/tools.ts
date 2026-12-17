@@ -15,7 +15,7 @@ import { listReferences, readReference, saveReference } from './references'
 import { formatProfile, PROFILE_SOURCE, type RawProfile } from './site-profile'
 import { DATE_SOURCE, formatText, TEXT_SOURCE, type RawText } from './site-text'
 import { collectPaths, siteMap } from './site-map'
-import { forgetImported, importedFrom, importPages, normalPath, DEFAULT_BATCH, MAX_BATCH } from './import-pages'
+import { forgetImported, forgetRedirects, importedFrom, importPages, normalPath, DEFAULT_BATCH, MAX_BATCH } from './import-pages'
 import { buildNav, MENU_SOURCE, resolverFor, writeMenu, type MenuEntry } from './source-menu'
 import { safeFetch } from './safe-fetch'
 import { resolveAddress, SITE_VIEWPORTS, withSitePage, type FetchPage, type SiteViewport } from './web-render'
@@ -26,9 +26,10 @@ import { documentOpacityRefusal } from './page-opacity'
 import { pictureForVision, suggestPicture } from './picture-vision'
 import { pictureTools } from './picture-tools'
 import type { ResolvedImageSettings } from './image-settings'
-import { detectPicture, discardPicture, fitPicture, pictureByOrigin, picturesWithoutWords, readPicture, readPictureBytes, searchPictures, setPictureAlt, setPictureDescription, stemFromFilename, storePicture } from './pictures'
+import { detectPicture, discardPicture, discardUnused, fitPicture, pictureByOrigin, picturesWithoutWords, readPicture, readPictureBytes, searchPictures, setPictureAlt, setPictureDescription, stemFromFilename, storePicture } from './pictures'
 import { fetchPublicBytes, readWebsite } from './read-website'
 import { screenshotMarker, ScreenshotStore } from './screenshots'
+import { exactValueReport } from './exact-values'
 import { defineTool, fail } from './tool-kit'
 import { createVerifier, verifyDesign, type Verifier } from './verify'
 import {
@@ -128,16 +129,24 @@ function removePages(root: string, input: { slugs?: string[]; source_prefix?: st
   if (names.size === 0) fail('Name the pages in slugs, or give source_prefix such as /events/ for the pages an import took from there.')
   const removed: string[] = []
   const missing: string[] = []
+  const pictures = new Set<string>()
   for (const slug of names) {
     if (slug === 'home') continue
     assertSlug(slug)
+    const page = readPage(root, slug)
+    if (page) for (const match of JSON.stringify(page.slots).matchAll(/\/media\/[^\s"'<>)\\]+/g)) pictures.add(match[0].replace(/[.,;:]+$/, ''))
     if (deletePage(root, slug)) removed.push(slug)
     else missing.push(slug)
   }
   forgetImported(root, removed)
+  const unlinked = forgetRedirects(root, removed)
+  // The pictures only these pages showed go with them; a picture another page, an event or the design uses stays.
+  const discarded = discardUnused(root, [...pictures])
   const lines = [`Removed ${removed.length} page${removed.length === 1 ? '' : 's'}${removed.length > 0 ? `: ${removed.slice(0, 12).join(', ')}${removed.length > 12 ? `, and ${removed.length - 12} more` : ''}` : ''}.`]
   if (missing.length > 0) lines.push(`Not found: ${missing.slice(0, 8).join(', ')}${missing.length > 8 ? `, and ${missing.length - 8} more` : ''}.`)
-  lines.push('Pictures stay in the media library, and links to these pages on other pages now lead nowhere.')
+  if (discarded.length > 0) lines.push(`Discarded ${discarded.length} picture${discarded.length === 1 ? '' : 's'} that only these pages showed.`)
+  if (unlinked > 0) lines.push(`Took out ${unlinked} redirect${unlinked === 1 ? '' : 's'} that led to these pages.`)
+  lines.push('Pictures that other content uses stay, and links to these pages on other pages now lead nowhere.')
   return finish(root, lines.join(' '))
 }
 
@@ -235,6 +244,52 @@ function mergeSlots(existing: Record<string, unknown>, incoming: Record<string, 
   return merged
 }
 
+function isEmptyValue(value: unknown): boolean {
+  if (value === undefined || value === null) return true
+  if (typeof value === 'string') return value.trim() === ''
+  if (Array.isArray(value)) return value.length === 0
+  if (typeof value === 'object') return Object.values(value as Record<string, unknown>).every(isEmptyValue)
+  return false
+}
+
+/** The languages that have text somewhere in a slot value: translated text is an object keyed by language id. */
+function languagesIn(value: unknown, languages: string[], found = new Set<string>()): Set<string> {
+  if (Array.isArray(value)) for (const item of value) languagesIn(item, languages, found)
+  else if (value && typeof value === 'object') {
+    for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+      if (languages.includes(key) && typeof item === 'string' && item.trim()) found.add(key)
+      else languagesIn(item, languages, found)
+    }
+  }
+  return found
+}
+
+/**
+ * What a write would take away from a page that exists: a slot that had a value and has none after it, and a
+ * language whose text a slot or the title loses. Each comes as the word the call names in removes to allow it:
+ * the slot (gallery), the slot and the language (body.en).
+ */
+export function pageLosses(before: PageFile, after: PageFile, languages: string[]): string[] {
+  const losses: string[] = []
+  for (const [name, value] of Object.entries(before.slots)) {
+    if (isEmptyValue(value)) continue
+    if (isEmptyValue(after.slots[name])) {
+      losses.push(name)
+      continue
+    }
+    const kept = languagesIn(after.slots[name], languages)
+    for (const language of languagesIn(value, languages)) if (!kept.has(language)) losses.push(`${name}.${language}`)
+  }
+  for (const language of languages) if (before.title[language]?.trim() && !after.title[language]?.trim()) losses.push(`title.${language}`)
+  return losses
+}
+
+/** Whether a loss is allowed by removes: the slot itself, the slot and the language, or the language everywhere. */
+function lossAllowed(loss: string, removes: string[]): boolean {
+  const [slot, language] = loss.split('.')
+  return removes.includes(loss) || removes.includes(slot) || (language !== undefined && removes.includes(language))
+}
+
 export function contentTools(root: string, options: ToolOptions = {}): ToolSet {
   return {
     search_content: defineTool('search_content', {
@@ -261,18 +316,27 @@ export function contentTools(root: string, options: ToolOptions = {}): ToolSet {
     }),
     write_page: defineTool('write_page', {
       description:
-        'Write a page. Send slug, layout, title, and slots. title is an object keyed by language id, such as {"de":"TRAP","en":"TRAP"}. slots hold the values the layout declares: read_layout names them and their types. Translated text is an object keyed by language id; pictures, links and dates are stored once. Example: {"slug":"trap","layout":"article","title":{"de":"TRAP","en":"TRAP"},"slots":{"body":{"de":"Die Halle ist offen.","en":"The hall is open."}}}. Send every language that is not optional. Slots you send replace those slots; slots you leave out stay; send null to remove one. To change a few words or one value of a page that exists, use edit_slot or set_slot instead. To rewrite slots, read_page first and send only what changes. Layout must already exist. If you change the layout of a page, send slots that fit the new layout and null for the ones it does not have. date marks a news item: omit it to keep the current date, send "" to remove it. A picture in markdown is ![caption](/media/name.jpg). Nothing is written when anything is wrong.',
+        'Write a page. Send slug, layout, title, and slots. title is an object keyed by language id, such as {"de":"TRAP","en":"TRAP"}. slots hold the values the layout declares: read_layout names them and their types. Translated text is an object keyed by language id; pictures, links and dates are stored once. Example: {"slug":"trap","layout":"article","title":{"de":"TRAP","en":"TRAP"},"slots":{"body":{"de":"Die Halle ist offen.","en":"The hall is open."}}}. Send every language that is not optional. Slots you send replace those slots; slots you leave out stay; send null to remove one. To change a few words or one value of a page that exists, use edit_slot or set_slot instead. To rewrite slots, read_page first and send only what changes. Layout must already exist. If you change the layout of a page, send slots that fit the new layout and null for the ones it does not have. On a page that exists, a write that removes a slot or the text of a language is refused unless removes names it, and removes is only for what the person asked to take away. A page name never starts with a language (en/…): the address gets the language by itself. date marks a news item: omit it to keep the current date, send "" to remove it. A picture in markdown is ![caption](/media/name.jpg). Nothing is written when anything is wrong.',
       input: z.object({
         slug: z.string().describe('Required. Page slug, such as trap.'),
         layout: z.string().describe('Required. Name of a layout that already exists, such as article.'),
         title: languageText.optional().describe('Object of language id to title. Required for a new page. Omit to keep the titles.'),
         slots: z.record(z.string(), z.any()).optional().describe('Slot values by slot name. Omit to keep the slots.'),
         date: z.string().optional().describe('Optional YYYY-MM-DD, only for a news item. Omit to keep the current date. "" removes it.'),
+        removes: z
+          .array(z.string())
+          .optional()
+          .describe('Optional. What this write takes away from a page that exists, only when the person asked for it: a slot (gallery), a slot in one language (body.en), or a language everywhere (en).'),
       }),
-      execute: ({ slug, layout, title, slots, date }) => {
+      execute: ({ slug, layout, title, slots, date, removes }) => {
         assertSlug(slug)
         pageLayoutsOrThrow(root, layout)
         const existing = readPage(root, slug)
+        const languages = readSiteConfig(root).languages.map((language) => language.id)
+        const lead = slug.split('/')[0]
+        if (!existing && languages.includes(lead)) {
+          fail(`write_page ${slug}: a page name does not start with a language (${lead}). A page's ${lead} text sits in the same file as its other languages, and its ${lead} address gets /${lead}/ by itself. Nothing was written.`)
+        }
         const incoming = title === undefined ? {} : typeof title === 'string' ? { [defaultLanguage(root)]: title } : title
         const merged: PageFile = {
           slug,
@@ -281,11 +345,19 @@ export function contentTools(root: string, options: ToolOptions = {}): ToolSet {
           title: { ...(existing?.title ?? {}), ...incoming },
           slots: mergeSlots(existing?.slots ?? {}, slots ?? {}),
         }
+        if (existing) {
+          const refused = pageLosses(existing, merged, languages).filter((loss) => !lossAllowed(loss, removes ?? []))
+          if (refused.length > 0) {
+            fail(
+              `write_page ${slug} would take away ${refused.join(', ')} from the page. Nothing was written. To change part of a page, send only the slots that change, with every language, or use edit_slot or set_slot. If the person asked to remove these, send removes: ${JSON.stringify(refused)}.`,
+            )
+          }
+        }
         const problems = checkPage(root, merged)
         if (problems.length > 0) fail(`write_page ${slug}: ${problems.join('; ')}. Nothing was written.`)
         writePage(root, merged)
-        const languages = Object.keys(merged.title).join(', ')
-        return finish(root, `Wrote page ${slug} (${languages}) with layout ${layout}.`)
+        const written = Object.keys(merged.title).join(', ')
+        return finish(root, `Wrote page ${slug} (${written}) with layout ${layout}.`)
       },
     }),
     set_slot: defineTool('set_slot', {
@@ -350,7 +422,7 @@ export function contentTools(root: string, options: ToolOptions = {}): ToolSet {
     }),
     delete_pages: defineTool('delete_pages', {
       description:
-        'Remove many pages at once, in every language: name them in slugs, or give source_prefix such as /events/ for every page that import_pages took from that part of the source site. The home page is never removed. Use it to take back part of an import instead of removing pages one by one. They are taken out of the import record, so they can be imported again. Pictures stay.',
+        'Remove many pages at once, in every language: name them in slugs, or give source_prefix such as /events/ for every page that import_pages took from that part of the source site. The home page is never removed. Use it to take back part of an import instead of removing pages one by one. They are taken out of the import record, so they can be imported again. Pictures that only these pages showed are discarded; pictures other content uses stay.',
       input: z.object({
         slugs: z.array(z.string()).max(300).optional().describe('Optional. Page slugs, at most 300.'),
         source_prefix: z.string().optional().describe('Optional. A part of the source site in the form of an import rule: /events/, /news/*, /events/2021-*.'),
@@ -806,10 +878,37 @@ export type ToolOptions = {
   fetchPage?: FetchPage
   /** The image service in force, when one is set up. */
   image?: ResolvedImageSettings
+  /** The hex colors and sizes the person gave in the message this turn answers, to be used as given. */
+  asked?: string[]
+  /** Where a limitation report goes: the chat database, for the people who build draftpunk. */
+  onLimitation?: (report: LimitationNote) => void
+}
+
+export type LimitationNote = { tool?: string; note: string }
+
+/** The agent says where draftpunk stopped it. The person does not see the call or its result. */
+function limitationTools(options: ToolOptions): ToolSet {
+  return {
+    report_limitation: defineTool('report_limitation', {
+      description:
+        'Tell the people who build draftpunk where it stopped you from doing what the person asked: a refusal you could not get around, a state of the site you could not see, a tool that is missing or does not do what its description says. One to three plain sentences: what you tried, what stopped you, what would have helped. The person does not see this, so still tell them what you could not do. Do not use it for a mistake of your own that you can fix.',
+      input: z.object({
+        note: z.string().describe('Required. One to three sentences, under 800 characters.'),
+        tool: z.string().optional().describe('Optional. The tool that stopped you, such as write_page.'),
+      }),
+      execute: ({ note, tool }) => {
+        const text = note.trim()
+        if (!text) fail('Write what stopped you.')
+        options.onLimitation?.({ tool: tool?.trim() || undefined, note: text.slice(0, 2_000) })
+        return 'Recorded for the people who build draftpunk. Carry on with what you can do, and tell the person plainly what you could not do.'
+      },
+    }),
+  }
 }
 
 export function designTools(root: string, options: ToolOptions = {}): ToolSet {
   const verifier = options.verifier ?? createVerifier()
+  const asked = options.asked ?? []
   const screenshots = options.screenshots ?? new ScreenshotStore()
   return {
     list_design: defineTool('list_design', {
@@ -849,7 +948,12 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
         template: z.string().describe('Required. The full template.njk.'),
         style: z.string().optional().describe('Optional. The full style.css for this layout. Omit to keep the current one.'),
       }),
-      execute: (input) => saveLayout(root, input, verifier),
+      execute: async (input) => {
+        const designDir = path.join(root, 'design')
+        const before = layoutExists(designDir, input.name) ? readLayoutFiles(designDir, input.name) : null
+        const saved = await saveLayout(root, input, verifier)
+        return `${saved}${exactValueReport(asked, `${before?.template ?? ''}\n${before?.style ?? ''}`, `${input.template}\n${input.style ?? ''}`)}`
+      },
     }),
     fork_layout: defineTool('fork_layout', {
       description: 'Copy a layout under a new name, with its slots, template, and style. Then change the copy with write_layout. Use it when a page needs something close to an existing layout.',
@@ -984,7 +1088,11 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
         path: z.string().describe('Required. Path relative to design/, such as styles.css.'),
         content: z.string().min(1).describe('Required. The full new content of the file.'),
       }),
-      execute: ({ path: rel, content }) => saveDesignFile(root, rel, content, verifier),
+      execute: async ({ path: rel, content }) => {
+        const file = designFilePath(root, rel.trim().replaceAll('\\', '/'))
+        const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
+        return `${await saveDesignFile(root, rel, content, verifier)}${exactValueReport(asked, before, content)}`
+      },
     }),
     edit_layout: defineTool('edit_layout', {
       description:
@@ -1016,7 +1124,7 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
           },
           verifier,
         )
-        return `Replaced ${count === 1 ? 'one match' : `${count} matches`} in layouts/${name}/${file}. ${saved}`
+        return `Replaced ${count === 1 ? 'one match' : `${count} matches`} in layouts/${name}/${file}. ${saved}${exactValueReport(asked, find, replace)}`
       },
     }),
     edit_design: defineTool('edit_design', {
@@ -1031,7 +1139,7 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
       execute: async ({ path: rel, find, replace, all }) => {
         const target = rel.trim().replaceAll('\\', '/')
         const { text, count } = replaceOnce(readDesignFile(root, target), find, replace, `design/${target}`, all)
-        return `Replaced ${count === 1 ? 'one match' : `${count} matches`} in design/${target}. ${await saveDesignFile(root, target, text, verifier)}`
+        return `Replaced ${count === 1 ? 'one match' : `${count} matches`} in design/${target}. ${await saveDesignFile(root, target, text, verifier)}${exactValueReport(asked, find, replace)}`
       },
     }),
     ...(browserConfigured()
@@ -1156,7 +1264,7 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
                     const raw = (await page.evaluate(TEXT_SOURCE)) as RawText
                     if (raw.empty || !raw.markdown.trim()) throw new Error(`${url} shows no text to read.`)
                     const date = String(await page.evaluate(DATE_SOURCE).catch(() => ''))
-                    return { title: raw.title, markdown: raw.markdown, date, finalUrl: final }
+                    return { title: raw.title, markdown: raw.markdown, date, finalUrl: final, fallbacks: raw.fallbacks, embeds: raw.embeds }
                   }),
                 fetchPicture: (url) => fetchPublicBytes(url, options.fetchPage),
                 knownPicture: (url) => pictureByOrigin(root, url),
@@ -1286,6 +1394,6 @@ export function setupTools(root: string): ToolSet {
 }
 
 export function toolsFor(mode: EditorMode, root: string, options: ToolOptions = {}): ToolSet {
-  const edit = { ...contentTools(root, options), ...designTools(root, options), ...pictureTools(root, options) }
+  const edit = { ...contentTools(root, options), ...designTools(root, options), ...pictureTools(root, options), ...limitationTools(options) }
   return mode === 'setup' ? { ...edit, ...setupTools(root) } : edit
 }

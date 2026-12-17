@@ -62,6 +62,23 @@ test('a picture download follows the public website checks', async () => {
   )
 })
 
+test('a picture over 5 MB is read whole, and a picture cut off by the fetch is refused, never saved cut', async () => {
+  // Like safeFetch: it stops at maxBytes (5 MB when none is given) and says so in x-truncated.
+  const asked: (number | undefined)[] = []
+  const sized = (size: number) => async (_url: string, init: RequestInit & { maxBytes?: number }) => {
+    asked.push(init.maxBytes)
+    const limit = init.maxBytes ?? 5_000_000
+    const body = new Uint8Array(Math.min(size, limit))
+    return new Response(body, { status: 200, headers: { 'content-type': 'image/jpeg', ...(size > limit ? { 'x-truncated': '1' } : {}) } })
+  }
+  const big = await fetchPublicBytes('https://schlor.org/gross.jpg', sized(6_400_000), publicResolve)
+  assert.equal(big.body.byteLength, 6_400_000)
+  assert.ok((asked[0] ?? 0) > 6_400_000)
+  await assert.rejects(() => fetchPublicBytes('https://schlor.org/riesig.jpg', sized(9_000_000), publicResolve), /larger than 8 MB/)
+  const cut = async () => new Response(new Uint8Array(5_007_900), { status: 200, headers: { 'content-type': 'image/jpeg', 'x-truncated': '1' } })
+  await assert.rejects(() => fetchPublicBytes('https://schlor.org/abgeschnitten.jpg', cut, publicResolve), /larger than/)
+})
+
 test('a redirect onto a private host is refused', async () => {
   await assert.rejects(
     () =>

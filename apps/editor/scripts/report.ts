@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3'
-import { formatReport, usageReport } from '../lib/usage-log'
+import { formatLimitations, formatReport, limitationReport, usageReport } from '../lib/usage-log'
 
 // pnpm --filter @schlor/editor report -- --db path/to/chat.sqlite [--session id] [--model name] [--json]
 
@@ -14,5 +14,7 @@ if (!file) {
   process.exit(2)
 }
 const database = new Database(file, { readonly: true })
-const report = usageReport(database, { sessionId: option('session'), model: option('model') })
-console.log(process.argv.includes('--json') ? JSON.stringify(report, null, 2) : formatReport(report))
+const filter = { sessionId: option('session'), model: option('model') }
+const report = usageReport(database, filter)
+const limitations = limitationReport(database, filter)
+console.log(process.argv.includes('--json') ? JSON.stringify({ ...report, limitations }, null, 2) : `${formatReport(report)}\n\n${formatLimitations(limitations)}`)
