@@ -139,11 +139,13 @@ export function agentRun(
     image?: ResolvedImageSettings
     /** The person's message this turn answers: the hex colors and sizes in it are used as given. */
     request?: string
+    /** The email of the person in this chat: the prompt lists the draft's last changes by other people. */
+    person?: string
   } = {},
 ): AgentRun {
   const screenshots = new ScreenshotStore()
   return {
-    system: systemPrompt(mode, root, new Date(), { browser: browserConfigured(), vision: options.vision }),
+    system: systemPrompt(mode, root, new Date(), { browser: browserConfigured(), vision: options.vision, person: options.person }),
     tools: toolsFor(mode, root, {
       vision: options.vision,
       screenshots,

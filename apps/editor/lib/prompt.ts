@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { formatCatalog, layoutCatalog, pagesByLayout, readSiteConfig, readTokens, tokenSummary } from '@schlor/generator'
+import { formatOthersChanges, othersChanges } from './history-log'
 import { listReferences } from './references'
 import { readRules } from './rules'
 import type { EditorMode } from './mode'
@@ -85,7 +86,8 @@ const BROWSER_RULES = `## Looking at the result
 
 const VISION_RULES = `- Call preview_page to look at a page when the question is how it looks: after a redesign, or when the person wants it to match another site. You see the picture once, in the next step, so say what you see, then act on it.`
 
-export type PromptFeatures = { browser?: boolean; vision?: boolean }
+/** person: the email of the person in this chat; the draft's last changes by everyone else are listed for them. */
+export type PromptFeatures = { browser?: boolean; vision?: boolean; person?: string }
 
 export function systemPrompt(mode: EditorMode, root: string, now: Date = new Date(), features: PromptFeatures = {}): string {
   const brief = fs.readFileSync(path.join(root, 'design', 'brief.md'), 'utf8')
@@ -107,5 +109,17 @@ export function systemPrompt(mode: EditorMode, root: string, now: Date = new Dat
   const ruleBlock = lasting.length > 0 ? `\n\nRules from the person, for the whole site:\n${lasting.map((rule) => `- ${rule}`).join('\n')}` : ''
   const references = listReferences(root)
   const saved = references.length > 0 ? `\n\nSaved references, sites to match:\n${references.map((item) => `- ${item.host}${item.note ? ` — ${item.note}` : ''}`).join('\n')}` : ''
-  return `${rules}\n\n# This site\nToday: ${today} (${site.timezone}).\nLanguages, first is the default: ${languages}.\n\nLayouts:\n${catalog}${tokenBlock}${ruleBlock}${saved}\n\nDesign brief:\n${brief}`
+  // Last, so the rest of the prompt stays the same when someone else changes the draft.
+  const others = features.person === undefined ? [] : recentByOthers(root, features.person)
+  const othersBlock = others.length > 0 ? `\n\nThe last changes other people made to the draft, newest first. Keep them unless the person asks to change them, and say so when your change touches one:\n${formatOthersChanges(others)}` : ''
+  return `${rules}\n\n# This site\nToday: ${today} (${site.timezone}).\nLanguages, first is the default: ${languages}.\n\nLayouts:\n${catalog}${tokenBlock}${ruleBlock}${saved}\n\nDesign brief:\n${brief}${othersBlock}`
+}
+
+function recentByOthers(root: string, person: string) {
+  try {
+    return othersChanges(root, person)
+  } catch {
+    // A site folder without history (a test fixture, a fresh copy) has no one else's changes to show.
+    return []
+  }
 }

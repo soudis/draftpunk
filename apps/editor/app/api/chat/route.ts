@@ -70,6 +70,7 @@ export async function POST(request: Request) {
       keepReasoning: needsReasoningPassBack(modelSettings.baseURL),
       maxOutputTokens: outputLimit(modelSettings.baseURL),
       request: lastUserText(body.messages),
+      person: session.email,
       image: resolveImageSettings(readStoredImageSettings(imageSettingsPath()), undefined, { baseURL: modelSettings.baseURL, apiKey: modelSettings.apiKey }),
       onBadCall: (call) => {
         try {
