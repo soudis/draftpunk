@@ -79,6 +79,18 @@ test('a failed tool call is counted with its message, and a design change fails 
   assert.equal(result.toolFailures, 1)
   assert.match(result.failures[0].error, /layout is required/)
   assert.equal(result.failures[0].error.includes('xxxx'), false)
+  // What was sent is kept with the failure and in the log of every call, long text cut to 1,500 characters.
+  const body = (result.failures[0].input as { slots: { body: string } }).slots.body
+  assert.equal(body, `${'x'.repeat(1500)} … (2000 characters)`)
+  assert.deepEqual(
+    result.toolLog.map((entry) => [entry.step, entry.name, entry.error === undefined]),
+    [
+      [1, 'write_page', false],
+      [2, 'write_design', true],
+    ],
+  )
+  assert.deepEqual(result.toolLog[1].input, { path: 'styles.css', content: 'body { color: #111; }' })
+  assert.match(formatEval([result]), /tool failure: write_page: .*\(sent \{"slug":"kontakt"/)
   const failed = result.checks.filter((check) => !check.ok).map((check) => check.name)
   assert.ok(failed.includes('no design file changed'))
   assert.ok(failed.includes('the new number is on the German page'))
