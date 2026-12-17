@@ -1,0 +1,83 @@
+/* draftpunk behavior: lightbox. The site can restyle .behavior-lightbox and its buttons in its own styles. */
+.behavior-lightbox {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 3.5rem 1rem 1rem;
+  border: 0;
+  background: transparent;
+  color: var(--color-on-dark, #fff);
+}
+.behavior-lightbox[open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.behavior-lightbox::backdrop {
+  background: color-mix(in srgb, var(--color-dark, #111) 92%, transparent);
+}
+.behavior-lightbox figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 100%;
+  max-height: 100%;
+}
+.behavior-lightbox img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 7rem);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+.behavior-lightbox figcaption {
+  max-width: 60ch;
+  text-align: center;
+}
+.behavior-lightbox button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-surface, #fff);
+  color: var(--color-ink, #111);
+  cursor: pointer;
+}
+.behavior-lightbox button:focus-visible {
+  outline: 3px solid var(--color-accent, currentColor);
+  outline-offset: 2px;
+}
+.behavior-lightbox-close {
+  top: 0.75rem;
+  right: 0.75rem;
+}
+.behavior-lightbox-previous,
+.behavior-lightbox-next {
+  top: 50%;
+  translate: 0 -50%;
+}
+.behavior-lightbox-previous {
+  left: 0.75rem;
+}
+.behavior-lightbox-next {
+  right: 0.75rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .behavior-lightbox[open] img {
+    animation: behavior-lightbox-in 0.2s ease-out;
+  }
+}
+@keyframes behavior-lightbox-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}

@@ -1,0 +1,13 @@
+/* draftpunk behavior: reveal on scroll. Only an element the script marked hidden is hidden, so a page without the
+ * script, or with reduced motion, shows everything. --reveal-distance sets how far an element rises (default 1.5rem). */
+@media (prefers-reduced-motion: no-preference) {
+  [data-behavior~="reveal"][data-reveal] {
+    transition:
+      opacity 0.6s ease-out var(--reveal-delay, 0s),
+      translate 0.6s ease-out var(--reveal-delay, 0s);
+  }
+  [data-behavior~="reveal"][data-reveal="hidden"] {
+    opacity: 0;
+    translate: 0 var(--reveal-distance, 1.5rem);
+  }
+}
