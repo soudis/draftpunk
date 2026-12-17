@@ -26,9 +26,29 @@ const picture = (width: number, height: number, paint?: (x: number, y: number) =
 test('two pictures are compared by the share of pixels that differ, where, and their size', () => {
   const blank = picture(10, 10)
   assert.deepEqual(compare(blank, picture(10, 10)), { share: 0, box: null, sizeChange: undefined })
-  const dot = compare(blank, picture(10, 10, (x, y) => (x >= 2 && x <= 3 && y === 5 ? 0 : 250)))
+  const dot = compare(blank, picture(10, 10, (x, y) => (x >= 2 && x <= 3 && y === 5 ? 0 : 255)))
   assert.deepEqual(dot, { share: 0.02, box: { x0: 2, y0: 5, x1: 3, y1: 5 }, sizeChange: undefined })
   assert.equal(compare(blank, picture(10, 12)).sizeChange, 'the page went from 10px to 12px tall')
+})
+
+test('a small uniform recolouring counts as a visible change, and scattered or faint noise does not', () => {
+  const page = (width: number, height: number, paint: (x: number, y: number) => [number, number, number]) => {
+    const data = Buffer.alloc(width * height * 3)
+    for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) data.set(paint(x, y), (y * width + x) * 3)
+    return { width, height, data }
+  }
+  const white: [number, number, number] = [255, 255, 255]
+  // A bar 40×16 in the schlor red on a white page, recoloured from #cf4545 to #d65050: the channels move by 7, 11 and 11.
+  const bar = (color: [number, number, number]) => page(64, 48, (x, y) => (x >= 8 && x < 48 && y >= 16 && y < 32 ? color : white))
+  const recoloured = compare(bar([0xcf, 0x45, 0x45]), bar([0xd6, 0x50, 0x50]))
+  assert.equal(recoloured.share, (40 * 16) / (64 * 48))
+  assert.deepEqual(recoloured.box, { x0: 8, y0: 16, x1: 47, y1: 31 })
+  // Antialiasing along the bar's edge: every other pixel of its rim off by up to 20. A rounding of 2 everywhere.
+  const rim = page(64, 48, (x, y) => (x >= 8 && x < 48 && y >= 16 && y < 32 ? [0xcf, 0x45, 0x45] : (y === 15 || y === 32) && x % 2 === 0 ? [235, 235, 235] : white))
+  assert.deepEqual(compare(bar([0xcf, 0x45, 0x45]), rim), { share: 0, box: null, sizeChange: undefined })
+  assert.equal(compare(bar([0xcf, 0x45, 0x45]), page(64, 48, (x, y) => (x >= 8 && x < 48 && y >= 16 && y < 32 ? [0xd1, 0x47, 0x43] : [253, 253, 253]))).share, 0)
+  // A faint change the second look shows changing by itself is left out.
+  assert.equal(compare(bar([0xcf, 0x45, 0x45]), bar([0xd6, 0x50, 0x50]), bar([0xcf, 0x45, 0x45])).share, 0)
 })
 
 /** A gate whose latest comparison says the change is not done. */

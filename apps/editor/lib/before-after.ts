@@ -5,7 +5,13 @@ import { applyState, openPreview, stateLabel, statePicture, type PageState, type
 // Pictures of the pages a reply's design changes reach, taken before its first design write and after each one, so the
 // harness knows whether anything changed visibly. They are compared here and never shown to the model.
 
-const CHANNEL = 24
+// A pixel whose channel moves by more than STRONG has changed. One that moves by FAINT or more has changed only when most
+// of its block of BLOCK×BLOCK pixels changed too: a small recolouring (#cf4545 to #d65050 moves the channels by 7, 11
+// and 11) fills its area, while antialiasing and font rendering touch scattered pixels along edges.
+const STRONG = 24
+const FAINT = 4
+const BLOCK = 8
+const DENSE = 0.75
 
 export type ShotKey = { path: string; viewport: ViewportName; state: PageState }
 type Picture = { width: number; height: number; data: Buffer }
@@ -20,30 +26,56 @@ export async function decode(png: Buffer): Promise<Picture> {
 export type Difference = { share: number; box: { x0: number; y0: number; x1: number; y1: number } | null; sizeChange?: string }
 
 /**
- * How much of two pictures differs: the share of pixels with a channel off by more than a little, and where. Pixels in
+ * How much of two pictures differs: the share of pixels that changed, and where. A channel off by more than a little
+ * counts on its own; a faint change counts where it covers most of its block, as a uniform recolouring does. Pixels in
  * the mask (parts that change by themselves, such as a slideshow) are left out.
  */
 export function compare(a: Picture, b: Picture, mask?: Picture): Difference {
   const width = Math.min(a.width, b.width)
   const height = Math.min(a.height, b.height)
-  const differs = (p: Picture, q: Picture, x: number, y: number) => {
+  const delta = (p: Picture, q: Picture, x: number, y: number) => {
     const i = (y * p.width + x) * 3
     const j = (y * q.width + x) * 3
-    return Math.abs(p.data[i] - q.data[j]) > CHANNEL || Math.abs(p.data[i + 1] - q.data[j + 1]) > CHANNEL || Math.abs(p.data[i + 2] - q.data[j + 2]) > CHANNEL
+    return Math.max(Math.abs(p.data[i] - q.data[j]), Math.abs(p.data[i + 1] - q.data[j + 1]), Math.abs(p.data[i + 2] - q.data[j + 2]))
+  }
+  // Per pixel: 0 the same, 1 a faint change, 2 a clear change, 3 left out by the mask.
+  const level = new Uint8Array(width * height)
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (mask && x < mask.width && y < mask.height && delta(b, mask, x, y) >= FAINT) level[y * width + x] = 3
+      else {
+        const moved = delta(a, b, x, y)
+        level[y * width + x] = moved > STRONG ? 2 : moved >= FAINT ? 1 : 0
+      }
+    }
   }
   let changed = 0
   let counted = 0
   let [x0, y0, x1, y1] = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, -1, -1]
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      if (mask && x < mask.width && y < mask.height && differs(b, mask, x, y)) continue
-      counted += 1
-      if (differs(a, b, x, y)) {
-        changed += 1
-        if (x < x0) x0 = x
-        if (y < y0) y0 = y
-        if (x > x1) x1 = x
-        if (y > y1) y1 = y
+  for (let by = 0; by < height; by += BLOCK) {
+    for (let bx = 0; bx < width; bx += BLOCK) {
+      let eligible = 0
+      let moved = 0
+      for (let y = by; y < Math.min(by + BLOCK, height); y += 1) {
+        for (let x = bx; x < Math.min(bx + BLOCK, width); x += 1) {
+          const value = level[y * width + x]
+          if (value === 3) continue
+          eligible += 1
+          if (value > 0) moved += 1
+        }
+      }
+      counted += eligible
+      const dense = eligible > 0 && moved >= DENSE * eligible
+      for (let y = by; y < Math.min(by + BLOCK, height); y += 1) {
+        for (let x = bx; x < Math.min(bx + BLOCK, width); x += 1) {
+          const value = level[y * width + x]
+          if (value !== 2 && !(value === 1 && dense)) continue
+          changed += 1
+          if (x < x0) x0 = x
+          if (y < y0) y0 = y
+          if (x > x1) x1 = x
+          if (y > y1) y1 = y
+        }
       }
     }
   }
