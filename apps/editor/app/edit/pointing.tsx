@@ -40,7 +40,12 @@ export function scopeWords(language: EditorLanguage, scope: PointScope): string 
 
 /** The element a pointer is over, as a person means it: the nearest one the generator marked. */
 function targetOf(node: Element): Element {
-  return node.closest('[data-dp],[data-content]') ?? node
+  const found = node.closest('[data-dp],[data-content]') ?? node
+  // The generator wraps a plain text in a span for its content hint. When that span is all its parent shows, the
+  // person means the parent (the heading, the link), which the template wrote and the styles reach.
+  const parent = found.parentElement
+  if (!found.hasAttribute('data-dp') && parent?.hasAttribute('data-dp') && (parent.textContent ?? '').trim() === (found.textContent ?? '').trim()) return parent
+  return found
 }
 
 function cssPath(element: Element): string {
@@ -135,7 +140,7 @@ function box(doc: Document, id: string, solid: boolean): HTMLDivElement {
 }
 
 function place(div: HTMLDivElement, element: Element | null) {
-  if (!element || !element.isConnected) {
+  if (!element?.isConnected) {
     div.style.display = 'none'
     return
   }
@@ -192,7 +197,8 @@ export function usePointer(previewRef: RefObject<HTMLIFrameElement | null>, onPo
     const on = () => current.documentElement.dataset.pointing === '1'
     const hover = (event: Event) => {
       if (!on()) return
-      const target = event.target instanceof current.defaultView!.Element ? targetOf(event.target as Element) : null
+      const view = current.defaultView
+      const target = view && event.target instanceof view.Element ? targetOf(event.target) : null
       if (target === state.current.hovered) return
       state.current.hovered = target
       redraw()
@@ -212,6 +218,7 @@ export function usePointer(previewRef: RefObject<HTMLIFrameElement | null>, onPo
       if (!element || element === current.documentElement) return
       const target = targetOf(element)
       state.current.picked = target
+      state.current.hovered = null
       redraw()
       onPointRef.current(target)
     }, true)
@@ -271,8 +278,8 @@ export function PointQuestion({
       <button type="button" className="point-answer" onClick={() => onAnswer('all')} title={scopeWords(language, all)}>
         {pointUi(language, 'all')} <span className="point-reach">· {scopeWords(language, all)}</span>
       </button>
-      <button type="button" className="quiet-button" title={pointUi(language, 'largerTitle')} onClick={onLarger}>
-        ↑ {pointUi(language, 'larger')}
+      <button type="button" className="quiet-button" title={pointUi(language, 'largerTitle')} aria-label={pointUi(language, 'larger')} onClick={onLarger}>
+        ↑<span className="point-larger-word"> {pointUi(language, 'larger')}</span>
       </button>
       <button type="button" className="icon-button small" aria-label={pointUi(language, 'remove')} title={pointUi(language, 'remove')} onClick={onRemove}>
         ×
@@ -433,8 +440,8 @@ export function usePointing(previewRef: RefObject<HTMLIFrameElement | null>, opt
 /** The switch beside Edit Mode. */
 export function PointToggle({ language, active, onChange }: { language: EditorLanguage; active: boolean; onChange: () => void }) {
   return (
-    <label className="edit-mode point-mode" title={pointUi(language, 'modeTitle')}>
-      <input type="checkbox" role="switch" checked={active} onChange={onChange} />
+    <label className="edit-mode point-mode">
+      <input type="checkbox" role="switch" checked={active} onChange={onChange} aria-description={pointUi(language, 'modeTitle')} />
       <span className="edit-mode-switch" aria-hidden="true" />
       {pointUi(language, 'mode')}
     </label>

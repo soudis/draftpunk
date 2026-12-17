@@ -203,7 +203,7 @@ export function addressPage(html: string): string {
     if (match[1]) {
       const found = stack.map((node) => node.name).lastIndexOf(name)
       if (found <= 0) continue
-      while (stack.length > found) close(stack.pop()!)
+      while (stack.length > found) close(stack.pop() as Open)
       continue
     }
     const attrs = match[3] ?? ''
@@ -214,7 +214,7 @@ export function addressPage(html: string): string {
     const node: Open = { name, insertAt, at, summary: address, marked: [] }
     if (VOID.has(name) || attrs.trimEnd().endsWith('/')) {
       stack.push(node)
-      close(stack.pop()!)
+      close(stack.pop() as Open)
       continue
     }
     stack.push(node)
@@ -224,7 +224,7 @@ export function addressPage(html: string): string {
       tags.lastIndex = end
     }
   }
-  while (stack.length > 1) close(stack.pop()!)
+  while (stack.length > 1) close(stack.pop() as Open)
   settle(root)
   inserts.sort((a, b) => a.at - b.at)
   const pieces: string[] = []
