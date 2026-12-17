@@ -39,7 +39,9 @@ const SAID_SHARE = 0.25
 
 type Part = { type: string; [key: string]: unknown }
 
+// A message's content as parts: text given as a plain string is one text part, so pruning keeps it.
 function parts(message: ModelMessage): Part[] {
+  if (typeof message.content === 'string') return [{ type: 'text', text: message.content } as Part]
   return Array.isArray(message.content) ? (message.content as unknown as Part[]) : []
 }
 

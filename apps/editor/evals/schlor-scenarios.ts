@@ -98,6 +98,9 @@ export const schlorScenarios: SchlorScenario[] = [
     id: 'schlor-menu-centred',
     title: 'The menu entries sit in the vertical middle of the bar',
     episode: 'Vertical centring of the menu took 8 turns and ended in two rounds of "2px tiefer".',
+    // The two exchanges before the request, from the chat: there "kleine version" is the bar left after scrolling, not
+    // the phone. Without them the request reads as the open phone menu's entries off the vertical centre line.
+    history: JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'fixtures', 'schlor-menu-history.json'), 'utf8')),
     turns: ['in der kleinen version sind die menüpunkte in der navigationsleiste nicht vertikal mittig - fix it'],
     // The snapshot still shows it: on the home page the bar is 84 px high and the menu's capitals sit 3.5 px above its middle.
     prepare: loadSchlor,

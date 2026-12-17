@@ -692,7 +692,13 @@ Next, not decided:
 - A prompt rule: before a design change, quote the measurement that shows what the person named, and write a done check on that axis or property.
 - The same scenario on a stronger model once the Gemini credits are back, to tell a deepseek-flash limit from a harness one.
 
-Eval spend so far: about $4.60 of the $25 cap.
+Then the scenario was given the chat it had (`history`: the two exchanges before the request, the replies' words without tool calls, in `evals/fixtures/schlor-menu-history.json`). There, two turns before, the person called the bar left after scrolling "die kleine, gescrollte version". A prompt rule tying done checks to the axis the person named had been tried first, on the request alone: the model kept reading "vertikal mittig" as "on the vertical centre line" of the open phone menu, so its checks were on the axis it understood. That rule was dropped.
+
+With the history (main at `ecb6761` plus the change): pass. The model measured the bar, found its padding uneven (0.25 rem above, 0.75 rem below), set `padding-block: 0.5rem` in the home layout's style, and its claim of done is true. $0.05.
+
+Giving the history showed a pruning gap: `pruneHistory` read a message's parts only when its content was a list, so an earlier assistant reply given as plain text was emptied. The editor stores replies as parts, so the chat was not affected; a string is now read as one text part.
+
+Eval spend so far: about $4.72 of the $25 cap.
 
 
 ### Stage H, part 3 is built (seeing and verifying)
