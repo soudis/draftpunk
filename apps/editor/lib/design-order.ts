@@ -3,9 +3,10 @@ import path from 'node:path'
 import type { Tokens } from '@schlor/generator'
 import { briefFindings, briefRefusal } from './brief-check'
 import { cssStructureRefusal, cssStructureSummary } from './css-structure'
-import { designTemplates, generatedPages, inlineScripts, reachFindings } from './design-reach'
+import { designTemplates, generatedPages, reachFindings } from './design-reach'
 import { ruleContradictions } from './rule-check'
 import { readRules } from './rules'
+import { behaviorFor, inlineScripts, sameScript } from './shared-parts'
 
 export { reachAdvice } from './design-reach'
 
@@ -27,15 +28,14 @@ function list(items: string[], limit = 6): string {
 export function organizationReport(root: string, tokens: Tokens): string[] {
   const designDir = path.join(root, 'design')
   const lines: string[] = []
-  const styles = [
-    'styles.css',
-    ...(fs.existsSync(path.join(designDir, 'layouts'))
+  const folders = (kind: string) =>
+    fs.existsSync(path.join(designDir, kind))
       ? fs
-          .readdirSync(path.join(designDir, 'layouts'))
+          .readdirSync(path.join(designDir, kind))
           .sort()
-          .map((name) => `layouts/${name}/style.css`)
-      : []),
-  ].filter((rel) => fs.existsSync(path.join(designDir, rel)))
+          .map((name) => `${kind}/${name}/style.css`)
+      : []
+  const styles = ['styles.css', ...folders('layouts'), ...folders('sections')].filter((rel) => fs.existsSync(path.join(designDir, rel)))
   const pages = generatedPages(root)
   const templates = designTemplates(designDir)
   for (const rel of styles) {
@@ -54,11 +54,20 @@ export function organizationReport(root: string, tokens: Tokens): string[] {
       lines.push(`- design/${rel}: rules that only reach one layout's pages, which belong in that layout's style.css: ${[...owned].map(([name, selectors]) => `${list(selectors, 4)} (${name})`).join('; ')}.`)
     }
   }
-  const holders = new Map<string, string[]>()
-  for (const template of templates) for (const script of new Set(inlineScripts(template.text))) holders.set(script, [...(holders.get(script) ?? []), `design/${template.rel}`])
-  for (const [script, files] of holders) {
+  // A copy written before the guard refused copies (ADR 0029): name the behavior or section that replaces it.
+  const copies: { script: string; files: string[] }[] = []
+  for (const template of templates) {
+    for (const script of inlineScripts(template.text)) {
+      const copy = copies.find((item) => sameScript(item.script, script))
+      if (!copy) copies.push({ script, files: [`design/${template.rel}`] })
+      else if (!copy.files.includes(`design/${template.rel}`)) copy.files.push(`design/${template.rel}`)
+    }
+  }
+  for (const { script, files } of copies) {
     if (files.length < 2) continue
-    lines.push(`- The script that starts “${script.slice(0, 50)}…” is copied in ${list(files, 4)}. Keep one copy in shell.njk that looks for the elements it needs.`)
+    const behavior = behaviorFor(script)
+    const instead = behavior ? `Switch on the ${behavior} behavior instead and remove the copies (list_sections says how).` : 'Keep one copy: in a section both layouts show, or in shell.njk if every page needs it.'
+    lines.push(`- The script that starts “${script.replace(/\s+/g, ' ').trim().slice(0, 50)}…” is copied in ${list(files, 4)}. ${instead}`)
   }
   const brief = path.join(designDir, 'brief.md')
   if (fs.existsSync(brief)) for (const finding of briefFindings(fs.readFileSync(brief, 'utf8'))) lines.push(`- ${finding}`)

@@ -6,7 +6,7 @@ import test from 'node:test'
 import { initSite, parseTokens, writePage } from '@schlor/generator'
 import { BRIEF_LIMIT, briefRefusal, briefValues } from './brief-check'
 import { type CssRule, cssStructureRefusal, cssStructureSummary, doubledPart, parseCss } from './css-structure'
-import { reachFindings, readPageHtml, scriptFindings } from './design-reach'
+import { reachFindings, readPageHtml } from './design-reach'
 import { systemPrompt } from './prompt'
 import { ruleContradictions } from './rule-check'
 import { designTools } from './tools'
@@ -149,19 +149,20 @@ body[data-layout="home"] .x { color: red }
   assert.deepEqual(reachFindings('layouts/unused/style.css', '.nothing { gap: 0 }', pages), [], 'a layout without pages is a different finding')
 })
 
-test('a script that another template already holds is named, and short scripts are left alone', () => {
-  const lightbox = `<script>(function () { var dialog = document.getElementById('lightbox'); document.querySelectorAll('[data-zoom]').forEach(function (img) { img.addEventListener('click', function () { dialog.showModal() }) }) })()</script>`
-  const others = [
-    { rel: 'layouts/venue/template.njk', text: `<main></main>${lightbox}` },
-    {
-      rel: 'layouts/plain/template.njk',
-      text: '<script>document.documentElement.classList.add("js")</script>',
-    },
-  ]
-  const found = scriptFindings('layouts/timeline/template.njk', `<ol></ol>\n${lightbox}`, others)
-  assert.equal(found.length, 1)
-  assert.match(found[0], /^The script that starts “\(function \(\) \{ var dialog = document\.getElementByI…” is also in design\/layouts\/venue\/template\.njk\. Keep one copy: put it in shell\.njk/)
-  assert.deepEqual(scriptFindings('layouts/x/template.njk', '<script>document.documentElement.classList.add("js")</script>', others), [])
+test('a section stylesheet is checked like a layout one, and judged against the pages that show the section', () => {
+  const doubled = cssStructureRefusal('sections/quote/style.css', 'figcaption { color: red; }', 'figcaption { color: red; }\nfigcaption.who.who { color: blue; }')
+  assert.match(doubled ?? '', /\.who\.who repeats \.who to win specificity/)
+  const again = cssStructureRefusal('sections/quote/style.css', 'figcaption { color: red; }', 'figcaption { color: red; }\nfigcaption { color: blue; }')
+  assert.match(again ?? '', /already defined at the top level of design\/sections\/quote\/style\.css .* Change that rule with edit_section/)
+
+  const shows = readPageHtml('talk/index.html', '<body data-layout="talk"><figure class="quote" data-section="quote"><figcaption class="who">A</figcaption></figure></body>')
+  const other = readPageHtml('plain/index.html', '<body data-layout="plain"><p class="ghost">B</p></body>')
+  const pages = [shows, other].filter((page) => page !== null)
+  const templates = [{ rel: 'sections/quote/template.njk', text: '<figure class="quote">{% if slots.source %}<cite class="source"></cite>{% endif %}</figure>' }]
+  assert.deepEqual(reachFindings('sections/quote/style.css', '.who { color: red } .source { color: red } .ghost { color: red }', pages, templates), [
+    '.ghost matches nothing on any page that shows the section quote. Remove the rule, or check the class name against the template.',
+  ])
+  assert.deepEqual(reachFindings('sections/unshown/style.css', '.nothing { gap: 0 }', pages), [], 'a section no page shows is not judged')
 })
 
 test('the brief takes words: a new size, color or selector is refused, and a long brief may only shrink', () => {
