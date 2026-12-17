@@ -16,6 +16,8 @@ export type ImportNotes = {
   events?: Record<string, string>
   /** Event pages of the source whose event this site had already: the slug of that event. */
   eventDuplicates?: Record<string, string>
+  /** What each page's file held when the import wrote it, so a page someone changed since is left alone. */
+  written?: Record<string, string>
   /** The calendar the events came from, and whether past events were asked for. */
   eventFeed?: { url: string; past: boolean }
 }
