@@ -445,3 +445,93 @@ A person could not tell what "Einrichtung" was, could not remove it, found "+ Ne
 ### The media library and its pictures
 
 Reported: after "Show more" the library showed boxes that stayed empty. Not reproduced on a fast local server (150 pictures of 3 to 4 megapixels: all 120 shown after "Show more" loaded). What the code did, and what is likely behind it on a real instance: every box loaded the whole original (an import keeps originals of several megabytes, so sixty boxes asked for hundreds of megabytes at once, and the browser decoded each as a big picture to show it 200 pixels wide); nothing was loaded lazily; nothing was cached. Now `/api/pictures/raw?file=…&w=480` sends a small WebP copy (made once, kept beside the chat database in `thumbs/`, found again by file, size and change time, with an ETag so the browser asks again cheaply), a GIF or an SVG is sent as it is, the library's boxes load only when they come into view, and the picture in the edit window is a copy 900 pixels wide. If boxes still stay empty on a real instance, the browser's network list (a request for `/api/pictures/raw` that fails or stays pending) is what to look at.
+
+## Stage H: what the schlor chats showed
+
+Decided in a grilling session in December 2026, after reading the schlor instance's two chats (220 person turns, all on `deepseek-flash`), its 254 changes and the import from schlor.org. The findings and their evidence are in [the schlor review](schlor-review-2026-12.md); ADRs 0024 to 0030 record the reasons.
+
+What the review found, in short: content and design stayed apart, but `styles.css` grew 17-fold by stacking patches and the brief contradicts the code; 26% to 28% of person turns were corrections or repeats, and the agent claimed about 22 changes that had not happened; the import brought faithful text but missed half the posts and every event, lost sections of page-builder pages, cut 8 pictures off at 5 MB and wrote no redirects.
+
+### Decisions
+
+Basics:
+- The person this is for is someone like the colleague who refined schlor: not technical, with a precise eye for the look. The agent keeps its freedom to build layouts, styles and scripts; order comes from checks, shared parts and a cleanup, not from a narrower mode (ADR 0029).
+- Order of work: seeing and verifying results, keeping the design organized, the import, saying exactly what you mean, cost.
+- No backwards compatibility is dropped from section 0: existing sites are upgraded and tidied, stored chats may still go (ADR 0028). Schlor is the test site of this stage and is not tidied by hand.
+- One model for every turn, with thinking on; the request classifier and the content model are removed (ADR 0026).
+
+Seeing and verifying (ADR 0024):
+- `preview_page` and `check_page` show states: frames across a scroll range, a selector in hover or focus, reduced motion on and off.
+- A `measure` tool gives boxes, baselines, computed styles and relations (centred in, as wide as) for selectors at a width and a scroll position. A number in a reply comes from it.
+- Done checks: before a design edit the agent writes one to three; the harness runs them afterwards.
+- Screenshots of the affected pages before and after each reply; when nothing changed visibly, or a done check fails, the reply cannot say done.
+- Each design edit names its scope; the harness lists the pages it reaches before writing, and checks those pages.
+- CSS features without broad support and without an `@supports` fallback are reported.
+- A value the person gives exactly (a hex color, a size) is used as given; a contrast problem is reported, never fixed by changing the value. The tool result shows what was asked beside what was applied.
+
+Turn safety:
+- A turn that hits the step cap or stops early ends with a summary the harness writes from the tool log, never an empty reply. The agent is warned at step 30.
+- `write_page` on an existing page refuses to drop slots or empty a language unless the call says so. Addresses with a doubled language prefix (`en/en/…`) are refused.
+- The system prompt lists the last ten or so changes by other people (who, one sentence, the files).
+- A `report_limitation` tool lets the agent record where draftpunk stopped it (a refusal it could not get around, a state it could not see), for the developers to read.
+
+Keeping the design organized:
+- Refused, with the reason: a new `!important`, a selector doubled for specificity, a selector, custom property or `@keyframes` defined again in the same media context, and a script another template already holds (ADR 0025). Advice: rules that match nothing, raw values, a shared rule that reaches one layout only (it belongs in that layout's `style.css`).
+- The brief is at most about 1.5 KB with no values or selectors (ADR 0027). Corrected twice, a preference is offered as a rule.
+- Sections and behaviors as shared parts, with an upgrade for existing sites (ADR 0029).
+- The cleanup, started by the person, proposes one change that renders every page pixel-identical at phone and desktop width, removes what nothing uses, lists unused pictures to discard, rewrites the brief and names rules that contradict the site (ADR 0028).
+- A commit message is a sentence the agent writes about the change; the person's request goes into the commit body.
+
+Import:
+- Bugs, fixed in one batch with a regression test on `/anfahrt`, `/presse` and a picture over 5 MB: `fetchPublicBytes` ignores `x-truncated`; `summarizePaths` cuts its list without saying how many are left; `pick()` keeps one block of a page without `main` or `article`, and `walk()` drops text beside a picture; `originalPicture()` takes the upload instead of the largest size the page offered (at most about 2000 px); no redirects are written for old addresses that changed; a page without a translation is refused instead of written as untranslated; duplicate pictures are recognised only by address; pages deleted in bulk leave their pictures behind.
+- Events from the source's iCal or events feed into events and places, upcoming dates by default.
+- A coverage report at the end of an import: for each sitemap group the pages at the source, imported and left out with the reason, with numbers from the tool; the agent goes on until the tool reports that every page it was asked for was imported.
+- New pictures are described in the background after an import, and the description fills the alt text where the source had none.
+- Schlor gets its 52 missing posts and its upcoming events from the fixed import, as new pages that leave the colleague's pages alone.
+
+Saying exactly what you mean:
+- In the preview, the generator marks each element with its layout, slot and place in a list. A click attaches the element to the message (its address and a cropped screenshot), and the editor asks whether the request is about this one or all like it, which becomes the edit's scope. No plan mode (ADR 0030).
+
+Cost:
+- Inside a turn only the latest read of a file stays, older tool results become stubs, `read_design` reads by selector, and browser results come back summarized. The largest schlor turns grew to about 300k tokens per step inside themselves, which the history budget does not limit.
+
+### Evals and models
+
+The failure episodes of the schlor chats become eval scenarios on a snapshot of the schlor site: the logo's hand-off on scroll, the menu centred vertically, the logo linking home on every page, the card hover zoom, a value given exactly, the language picker beside the menu, and an import of schlor.org measured against its sitemap. They are the acceptance test of every part below.
+
+They run on `deepseek-flash` as the baseline (with the key in the root `.env.local` as `DEEPSEEK_TESTKEY`, passed to the eval as `LLM_API_KEY`), and on Gemini 4 Hydrogen and Gemini 3.8 Flash as candidates for production, with Gemini 4 Carbon as the ceiling (the Gemini key the editor already uses). `deepseek-v4-pro` is no comparison: DeepSeek says V4.1-Flash, which `deepseek-flash` serves, beats it, it is being phased out, and it reads no pictures. It leaves the model list in part 1.
+
+Production switches to a Gemini model when it at least halves corrections and false claims of done on the evals while at least 80% of input is read from the cache. At December 2026 prices the two schlor chats would have cost about $5 to $9 on `deepseek-flash`, about $77 on Gemini 3.8 Flash at its 2027 price, about $60 to $67 on Gemini 4 Hydrogen, and about $160 to $180 on Gemini 4 Carbon. Not known yet, and measured by the first run: whether Gemini's implicit cache works through the OpenAI-compatible address the editor uses (the documentation shows only explicit caching there), and how much thinking it writes, since thinking cannot be turned off on Gemini 3 or 4.
+
+### Targets
+
+| Measure | Schlor | Target |
+|---|---|---|
+| Corrections and repeats | 26% and 28% of person turns | 10% or fewer |
+| Claims of done that were false | about 22 in 220 turns | 0 in the evals |
+| Failed tool calls | `write_page` 24%, `edit_design` 8% | under 3% for every tool |
+| Input tokens of one turn | up to 8M, 28 turns over 2M | none over 2M |
+| `styles.css` after ten small tweaks in a row | grew with every tweak | does not grow |
+| Import of schlor.org | 55 of 107 posts, no events, 8 broken pictures | at least 95% of sitemap pages, the upcoming events, no broken picture |
+
+### Order
+
+Each part is its own pull request, measured against the baseline of part 2.
+
+1. Quick fixes: the import bug batch, turn safety, one model with thinking on, a given value used as given, commit messages, other people's changes in the prompt, `report_limitation`, `deepseek-v4-pro` out of the model list.
+2. The evals from the schlor episodes, and the baseline run on all four models.
+3. Verifying: state previews, `measure`, the before and after comparison, done checks, scope, the check for unsupported CSS.
+4. Keeping the design organized: the refused CSS mistakes, the brief limit, layout styles in the layout, rules offered after repeated corrections.
+5. Sections and behaviors, with the upgrade for existing sites.
+6. The cleanup, proven on schlor.
+7. Import: events, the coverage report, picture descriptions, and schlor's missing posts and events.
+8. Pointing at an element.
+9. A turn kept small.
+
+### Deferred, and what would reopen them
+
+- A separate sceptical model that judges results: when the evals show defects that the before and after comparison and the done checks both miss.
+- Rendering in Firefox: when the evals or the next real chats show breakage the CSS support check does not report.
+- Drawing on the preview: when pointing at an element is built and people still describe positions in words.
+- Plan mode: when large changes go through that the person would have stopped had they seen the scope first.
+- The production model: decided by part 2, as above.

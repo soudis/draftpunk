@@ -86,7 +86,7 @@ _Avoid_: template, theme, section list
 
 **Slot**:
 A named, typed value a layout shows. Its type is text, markdown, image, link, date, a list of one type, or a group of named slots. Text and markdown hold one entry per language; the others are stored once. A page's content has the shape of its layout's slots.
-_Avoid_: field, section, content structure
+_Avoid_: field, content structure
 
 **Label**:
 A short interface word that belongs to the design, such as a menu entry or "Read more", kept in each language in one file and shown by templates. It is not page content.
@@ -128,12 +128,36 @@ _Avoid_: brand image, global picture
 What the agent sees of the site's layouts: each one's name, purpose, slot signature, and the pages that use it. It is built from the layout folders and is how a layout is found and reused.
 _Avoid_: registry, library
 
+**Section**:
+A part of a page that several layouts share, such as a card, a call to action band or a hero, with its own slots and styles. It belongs to the design and holds no words of its own.
+_Avoid_: component, partial, block
+
+**Behavior**:
+A tested script that the design switches on, with options, for something a page does when a visitor scrolls, clicks or waits, such as a lightbox or a slideshow.
+_Avoid_: plugin, widget, effect
+
+**Scope**:
+How far one design change reaches: a design token, the whole site, a section, a layout, or one page. Every design change has one, and the pages it reaches are the ones that are checked.
+_Avoid_: target, reach, global or local
+
+**Done check**:
+Something about the page that must be true once a design change is made, such as an element being centred at a given width and scroll, stated before the change and tested after it. A reply says a change is done only when its done checks hold and the page visibly changed.
+_Avoid_: assertion, test, acceptance criterion
+
+**Cleanup**:
+A change of the draft that the person starts and reviews, which makes the design smaller and clearer without changing how any page looks: it merges styles, removes what nothing uses, rewrites the design brief, and lists unused pictures to discard. The editor calls it "Aufräumen".
+_Avoid_: refactor, tidy, optimise
+
+**Limitation report**:
+A short note the agent leaves when draftpunk stopped it from doing what the person asked, for the people who build draftpunk to read. The person does not see it.
+_Avoid_: vent, feedback, bug report
+
 **Design**:
 The shell, stylesheet, design tokens, layouts, labels, navigation, rules, design brief, and fields of one site instance. The shell and navigation hold no page content and do not name one page.
 _Avoid_: theme, skin, data model
 
 **Design brief**:
-The current shared look of one site: colors, type, spacing, and mood. Every chat starts from it. It is not a log of edits, it does not hold one page's sentences, and it does not describe individual layouts, which carry their own purpose.
+A few lines on the mood and the shared look of one site, in words. Every chat starts from it. It holds no values, because the design tokens and the styles hold those, and it is not a log of edits, does not hold one page's sentences, and does not describe individual layouts, which carry their own purpose.
 _Avoid_: memory, transcript, theme
 
 **Page**:
