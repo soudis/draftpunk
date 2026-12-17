@@ -46,6 +46,8 @@ type State = {
   total: number
   tried: Set<string>
   pending: Map<string, Described>
+  /** The pictures this queue may look at: the ones imports saved. */
+  only: Set<string>
   timer?: ReturnType<typeof setTimeout>
   done?: Promise<void>
 }
@@ -115,7 +117,7 @@ async function run(root: string, state: State, deps: DescribeDeps): Promise<void
   do {
     state.again = false
     for (;;) {
-      const todo = picturesWithoutWords(root).filter((picture) => !state.tried.has(picture.file) && !state.pending.has(picture.file))
+      const todo = picturesWithoutWords(root).filter((picture) => state.only.has(picture.file) && !state.tried.has(picture.file) && !state.pending.has(picture.file))
       if (todo.length === 0) break
       state.total = state.described + state.failed + state.pending.size + todo.length
       const batch = todo.slice(0, size)
@@ -140,17 +142,19 @@ async function run(root: string, state: State, deps: DescribeDeps): Promise<void
 }
 
 /**
- * Describe the pictures pages show that have no words yet, in the background. Calling it while it runs makes it look again
- * for new pictures when the current ones are done. It returns at once; `finished` is for tests.
+ * Describe, in the background, the pictures an import saved (`files`) that a page shows and that have no words yet. Older
+ * pictures are left to describe_pictures, when the person asks. Calling it while it runs adds the new files to the run. It
+ * returns at once; `finished` is for tests.
  */
-export function describeInBackground(root: string, deps: DescribeDeps = defaultDescribeDeps()): { started: boolean; finished: Promise<void> } {
-  const state: State = states.get(root) ?? { running: false, again: false, described: 0, failed: 0, total: 0, tried: new Set<string>(), pending: new Map() }
+export function describeInBackground(root: string, files: Iterable<string>, deps: DescribeDeps = defaultDescribeDeps()): { started: boolean; finished: Promise<void> } {
+  const state: State = states.get(root) ?? { running: false, again: false, described: 0, failed: 0, total: 0, tried: new Set<string>(), pending: new Map(), only: new Set<string>() }
   states.set(root, state)
+  for (const file of files) state.only.add(file)
   if (state.running) {
     state.again = true
     return { started: false, finished: state.done ?? Promise.resolve() }
   }
-  if (picturesWithoutWords(root).filter((picture) => !state.tried.has(picture.file)).length === 0) return { started: false, finished: Promise.resolve() }
+  if (picturesWithoutWords(root).filter((picture) => state.only.has(picture.file) && !state.tried.has(picture.file)).length === 0) return { started: false, finished: Promise.resolve() }
   // A new run counts from zero, so the person sees this import's pictures.
   state.running = true
   state.described = 0

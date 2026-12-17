@@ -97,7 +97,8 @@ export async function readSitemapGroups(origin: string, fetchPage: FetchPage, fa
   for (const sitemap of sitemaps) {
     const named = groupOfSitemap(sitemap.sitemap)
     for (const path of sitemap.paths) {
-      const group = named ?? groupOfPath(normal(path))
+      // The front page (or a draft link such as /?page_id=1 in a post sitemap) is a page.
+      const group = normal(path) === '/' ? 'pages' : (named ?? groupOfPath(normal(path)))
       paths[group].add(normal(path))
       from[group].add(sitemap.sitemap)
     }

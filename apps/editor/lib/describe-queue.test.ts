@@ -55,12 +55,12 @@ test('new pictures are described in batches in the background, each batch saved 
     batch: 3,
     concurrency: 2,
   }
-  const run = describeInBackground(root, deps)
+  const run = describeInBackground(root, files, deps)
   // It returns at once: the chat does not wait for a single look.
   assert.equal(run.started, true)
   assert.equal(look.waiting.length, 2, 'two looks at once')
   assert.deepEqual(describeStatus(root), { running: true, described: 0, total: 8, failed: 0, waiting: 0 })
-  assert.equal(describeInBackground(root, deps).started, false, 'a second start joins the run')
+  assert.equal(describeInBackground(root, [], deps).started, false, 'a second start joins the run')
   await look.answerAll((file) => (file === files[4] ? new Error('the model said nothing') : { description: `Beschreibung von ${file}`, tags: ['hof'] }))
   await run.finished
   assert.deepEqual(describeStatus(root), { running: false, described: 7, total: 8, failed: 1, waiting: 0 })
@@ -87,7 +87,7 @@ test('while a reply is writing, descriptions wait, and never overwrite words the
     },
     retryMs: 10,
   }
-  const run = describeInBackground(root, deps)
+  const run = describeInBackground(root, files, deps)
   // The reply writes a page meanwhile and is not finished.
   writePage(root, { slug: 'neu', layout: 'article', title: { de: 'Neu' }, slots: { body: { de: 'Text' } } })
   setPictureDescription(root, files[1], 'Von Hand beschrieben')
@@ -108,10 +108,10 @@ test('while a reply is writing, descriptions wait, and never overwrite words the
   resetDescribeQueue(root)
 })
 
-test('nothing starts when every picture has words', () => {
-  const { root, files } = site(1)
+test('nothing starts when every new picture has words, and older pictures are not looked at', () => {
+  const { root, files } = site(2)
   setPictureDescription(root, files[0], 'Ein Hof')
-  const run = describeInBackground(root, { describe: async () => assert.fail('no look'), idle: () => true, save: () => assert.fail('no save') })
+  const run = describeInBackground(root, [files[0]], { describe: async () => assert.fail('no look'), idle: () => true, save: () => assert.fail('no save') })
   assert.equal(run.started, false)
   assert.equal(describeStatus(root).running, false)
   resetDescribeQueue(root)

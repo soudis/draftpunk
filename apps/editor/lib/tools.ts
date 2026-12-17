@@ -28,7 +28,7 @@ import { documentOpacityRefusal } from './page-opacity'
 import { pictureForVision, suggestPicture } from './picture-vision'
 import { pictureTools } from './picture-tools'
 import type { ResolvedImageSettings } from './image-settings'
-import { detectPicture, discardPicture, discardUnused, fitPicture, pictureByOrigin, picturesWithoutWords, readPicture, readPictureBytes, searchPictures, setPictureAlt, setPictureDescription, stemFromFilename, storePicture } from './pictures'
+import { detectPicture, discardPicture, discardUnused, fitPicture, listPictures, pictureByOrigin, picturesWithoutWords, readPicture, readPictureBytes, searchPictures, setPictureAlt, setPictureDescription, stemFromFilename, storePicture } from './pictures'
 import { fetchPublicBytes, readWebsite } from './read-website'
 import { screenshotMarker, ScreenshotStore } from './screenshots'
 import { exactValueReport } from './exact-values'
@@ -1282,6 +1282,7 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
             execute: async (input) => {
               const fetchPage = options.fetchPage ?? safeFetch
               const languages = readSiteConfig(root).languages.map((language) => language.id)
+              const before = new Set(listPictures(root).map((picture) => picture.file))
               const summary = await importPages(root, input, {
                 listPaths: (source) => collectPaths(source, options.fetchPage),
                 coverage: async (record) => {
@@ -1299,7 +1300,8 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
                 knownPicture: (url) => pictureByOrigin(root, url),
               })
               // New pictures without words are described in the background; the chat goes on meanwhile.
-              const describing = options.vision ? describeInBackground(root).started : false
+              const saved = listPictures(root).filter((picture) => !before.has(picture.file)).map((picture) => picture.file)
+              const describing = options.vision ? describeInBackground(root, saved).started : false
               const note = describing
                 ? '\n\nThe new pictures that have no words are being described in the background (the top bar shows how far); each description becomes their alt text. Do not call describe_pictures for them.'
                 : ''
