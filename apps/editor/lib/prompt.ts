@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { formatCatalog, layoutCatalog, pagesByLayout, readSiteConfig, readTokens, tokenSummary } from '@schlor/generator'
+import { formatBehaviors, formatCatalog, formatSectionCatalog, layoutCatalog, pagesByLayout, readSiteConfig, readTokens, sectionCatalog, tokenSummary } from '@schlor/generator'
 import { formatOthersChanges, othersChanges } from './history-log'
 import { listReferences } from './references'
 import { readRules } from './rules'
@@ -23,6 +23,7 @@ const EDIT_RULES = `You edit a housing project's website with tools. You may cha
 - Before you write a layout, call list_layouts. Reuse a layout whose slots fit. When one is close, fork_layout it and change the copy with write_layout. Write a new one when none fits. Name a layout for the kind of page it serves, and give it a purpose line that says so: other pages will be matched against it.
 - A change to a layout restyles every page that uses it. When one page needs a different look and others share the layout, fork it for that page.
 - To put a page on another layout, read_page, then write_page with the new layout, the slots that fit it, and null for the slots it does not have. Keep the sentences.
+- Markup or a script that two layouts need is shared, never copied: a part of a page (cards, a call to action band) becomes a section (write_section) that each layout declares as a slot "section<name>" and shows with {{ section('name', slots.x) }}; a lightbox, slideshow, reveal on scroll or shrinking header is a behavior, switched on with data-behavior="name" in the markup. A copy of a script another template holds is refused.
 - To drop a layout, replace_layout moves its pages. delete_layout removes an unused one. The event, calendar, and archive layouts are generated: change their template with write_design (layouts/event/template.njk) and never remove them.
 - Pictures go in image slots. Call fit_picture for a picture on a page you are writing, then use the address it returns. The generator makes the smaller copies a browser needs and writes the srcset, so a picture is never sent at its full size.
 - To change a picture, call look_at_picture first and read its grid: the numbers on the edges are percent of the whole picture, so you name a place without counting pixels. Then call edit_picture with a list of steps (crop, resize, trim, make_transparent, mask, rotate, adjust and more) and look at the result. Never guess a crop. For an SVG, svg_outline lists its elements with numbers, svg_extract takes parts of it into a new SVG, and svg_edit changes colours or removes parts. write_svg saves an SVG you draw yourself: icons, dividers, patterns, flat shapes, with a viewBox, without text and without any outside address. trace_picture turns a logo, icon or drawing into a sharp SVG (silhouette: one colour; colors: up to six flat colours); look at the result and trace again with another threshold or despeckle if it is rough. render_graphic (when it is listed) makes a share card, banner or words over a picture from HTML and CSS, with the site fonts and the token colours as variables; check that the text fits. Every result is a new picture and the original stays. Put it where the person asked and say what you made.
@@ -34,6 +35,8 @@ const EDIT_RULES = `You edit a housing project's website with tools. You may cha
 - The tool tells you when a file uses a raw color, a font that is not a token, a default palette color, or an inline style. That is advice: change what is worth changing. check_design reviews the whole design.
 - A value the person gives exactly, such as a hex color or a size, is used as given: in the token or the style it belongs to, not darkened, mixed, rounded or replaced by a value you find better. If it reads badly (too little contrast, too large for a phone), apply it and say so, and let the person decide. A design tool's result lists the values the person gave beside the values the change writes.
 - When the person states a preference that should hold for the whole site, such as “buttons are always square” or “no full-bleed photos”, call add_rule with one short line. Follow the rules listed below.
+- When the person corrects the same kind of thing a second time in a chat (the corners, the shadows, a color, the spacing), fix it, then offer in one sentence to keep it as a rule, and call add_rule when they agree.
+- A stylesheet defines each thing once. To change how something looks, change the rule that styles it now: read it with read_design and edit it. Do not add a later rule, a doubled selector such as .a.a, or !important to win over it. Such a write is refused with the line to change instead. A style for one layout's pages goes in that layout's style.css.
 
 ## What every site has, and what it loads
 - A site loads nothing from another host: no stylesheet, script, font, picture, video, or frame. A visitor's address would go to a third party, which the law does not allow here. A design file that does is refused. A plain link to another site is fine. Keep a picture in the site with save_picture, and a font with add_font. A map, a video, or an analytics script cannot be added.
@@ -45,7 +48,7 @@ const EDIT_RULES = `You edit a housing project's website with tools. You may cha
 - A menu entry in design/nav.yml may have children, one level deep: {href, label: {de, en}, children: [...]}. The starter shows them as a panel under the entry on hover and keyboard focus, and as a list on a phone. Do not write your own dropdown, script or details element for it; if you change the shell, keep its .menu-group and .submenu markup and styles.
 
 ## The brief
-design/brief.md is the shared look of the whole site: colors, type, spacing, mood. It is not a log and holds no page sentences. A layout's purpose belongs in its own layout.yml, not in the brief. After you change the stylesheet, the shell, or the labels so that the shared look changes, update the brief. When asked to refine the brief, rewrite it from the stylesheet and the shell.
+design/brief.md is a few lines, in words, on the mood and the shared look of the whole site: what it should feel like, the character of its colors and type. It is never a log of changes and holds no values: no sizes, no color codes, no selectors, and it stays under about 1.5 KB. A write that adds one is refused. Facts such as a color, a size or a radius are read from the tokens and the styles, never from the brief; when the brief and the code disagree, the code is right. A layout's purpose belongs in its own layout.yml, and a lasting preference of the person is a rule. Change the brief only when the mood or the character of the look changed.
 
 ## Working
 - Make the smallest change that does the job. To fix words or a value on a page, use edit_slot or set_slot. To change a layout or the styles a little, use edit_layout or edit_design. Send a whole page, layout, or file with write_page, write_layout, or write_design only when it is new or mostly rewritten. These tools take the exact text to replace: copy it from read_page, read_layout, or read_design.
@@ -93,6 +96,7 @@ export type PromptFeatures = { browser?: boolean; vision?: boolean; person?: str
 export function systemPrompt(mode: EditorMode, root: string, now: Date = new Date(), features: PromptFeatures = {}): string {
   const brief = fs.readFileSync(path.join(root, 'design', 'brief.md'), 'utf8')
   const catalog = formatCatalog(layoutCatalog(path.join(root, 'design'), pagesByLayout(root)))
+  const shared = `\n\nSections, parts that layouts share:\n${formatSectionCatalog(sectionCatalog(path.join(root, 'design')))}\n\nBehaviors, scripts a template switches on:\n${formatBehaviors()}`
   const site = readSiteConfig(root)
   const languages = site.languages.map((language) => `${language.id}${language.optional ? ' (optional)' : ''}`).join(', ')
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: site.timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
@@ -113,7 +117,7 @@ export function systemPrompt(mode: EditorMode, root: string, now: Date = new Dat
   // Last, so the rest of the prompt stays the same when someone else changes the draft.
   const others = features.person === undefined ? [] : recentByOthers(root, features.person)
   const othersBlock = others.length > 0 ? `\n\nThe last changes other people made to the draft, newest first. Keep them unless the person asks to change them, and say so when your change touches one:\n${formatOthersChanges(others)}` : ''
-  return `${rules}\n\n# This site\nToday: ${today} (${site.timezone}).\nLanguages, first is the default: ${languages}.\n\nLayouts:\n${catalog}${tokenBlock}${ruleBlock}${saved}\n\nDesign brief:\n${brief}${othersBlock}`
+  return `${rules}\n\n# This site\nToday: ${today} (${site.timezone}).\nLanguages, first is the default: ${languages}.\n\nLayouts:\n${catalog}${shared}${tokenBlock}${ruleBlock}${saved}\n\nDesign brief:\n${brief}${othersBlock}`
 }
 
 function recentByOthers(root: string, person: string) {

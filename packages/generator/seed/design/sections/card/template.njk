@@ -1,0 +1,7 @@
+<li class="border border-border">
+  {% if slots.image %}<a class="card-picture" href="{{ slots.href }}"><img class="h-40 w-full object-cover" src="{{ slots.image }}" alt=""></a>{% endif %}
+  <div class="p-4">
+    <h3 class="font-serif text-xl text-heading"><a href="{{ slots.href }}">{{ slots.title }}</a></h3>
+    {% if slots.text %}<p class="mt-2 text-sm">{{ slots.text }}</p>{% endif %}
+  </div>
+</li>

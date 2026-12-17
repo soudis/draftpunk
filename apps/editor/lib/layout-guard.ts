@@ -1,4 +1,5 @@
 import { listPageSlugs, readPage, readSiteConfig } from '@schlor/generator'
+import { sharedPartsRefusal } from './shared-parts'
 
 export type NamedPage = { slug: string; titles: string[] }
 
@@ -14,8 +15,8 @@ export function namedPages(root: string): NamedPage[] {
 
 function kind(rel: string): 'template' | 'style' | null {
   const normalized = rel.replaceAll('\\', '/')
-  if (normalized === 'shell.njk' || /^layouts\/[^/]+\/template\.njk$/.test(normalized)) return 'template'
-  if (normalized === 'styles.css' || /^layouts\/[^/]+\/style\.css$/.test(normalized)) return 'style'
+  if (normalized === 'shell.njk' || /^(?:layouts|sections)\/[^/]+\/template\.njk$/.test(normalized)) return 'template'
+  if (normalized === 'styles.css' || /^(?:layouts|sections)\/[^/]+\/style\.css$/.test(normalized)) return 'style'
   return null
 }
 
@@ -178,5 +179,5 @@ function nunjucksLiterals(template: string): string[] {
 }
 
 export function guardDesignWrite(root: string, rel: string, content: string): string | null {
-  return designContentRefusal(rel, content, namedPages(root))
+  return designContentRefusal(rel, content, namedPages(root)) ?? sharedPartsRefusal(root, rel, content)
 }

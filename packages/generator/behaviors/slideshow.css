@@ -1,0 +1,44 @@
+/* draftpunk behavior: slideshow. The site can restyle .behavior-slideshow-controls and its buttons in its own styles. */
+.behavior-slideshow-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+.behavior-slideshow-controls button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.behavior-slideshow-controls button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.behavior-slideshow-controls button:focus-visible,
+[data-behavior~="slideshow"]:focus-visible {
+  outline: 3px solid var(--color-accent, currentColor);
+  outline-offset: 2px;
+}
+.behavior-slideshow-status {
+  margin: 0;
+  min-width: 4ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .behavior-slideshow-in {
+    animation: behavior-slideshow-in 0.4s ease-out;
+  }
+}
+@keyframes behavior-slideshow-in {
+  from {
+    opacity: 0;
+  }
+}

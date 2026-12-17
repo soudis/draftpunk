@@ -25,7 +25,25 @@ export { sanitizeSvg } from './svg'
 export { editSvg, extractSvg, fitSvg, normalizeColor, outlineSvg, selectSvg, svgBox } from './svg-parts'
 export type { SvgBox, SvgEdit } from './svg-parts'
 export type { SvgReport } from './svg'
-export { upgradeAdvice, upgradeDesign } from './upgrade'
+export { UPGRADE_NAMES, upgradeAdvice, upgradeDesign, upgradeFormat, upgradesDone } from './upgrade'
+export {
+  expandSections,
+  formatSectionCatalog,
+  listSectionNames,
+  missingSections,
+  readSection,
+  readSectionFiles,
+  removeSectionFolder,
+  sectionCatalog,
+  sectionExists,
+  sectionReferences,
+  sectionUsers,
+  sectionsInSchema,
+  writeSection,
+} from './sections'
+export type { SectionCatalogEntry, SectionDef, SectionFiles, SectionInput } from './sections'
+export { BEHAVIORS, BEHAVIOR_NAMES, behaviorNames, behaviorScript, behaviorsUsed, formatBehaviors, unknownBehaviors } from './behaviors'
+export type { BehaviorDef } from './behaviors'
 export { lostContent, slotExpectations } from './preservation'
 export type { PageExpectation } from './preservation'
 export { applyContentCorrection } from './hints'
@@ -33,6 +51,7 @@ export {
   GENERATED_LAYOUTS,
   REQUIRED_LAYOUTS,
   checkLayout,
+  checkTemplate,
   forkLayout,
   formatCatalog,
   labelReferences,
