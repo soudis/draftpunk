@@ -1,4 +1,5 @@
 import type { TextStreamPart, ToolSet } from 'ai'
+import { UNSEEN_TOOLS } from './chat-pieces'
 import { toolKind } from './activity'
 import type { EditorLanguage } from './ui-text'
 
@@ -62,6 +63,7 @@ export function turnSummary(log: ToolLogEntry[], end: TurnEnd, language: EditorL
   let lastCheck = -1
   let reads = 0
   log.forEach((entry, index) => {
+    if (UNSEEN_TOOLS.has(entry.tool)) return
     const kind = toolKind(entry.tool)
     if (kind !== 'change') {
       reads += 1

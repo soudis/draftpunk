@@ -18,7 +18,7 @@ import { parseMode } from '@/lib/mode'
 import { nameFromFirstInput } from '@/lib/chat-name'
 import { currentModelSettings } from '@/lib/model-settings'
 import { chatFor, chatsFor, editorDatabase, rememberReply, storeChat } from '@/lib/sessions'
-import { recordBadCall, recordStep, stepTools } from '@/lib/usage-log'
+import { recordBadCall, recordLimitation, recordStep, stepTools } from '@/lib/usage-log'
 
 export const runtime = 'nodejs'
 
@@ -72,6 +72,13 @@ export async function POST(request: Request) {
       request: lastUserText(body.messages),
       person: session.email,
       image: resolveImageSettings(readStoredImageSettings(imageSettingsPath()), undefined, { baseURL: modelSettings.baseURL, apiKey: modelSettings.apiKey }),
+      onLimitation: (report) => {
+        try {
+          recordLimitation(editorDatabase(), { sessionId, turn: userCount, model, ...report })
+        } catch (error) {
+          console.error('Could not record the limitation report', error)
+        }
+      },
       onBadCall: (call) => {
         try {
           recordBadCall(editorDatabase(), { sessionId, turn: userCount, ...call })

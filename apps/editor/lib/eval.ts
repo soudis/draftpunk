@@ -36,6 +36,8 @@ export type EvalResult = {
   toolCalls: number
   toolFailures: number
   failures: { name: string; error: string }[]
+  /** What the agent said stopped it, with report_limitation. */
+  limitations: { tool?: string; note: string }[]
   inputTokens: number
   cachedInputTokens: number
   outputTokens: number
@@ -62,6 +64,7 @@ export async function runScenario(
   const started = Date.now()
   const messages: ModelMessage[] = []
   const failures: EvalResult['failures'] = []
+  const limitations: EvalResult['limitations'] = []
   let steps = 0
   let calls = 0
   let input = 0
@@ -77,6 +80,7 @@ export async function runScenario(
         maxOutputTokens: options.baseURL ? outputLimit(options.baseURL) : undefined,
         keepReasoning: Boolean(options.baseURL && needsReasoningPassBack(options.baseURL)),
         request: turn,
+        onLimitation: (report) => limitations.push(report),
       }),
       messages,
     })
@@ -105,6 +109,7 @@ export async function runScenario(
     toolCalls: calls,
     toolFailures: failures.length,
     failures,
+    limitations,
     inputTokens: input,
     cachedInputTokens: cached,
     outputTokens: output,
@@ -131,6 +136,7 @@ export function formatEval(results: EvalResult[]): string {
     )
     for (const check of result.checks) lines.push(`  ${check.ok ? '✔' : '✖'} ${check.name}${check.detail && !check.ok ? ` — ${check.detail}` : ''}`)
     for (const failure of result.failures.slice(0, 8)) lines.push(`  tool failure: ${failure.name}: ${failure.error.slice(0, 160)}`)
+    for (const limitation of result.limitations ?? []) lines.push(`  limitation${limitation.tool ? ` (${limitation.tool})` : ''}: ${limitation.note.slice(0, 300)}`)
     lines.push('')
   }
   return lines.join('\n')

@@ -870,6 +870,30 @@ export type ToolOptions = {
   image?: ResolvedImageSettings
   /** The hex colors and sizes the person gave in the message this turn answers, to be used as given. */
   asked?: string[]
+  /** Where a limitation report goes: the chat database, for the people who build draftpunk. */
+  onLimitation?: (report: LimitationNote) => void
+}
+
+export type LimitationNote = { tool?: string; note: string }
+
+/** The agent says where draftpunk stopped it. The person does not see the call or its result. */
+function limitationTools(options: ToolOptions): ToolSet {
+  return {
+    report_limitation: defineTool('report_limitation', {
+      description:
+        'Tell the people who build draftpunk where it stopped you from doing what the person asked: a refusal you could not get around, a state of the site you could not see, a tool that is missing or does not do what its description says. One to three plain sentences: what you tried, what stopped you, what would have helped. The person does not see this, so still tell them what you could not do. Do not use it for a mistake of your own that you can fix.',
+      input: z.object({
+        note: z.string().describe('Required. One to three sentences, under 800 characters.'),
+        tool: z.string().optional().describe('Optional. The tool that stopped you, such as write_page.'),
+      }),
+      execute: ({ note, tool }) => {
+        const text = note.trim()
+        if (!text) fail('Write what stopped you.')
+        options.onLimitation?.({ tool: tool?.trim() || undefined, note: text.slice(0, 2_000) })
+        return 'Recorded for the people who build draftpunk. Carry on with what you can do, and tell the person plainly what you could not do.'
+      },
+    }),
+  }
 }
 
 export function designTools(root: string, options: ToolOptions = {}): ToolSet {
@@ -1359,6 +1383,6 @@ export function setupTools(root: string): ToolSet {
 }
 
 export function toolsFor(mode: EditorMode, root: string, options: ToolOptions = {}): ToolSet {
-  const edit = { ...contentTools(root, options), ...designTools(root, options), ...pictureTools(root, options) }
+  const edit = { ...contentTools(root, options), ...designTools(root, options), ...pictureTools(root, options), ...limitationTools(options) }
   return mode === 'setup' ? { ...edit, ...setupTools(root) } : edit
 }

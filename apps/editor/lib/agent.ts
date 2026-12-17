@@ -5,7 +5,7 @@ import type { EditorMode } from './mode'
 import { systemPrompt } from './prompt'
 import type { ResolvedImageSettings } from './image-settings'
 import { screenshotIds, ScreenshotStore } from './screenshots'
-import { toolsFor } from './tools'
+import { type LimitationNote, toolsFor } from './tools'
 import { createVerifier } from './verify'
 import { exactValues } from './exact-values'
 
@@ -135,6 +135,8 @@ export function agentRun(
     keepReasoning?: boolean
     maxOutputTokens?: number
     onBadCall?: (call: BadCallInfo) => void
+    /** Where the agent's limitation reports go. */
+    onLimitation?: (report: LimitationNote) => void
     /** The image service in force, when one is set up. */
     image?: ResolvedImageSettings
     /** The person's message this turn answers: the hex colors and sizes in it are used as given. */
@@ -153,6 +155,7 @@ export function agentRun(
       cacheDir: options.cacheDir,
       image: options.image,
       asked: exactValues(options.request ?? ''),
+      onLimitation: options.onLimitation,
     }),
     stopWhen: stepCountIs(STEP_LIMIT),
     maxOutputTokens: options.maxOutputTokens,

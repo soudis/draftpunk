@@ -41,7 +41,7 @@ export function chatPieces(parts: Part[]): ChatPiece[] {
       continue
     }
     const name = toolPartName(part)
-    if (!name) continue
+    if (!name || UNSEEN_TOOLS.has(name)) continue
     if (part.state === 'output-error' && typeof part.errorText === 'string') {
       flushTools()
       flushSaves()
@@ -62,6 +62,9 @@ export function chatPieces(parts: Part[]): ChatPiece[] {
   flushSaves()
   return pieces
 }
+
+/** Tools the person does not see: what they record is for the people who build draftpunk. */
+export const UNSEEN_TOOLS = new Set(['report_limitation'])
 
 function toolLabel(name: string): string {
   const words = name.replaceAll('_', ' ')
