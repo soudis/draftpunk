@@ -64,3 +64,12 @@ search_kind_event:
 breadcrumbs_label:
   de: Pfad
   en: You are here
+close:
+  de: Schließen
+  en: Close
+previous:
+  de: Zurück
+  en: Previous
+next:
+  de: Weiter
+  en: Next

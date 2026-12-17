@@ -13,27 +13,11 @@
 {% if slots.cards and slots.cards.length %}
 <section class="mx-auto max-w-content px-6 py-12">
   <ul class="grid gap-6 md:grid-cols-3">
-    {% for card in slots.cards %}
-    <li class="border border-border">
-      {% if card.image %}<a href="{{ card.href }}"><img class="h-40 w-full object-cover" src="{{ card.image }}" alt=""></a>{% endif %}
-      <div class="p-4">
-        <h3 class="font-serif text-xl text-heading"><a href="{{ card.href }}">{{ card.title }}</a></h3>
-        {% if card.text %}<p class="mt-2 text-sm">{{ card.text }}</p>{% endif %}
-      </div>
-    </li>
-    {% endfor %}
+    {% for card in slots.cards %}{{ section('card', card) }}{% endfor %}
   </ul>
 </section>
 {% endif %}
-{% if slots.band.title %}
-<section class="mx-auto max-w-content px-6 py-12">
-  <div class="bg-accent px-6 py-8 text-on-accent">
-    <h2 class="font-serif text-3xl">{{ slots.band.title }}</h2>
-    {% if slots.band.text %}<p class="mt-3 max-w-text">{{ slots.band.text }}</p>{% endif %}
-    {% if slots.band.href %}<a class="mt-4 inline-block bg-surface px-4 py-2 text-on-surface" href="{{ slots.band.href }}">{{ slots.band.label or slots.band.href }}</a>{% endif %}
-  </div>
-</section>
-{% endif %}
+{{ section('cta-band', slots.band) }}
 {% if news and news.length %}
 <section class="mx-auto max-w-content px-6 py-12">
   <h2 class="font-serif text-3xl text-heading">{{ labels.news }}</h2>

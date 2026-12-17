@@ -1,0 +1,6 @@
+purpose: "A call to action band: a heading, a line of text and a button to one page. Shown only when it has a title."
+slots:
+  title: text
+  text: text
+  label: text
+  href: link

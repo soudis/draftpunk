@@ -12,6 +12,11 @@ export type SlotDef = {
   of?: SlotDef
   /** The fields of a group. */
   fields?: SlotSchema
+  /**
+   * A section's slots, written `section<name>`: a group whose fields are the section's own, filled in by expandSections
+   * from design/sections/<name>/section.yml. Until then fields is empty.
+   */
+  section?: string
 }
 
 export type SlotSchema = Record<string, SlotDef>
@@ -37,8 +42,18 @@ export function parseSlotSchema(raw: unknown, where = 'slots', top = true): Slot
   return schema
 }
 
+const SECTION_TYPE = /^section<([a-z0-9]+(?:-[a-z0-9]+)*)>$/
+
+function sectionSlot(name: string, required: boolean): SlotDef {
+  return { type: 'group', translate: false, required, fields: {}, section: name }
+}
+
 function parseSlot(value: unknown, where: string): SlotDef {
-  if (typeof value === 'string') return fromType(value, {}, where)
+  if (typeof value === 'string') {
+    const section = SECTION_TYPE.exec(value.trim())
+    if (section) return sectionSlot(section[1], false)
+    return fromType(value, {}, where)
+  }
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${where} must be a type such as text, or an object with a type`)
   const record = value as Record<string, unknown>
   if (!('type' in record)) {
@@ -49,8 +64,15 @@ function parseSlot(value: unknown, where: string): SlotDef {
 }
 
 function fromType(type: string, options: Record<string, unknown>, where: string): SlotDef {
+  const named = SECTION_TYPE.exec(type.trim())
+  if (named) return sectionSlot(named[1], options.required === true)
+  if (type === 'section') {
+    const name = typeof options.section === 'string' ? options.section.trim() : ''
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name)) throw new Error(`${where}: a section slot names its section, such as "section<card>" or {"type":"section","section":"card"}`)
+    return sectionSlot(name, options.required === true)
+  }
   if (!(SLOT_TYPES as readonly string[]).includes(type)) {
-    throw new Error(`${where}: unknown type ${type}. Use ${SLOT_TYPES.join(', ')}.`)
+    throw new Error(`${where}: unknown type ${type}. Use ${SLOT_TYPES.join(', ')}, or section<name> for a section.`)
   }
   const slotType = type as SlotType
   const text = slotType === 'text' || slotType === 'markdown'
@@ -79,6 +101,7 @@ export function serializeSlotSchema(schema: SlotSchema): Record<string, unknown>
 }
 
 function serializeSlot(def: SlotDef): unknown {
+  if (def.section) return def.required ? { type: `section<${def.section}>`, required: true } : `section<${def.section}>`
   const text = def.type === 'text' || def.type === 'markdown'
   const plain = def.required === false && def.translate === text && !def.of && !def.fields
   if (plain) return def.type
@@ -100,6 +123,7 @@ function describe(def: SlotDef): string {
   const star = def.required ? '*' : ''
   const text = def.type === 'text' || def.type === 'markdown'
   const shared = text && !def.translate ? ' shared' : ''
+  if (def.section) return `section<${def.section}>${star}`
   if (def.type === 'list') return `list<${def.of ? describe(def.of) : '?'}>${star}`
   if (def.type === 'group') return `{${Object.entries(def.fields ?? {}).map(([name, field]) => `${name}:${describe(field)}`).join(', ')}}${star}`
   return `${def.type}${shared}${star}`

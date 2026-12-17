@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import nunjucks from 'nunjucks'
 import { parse, stringify } from 'yaml'
+import { expandSections, missingSections } from './sections'
 import { parseSlotSchema, serializeSlotSchema, slotSignature, type SlotSchema } from './slots'
 
 /** Layouts the generator fills with site data. A page never uses them. */
@@ -59,7 +60,7 @@ export function readLayout(designDir: string, name: string): LayoutDef {
   const raw = (parse(fs.readFileSync(file, 'utf8')) ?? {}) as { purpose?: unknown; kind?: unknown; slots?: unknown }
   let slots: SlotSchema
   try {
-    slots = parseSlotSchema(raw.slots)
+    slots = expandSections(parseSlotSchema(raw.slots), designDir)
   } catch (error) {
     throw new Error(`Layout ${name}: ${error instanceof Error ? error.message : 'the slots cannot be read'}`)
   }
@@ -111,6 +112,11 @@ export function slotReferences(template: string): string[] {
 
 /** Syntax of the template, and that it reads the slots the layout declares and no others. */
 export function checkLayout(def: Pick<LayoutDef, 'name' | 'kind' | 'slots'>, template: string): LayoutCheck {
+  return checkTemplate(def, template, 'layout.yml')
+}
+
+/** The same check for a layout's or a section's template; `spec` names the file that declares the slots. */
+export function checkTemplate(def: Pick<LayoutDef, 'name' | 'kind' | 'slots'>, template: string, spec: string): LayoutCheck {
   const errors: string[] = []
   const warnings: string[] = []
   try {
@@ -124,7 +130,7 @@ export function checkLayout(def: Pick<LayoutDef, 'name' | 'kind' | 'slots'>, tem
   const declared = Object.keys(def.slots)
   const read = slotReferences(template)
   const unknown = read.filter((name) => !declared.includes(name))
-  if (unknown.length > 0) errors.push(`template.njk reads slots ${unknown.join(', ')} that layout.yml does not declare. Declared: ${declared.join(', ') || 'none'}`)
+  if (unknown.length > 0) errors.push(`template.njk reads slots ${unknown.join(', ')} that ${spec} does not declare. Declared: ${declared.join(', ') || 'none'}`)
   const unused = declared.filter((name) => !read.includes(name))
   if (unused.length > 0) warnings.push(`slots ${unused.join(', ')} are declared but template.njk never shows them`)
   return { errors, warnings }
@@ -139,15 +145,17 @@ export function writeLayout(designDir: string, input: LayoutInput): { warnings: 
   if (!input.purpose.trim()) throw new Error('A layout needs a purpose: one line that says what pages it is for.')
   let slots: SlotSchema
   try {
-    slots = parseSlotSchema(input.slots)
+    slots = expandSections(parseSlotSchema(input.slots), designDir)
   } catch (error) {
     throw new Error(error instanceof Error ? error.message : 'The slots cannot be read')
   }
   const checked = checkLayout({ name: input.name, kind: 'page', slots }, input.template)
+  const missing = missingSections(designDir, input.template)
+  if (missing.length > 0) checked.errors.push(`template.njk shows sections ${missing.join(', ')} that the design does not have`)
   if (checked.errors.length > 0) throw new Error(checked.errors.join('. '))
   const folder = layoutFolder(designDir, input.name)
   fs.mkdirSync(folder, { recursive: true })
-  fs.writeFileSync(path.join(folder, 'layout.yml'), stringify({ purpose: input.purpose.trim(), slots: serializeSlotSchema(slots) }))
+  fs.writeFileSync(path.join(folder, 'layout.yml'), stringify({ purpose: input.purpose.trim(), slots: serializeSlotSchema(parseSlotSchema(input.slots)) }))
   fs.writeFileSync(path.join(folder, 'template.njk'), input.template)
   if (input.style !== undefined) fs.writeFileSync(path.join(folder, 'style.css'), input.style)
   else if (!fs.existsSync(path.join(folder, 'style.css'))) fs.writeFileSync(path.join(folder, 'style.css'), '')
@@ -230,7 +238,7 @@ const GLOBAL_AT_RULES = /^@(?:keyframes|font-face|property|import|layer|theme|so
  * Rules that cannot be nested (keyframes, font-face, imports) stay where they are.
  */
 export function scopeLayoutCss(name: string, css: string): string {
-  const parts = topLevel(css)
+  const parts = splitTopLevel(css)
   const global: string[] = []
   const local: string[] = []
   for (const part of parts) (GLOBAL_AT_RULES.test(part.trimStart()) ? global : local).push(part.trim())
@@ -239,8 +247,8 @@ export function scopeLayoutCss(name: string, css: string): string {
   return [...global, scoped].filter(Boolean).join('\n')
 }
 
-// Split CSS into its top-level statements and blocks, ignoring braces in comments and strings.
-function topLevel(css: string): string[] {
+/** Split CSS into its top-level statements and blocks, ignoring braces in comments and strings. */
+export function splitTopLevel(css: string): string[] {
   const parts: string[] = []
   let depth = 0
   let start = 0

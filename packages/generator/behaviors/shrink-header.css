@@ -1,0 +1,9 @@
+/* draftpunk behavior: a header that shrinks on scroll. The change itself is the site's (header[data-shrunk] { … });
+ * this only eases it, unless the visitor asks for reduced motion. A transition the site sets wins over this one. */
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-behavior~="shrink-header"], [data-behavior~="shrink-header"] *) {
+    transition-property: padding, height, min-height, max-height, font-size, width, gap, box-shadow, background-color;
+    transition-duration: 0.2s;
+    transition-timing-function: ease-out;
+  }
+}

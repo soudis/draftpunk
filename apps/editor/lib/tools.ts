@@ -28,6 +28,7 @@ import { auditPage, pagePath, type ViewportName } from './page-audit'
 import { documentOpacityRefusal } from './page-opacity'
 import { pictureForVision, suggestPicture } from './picture-vision'
 import { pictureTools } from './picture-tools'
+import { sectionTools } from './section-tools'
 import type { ResolvedImageSettings } from './image-settings'
 import { detectPicture, discardPicture, discardUnused, fitPicture, listPictures, pictureByOrigin, picturesWithoutWords, readPicture, readPictureBytes, searchPictures, setPictureAlt, setPictureDescription, stemFromFilename, storePicture } from './pictures'
 import { fetchPublicBytes, readWebsite } from './read-website'
@@ -55,6 +56,7 @@ import {
   layoutCatalog,
   layoutExists,
   listLayoutNames,
+  listSectionNames,
   listPageSlugs,
   lostContent,
   pageFilePath,
@@ -916,6 +918,7 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
   const asked = options.asked ?? []
   const screenshots = options.screenshots ?? new ScreenshotStore()
   return {
+    ...sectionTools(root, { finish: (summary) => finishDesign(root, summary, verifier), advice: (changes) => designAdvice(root, changes) }),
     list_design: defineTool('list_design', {
       description: 'List the design files. Layouts are listed by list_layouts.',
       input: z.object({}),
@@ -927,7 +930,7 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
     }),
     list_layouts: defineTool('list_layouts', {
       description:
-        'List every layout with what it is for, the slots it takes, and the pages that use it. Look here before you write a layout: reuse one that fits, or fork the closest one.',
+        'List every layout with what it is for, the slots it takes, and the pages that use it. Look here before you write a layout: reuse one that fits, or fork the closest one. Parts that several layouts share are sections, listed by list_sections.',
       input: z.object({}),
       execute: () => formatCatalog(layoutCatalog(path.join(root, 'design'), pagesByLayout(root))),
     }),
@@ -945,7 +948,7 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
     }),
     write_layout: defineTool('write_layout', {
       description:
-        'Write a layout, all of it at once: name, purpose, slots, template, and style. For a small change to a layout that exists, use edit_layout. A layout may be for one page. Use list_layouts first. A layout is a page shape, so it never holds one page’s words: text comes from slots, and short interface text from labels in design/labels.yml. slots is an object of slot names to a type: text, markdown, image, link, date, list, or group. Text and markdown hold one entry per language; the others are stored once. Write a slot as "text", or as {"type":"text","required":true,"translate":false}. A list has "of", the type of one item, and a group has "fields". Example slots: {"lede":"text","body":{"type":"markdown","required":true},"photo":"image","facts":{"type":"list","of":{"label":"text","value":{"type":"text","translate":false}}}}. title, date and layout are page fields, not slots. The template extends shell.njk and shows slots with {{ slots.name }} (markdown is already HTML); title, date, labels, news, upcoming, and lang are also available. style is CSS for this layout only and may use Tailwind classes: it applies to pages with this layout and nothing else. Every slot must be shown in the template, and the template may only read declared slots. Nothing is written when anything is wrong.',
+        'Write a layout, all of it at once: name, purpose, slots, template, and style. For a small change to a layout that exists, use edit_layout. A layout may be for one page. Use list_layouts first. A layout is a page shape, so it never holds one page’s words: text comes from slots, and short interface text from labels in design/labels.yml. slots is an object of slot names to a type: text, markdown, image, link, date, list, or group. Text and markdown hold one entry per language; the others are stored once. Write a slot as "text", or as {"type":"text","required":true,"translate":false}. A list has "of", the type of one item, and a group has "fields". A slot of type "section<name>" holds the slots of that section (list_sections), and the template shows it with {{ section(\'name\', slots.slotname) }}; use one instead of copying markup another layout has. Example slots: {"lede":"text","body":{"type":"markdown","required":true},"photo":"image","facts":{"type":"list","of":{"label":"text","value":{"type":"text","translate":false}}}}. title, date and layout are page fields, not slots. The template extends shell.njk and shows slots with {{ slots.name }} (markdown is already HTML); title, date, labels, news, upcoming, and lang are also available. style is CSS for this layout only and may use Tailwind classes: it applies to pages with this layout and nothing else. Every slot must be shown in the template, and the template may only read declared slots. Nothing is written when anything is wrong.',
       input: z.object({
         name: z.string().describe('Required. Lowercase words with dashes, such as room-wide.'),
         purpose: z.string().describe('Required. One line: what pages this layout is for.'),
@@ -992,6 +995,7 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
           'shell.njk',
           'styles.css',
           ...listLayoutNames(designDir).flatMap((name) => [`layouts/${name}/template.njk`, `layouts/${name}/style.css`]),
+          ...listSectionNames(designDir).flatMap((name) => [`sections/${name}/template.njk`, `sections/${name}/style.css`]),
         ]
         const lines: string[] = [...contrastWarnings(tokens), ...tokenFontsWithoutFiles(root, tokens.fonts)].map((warning) => `- tokens.yml: ${warning}`)
         for (const rel of files) {
