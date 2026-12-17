@@ -42,6 +42,15 @@ export function migrateUsage(database: Database.Database): void {
       raw_head TEXT NOT NULL,
       raw_tail TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS limitations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      at INTEGER NOT NULL,
+      session_id TEXT NOT NULL,
+      turn INTEGER NOT NULL,
+      model TEXT NOT NULL,
+      tool_name TEXT NOT NULL,
+      note TEXT NOT NULL
+    );
   `)
   for (const column of ["task TEXT NOT NULL DEFAULT ''", 'turn_input_tokens INTEGER NOT NULL DEFAULT 0']) {
     try {
@@ -230,4 +239,46 @@ export function recordBadCall(database: Database.Database, call: BadCall, at = D
   database
     .prepare('INSERT INTO bad_calls (at, session_id, turn, tool_name, reason, raw_length, raw_head, raw_tail) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     .run(at, call.sessionId, call.turn, call.toolName, call.reason, call.raw.length, call.raw.slice(0, 3_000), call.raw.length > 3_000 ? call.raw.slice(-1_000) : '')
+}
+
+export type Limitation = { sessionId: string; turn: number; model: string; tool?: string; note: string }
+
+/** A limitation report: where draftpunk stopped the agent, in its words. */
+export function recordLimitation(database: Database.Database, limitation: Limitation, at = Date.now()): void {
+  database
+    .prepare('INSERT INTO limitations (at, session_id, turn, model, tool_name, note) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(at, limitation.sessionId, limitation.turn, limitation.model, limitation.tool ?? '', limitation.note.slice(0, 2_000))
+}
+
+export type LimitationRow = { at: string; sessionId: string; turn: number; model: string; tool: string; note: string }
+
+export function limitationReport(database: Database.Database, filter: { sessionId?: string; model?: string } = {}): LimitationRow[] {
+  const clauses: string[] = []
+  const values: string[] = []
+  if (filter.sessionId) {
+    clauses.push('session_id = ?')
+    values.push(filter.sessionId)
+  }
+  if (filter.model) {
+    clauses.push('model = ?')
+    values.push(filter.model)
+  }
+  // A database from before limitation reports has no such table.
+  const known = database.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'limitations'").get()
+  if (!known) return []
+  const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : ''
+  const rows = database.prepare(`SELECT at, session_id, turn, model, tool_name, note FROM limitations ${where} ORDER BY id`).all(...values) as {
+    at: number
+    session_id: string
+    turn: number
+    model: string
+    tool_name: string
+    note: string
+  }[]
+  return rows.map((row) => ({ at: new Date(row.at).toISOString(), sessionId: row.session_id, turn: row.turn, model: row.model, tool: row.tool_name, note: row.note }))
+}
+
+export function formatLimitations(rows: LimitationRow[]): string {
+  if (rows.length === 0) return 'limitation reports: none'
+  return ['limitation reports', ...rows.map((row) => `${row.at.slice(0, 16).replace('T', ' ')} ${row.sessionId} turn ${row.turn} ${row.model}${row.tool ? ` ${row.tool}` : ''}: ${row.note}`)].join('\n')
 }

@@ -1,17 +1,28 @@
 import { stepCountIs, type LanguageModel, type ModelMessage, type ToolSet } from 'ai'
 import { browserConfigured } from './browser'
 import { pruneHistory } from './history'
-import { isMechanicalStep } from './thinking'
 import type { EditorMode } from './mode'
 import { systemPrompt } from './prompt'
 import type { ResolvedImageSettings } from './image-settings'
 import { screenshotIds, ScreenshotStore } from './screenshots'
-import { toolsFor } from './tools'
+import { type LimitationNote, toolsFor } from './tools'
 import { pruneTurn, turnInputWarning, turnShare } from './turn-pruning'
 import { ResultStore, withSummarizedResults } from './turn-results'
 import { createVerifier } from './verify'
+import { exactValues } from './exact-values'
 
 export const STEP_LIMIT = 40
+/** From this step on, the model is told how many steps are left, so it ends with a change it checked and a reply. */
+export const STEP_WARNING = 30
+
+/** The note the model gets from step 30: the steps left, and what to do with them. */
+export function stepWarning(stepNumber: number): ModelMessage {
+  const left = STEP_LIMIT - stepNumber
+  return {
+    role: 'user',
+    content: `[draftpunk: this is step ${stepNumber + 1} of at most ${STEP_LIMIT} in this reply; ${left} ${left === 1 ? 'is' : 'are'} left. Start nothing new. Finish the change you are on, check it, and write your reply: what changed, what you checked, and what is still open. The person can ask you to continue in the next message.]`,
+  }
+}
 
 type ToolCallInput = { type: 'tool-call'; toolCallId: string; toolName: string; input: string; providerExecuted?: boolean }
 
@@ -144,25 +155,40 @@ export function agentRun(
     maxOutputTokens?: number
     onBadCall?: (call: BadCallInfo) => void
     onPrepared?: (step: PreparedStep) => void
-    /** The same model with thinking off, for the steps that only write content. */
-    quietModel?: LanguageModel
+    /** Where the agent's limitation reports go. */
+    onLimitation?: (report: LimitationNote) => void
     /** The image service in force, when one is set up. */
     image?: ResolvedImageSettings
+    /** The person's message this turn answers: the hex colors and sizes in it are used as given. */
+    request?: string
+    /** The email of the person in this chat: the prompt lists the draft's last changes by other people. */
+    person?: string
   } = {},
 ): AgentRun {
   const screenshots = new ScreenshotStore()
-  const system = systemPrompt(mode, root, new Date(), { browser: browserConfigured(), vision: options.vision })
+  const system = systemPrompt(mode, root, new Date(), { browser: browserConfigured(), vision: options.vision, person: options.person })
   return {
     system,
     tools: withSummarizedResults(
-      toolsFor(mode, root, { vision: options.vision, screenshots, verifier: createVerifier(), cacheDir: options.cacheDir, image: options.image }),
+      toolsFor(mode, root, {
+        vision: options.vision,
+        screenshots,
+        verifier: createVerifier(),
+        cacheDir: options.cacheDir,
+        image: options.image,
+        asked: exactValues(options.request ?? ''),
+        onLimitation: options.onLimitation,
+      }),
       new ResultStore(),
     ),
     stopWhen: stepCountIs(STEP_LIMIT),
     maxOutputTokens: options.maxOutputTokens,
     prepareStep: ({ stepNumber, messages, steps }) => ({
-      messages: prepareMessages(messages, stepNumber, steps ?? [], { system, screenshots, onPrepared: options.onPrepared }),
-      ...(options.quietModel && isMechanicalStep(messages) ? { model: options.quietModel } : {}),
+      messages: [
+        ...prepareMessages(messages, stepNumber, steps ?? [], { system, screenshots, onPrepared: options.onPrepared }),
+        // At the end, so the part of the prompt that is cached stays as it was.
+        ...(stepNumber >= STEP_WARNING ? [stepWarning(stepNumber)] : []),
+      ],
       ...(stepNumber >= STEP_LIMIT - 1 ? { toolChoice: 'none' as const } : {}),
     }),
     experimental_repairToolCall: async ({ toolCall, error }) => {

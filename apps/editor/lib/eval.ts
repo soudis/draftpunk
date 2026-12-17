@@ -7,9 +7,9 @@ import { agentRun } from './agent'
 import { commitAll, ensureGit, filesChangedSince, git } from './git'
 import { designContentRefusal, namedPages } from './layout-guard'
 import type { EditorMode } from './mode'
-import { classifyRequest, planRequest, type RequestPlan, type Task } from './routing'
-import { outputLimit, thinkingParams } from './thinking'
+import { outputLimit } from './thinking'
 import { stepTools } from './usage-log'
+import { replySubject, requestBody } from './commit-message'
 
 export type Check = { name: string; ok: boolean; detail?: string }
 
@@ -30,14 +30,14 @@ export type Prices = { input: number; cachedInput: number; output: number }
 export type EvalResult = {
   scenario: string
   model: string
-  /** The kind of work each turn was taken for, and the model it got. */
-  turnPlans: { task: Task; model: string }[]
   seconds: number
   turns: number
   steps: number
   toolCalls: number
   toolFailures: number
   failures: { name: string; error: string }[]
+  /** What the agent said stopped it, with report_limitation. */
+  limitations: { tool?: string; note: string }[]
   inputTokens: number
   cachedInputTokens: number
   outputTokens: number
@@ -49,15 +49,11 @@ export type EvalResult = {
 
 const AUTHOR = { name: 'eval', email: 'eval@schlor.org' }
 
-export type Routing = {
-  settings: { baseURL: string; model: string; contentModel: string; thinking: 'auto' | 'off' | 'default' }
-  modelFor: (plan: RequestPlan) => LanguageModel
-}
-
 export async function runScenario(
   model: LanguageModel,
   scenario: Scenario,
-  options: { modelName: string; root?: string; prices?: Prices; vision?: boolean; routing?: Routing } = { modelName: 'model' },
+  /** baseURL is the provider's address, for what it needs in a request: a longer answer, the chain of thought sent back. */
+  options: { modelName: string; root?: string; prices?: Prices; vision?: boolean; baseURL?: string } = { modelName: 'model' },
 ): Promise<EvalResult> {
   const root = options.root ?? fs.mkdtempSync(path.join(os.tmpdir(), `schlor-eval-${scenario.id}-`))
   initSite(root)
@@ -68,28 +64,22 @@ export async function runScenario(
   const started = Date.now()
   const messages: ModelMessage[] = []
   const failures: EvalResult['failures'] = []
+  const limitations: EvalResult['limitations'] = []
   let steps = 0
   let calls = 0
   let input = 0
   let cached = 0
   let output = 0
   let finalText = ''
-  const turnPlans: EvalResult['turnPlans'] = []
-  const asked: { role: string; parts: { type: string; text: string }[] }[] = []
   for (const turn of scenario.turns) {
     messages.push({ role: 'user', content: turn })
-    asked.push({ role: 'user', parts: [{ type: 'text', text: turn }] })
-    const plan = options.routing ? planRequest(options.routing.settings, classifyRequest(asked, scenario.mode ?? 'edit')) : undefined
-    turnPlans.push({ task: plan?.task ?? 'design', model: plan?.model ?? options.modelName })
     const result = await generateText({
-      model: plan && options.routing ? options.routing.modelFor(plan) : model,
+      model,
       ...agentRun(scenario.mode ?? 'edit', root, {
         vision: options.vision,
-        maxOutputTokens: options.routing ? outputLimit(options.routing.settings.baseURL) : undefined,
-        quietModel:
-          plan && options.routing && plan.thinking === 'default' && Object.keys(thinkingParams(options.routing.settings.baseURL, plan.model, 'off')).length > 0
-            ? options.routing.modelFor({ ...plan, thinking: 'off' })
-            : undefined,
+        maxOutputTokens: options.baseURL ? outputLimit(options.baseURL) : undefined,
+        request: turn,
+        onLimitation: (report) => limitations.push(report),
       }),
       messages,
     })
@@ -105,20 +95,20 @@ export async function runScenario(
     }
     messages.push(...result.response.messages)
     finalText = result.text
-    commitAll(root, turn, AUTHOR)
+    commitAll(root, replySubject(result.text, turn), AUTHOR, 'reply', requestBody(turn))
   }
   const changed = filesChangedSince(root, base)
   const prices = options.prices
   return {
     scenario: scenario.id,
     model: options.modelName,
-    turnPlans,
     seconds: (Date.now() - started) / 1000,
     turns: scenario.turns.length,
     steps,
     toolCalls: calls,
     toolFailures: failures.length,
     failures,
+    limitations,
     inputTokens: input,
     cachedInputTokens: cached,
     outputTokens: output,
@@ -139,13 +129,13 @@ export function formatEval(results: EvalResult[]): string {
     const failed = result.checks.filter((check) => !check.ok)
     lines.push(
       `${result.scenario} — ${result.model}: ${failed.length === 0 ? 'checks pass' : `${failed.length} check(s) failed`}`,
-      `  turns: ${result.turnPlans.map((plan) => `${plan.task} on ${plan.model}`).join('; ')}`,
       `  turns ${result.turns}, steps ${result.steps}, tool calls ${result.toolCalls}, failed ${result.toolFailures}, ${result.seconds.toFixed(1)}s`,
       `  tokens: input ${result.inputTokens} (cached ${result.cachedInputTokens}), output ${result.outputTokens}${result.cost === undefined ? '' : `, cost $${result.cost.toFixed(4)}`}`,
       `  files changed: ${result.changed.length === 0 ? 'none' : result.changed.join(', ')}`,
     )
     for (const check of result.checks) lines.push(`  ${check.ok ? '✔' : '✖'} ${check.name}${check.detail && !check.ok ? ` — ${check.detail}` : ''}`)
     for (const failure of result.failures.slice(0, 8)) lines.push(`  tool failure: ${failure.name}: ${failure.error.slice(0, 160)}`)
+    for (const limitation of result.limitations ?? []) lines.push(`  limitation${limitation.tool ? ` (${limitation.tool})` : ''}: ${limitation.note.slice(0, 300)}`)
     lines.push('')
   }
   return lines.join('\n')

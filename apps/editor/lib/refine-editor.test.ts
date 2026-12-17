@@ -84,7 +84,8 @@ test('write_page writes the whole page, merges slots, and keeps the date unless 
   assert.equal(kept.slots.badge, 'Neu')
   assert.deepEqual(kept.slots.body, { de: 'Heute!', en: 'Today!' })
   assert.deepEqual(kept.title, { de: 'Neues', en: 'News' })
-  await tools.write_page.execute!({ slug: 'neues', layout: 'note', date: '', slots: { badge: null } }, call)
+  await assert.rejects(() => tools.write_page.execute!({ slug: 'neues', layout: 'note', date: '', slots: { badge: null } }, call), /would take away badge/)
+  await tools.write_page.execute!({ slug: 'neues', layout: 'note', date: '', slots: { badge: null }, removes: ['badge'] }, call)
   const cleared = readPage(root, 'neues')!
   assert.equal(cleared.date, undefined)
   assert.equal('badge' in cleared.slots, false)
@@ -108,7 +109,7 @@ test('changing the layout of a page names the slots the new layout does not have
     () => tools.write_page.execute!({ slug: 'neues', layout: 'article' }, call),
     /unknown slot badge\. This layout has: body/,
   )
-  const moved = await tools.write_page.execute!({ slug: 'neues', layout: 'article', slots: { badge: null } }, call)
+  const moved = await tools.write_page.execute!({ slug: 'neues', layout: 'article', slots: { badge: null }, removes: ['badge'] }, call)
   assert.match(String(moved), /with layout article/)
   assert.equal(readPage(root, 'neues')!.layout, 'article')
 })
@@ -233,4 +234,37 @@ test('write_design refuses a blank page and keeps an image fade', async () => {
   assert.match(String(kept), /Updated design\/styles\.css/)
   assert.match(String(kept), /rewrite design\/brief\.md/)
   assert.match(fs.readFileSync(file, 'utf8'), /\.hero img \{ opacity: 0 \}/)
+})
+
+test('write_page on a page that exists refuses to take away a slot or a language unless removes names it', async () => {
+  const root = newSite()
+  const tools = contentTools(root)
+  fs.writeFileSync(path.join(root, 'design', 'site.yml'), fs.readFileSync(path.join(root, 'design', 'site.yml'), 'utf8').replace('optional: true', 'optional: false'))
+  await tools.write_page.execute!({ slug: 'hall', layout: 'article', title: { de: 'Halle', en: 'Hall' }, slots: { body: { de: 'Die Halle.', en: 'The hall.' } } }, call)
+  // Sending German only would empty the English text: refused, and the call says how to allow it.
+  await assert.rejects(
+    () => tools.write_page.execute!({ slug: 'hall', layout: 'article', slots: { body: { de: 'Die neue Halle.' } } }, call),
+    /would take away body\.en from the page\. Nothing was written\..*removes: \["body\.en"\]/,
+  )
+  await assert.rejects(() => tools.write_page.execute!({ slug: 'hall', layout: 'article', slots: { body: null } }, call), /would take away body from the page/)
+  assert.deepEqual(readPage(root, 'hall')?.slots.body, { de: 'Die Halle.', en: 'The hall.' })
+  // Both languages: written.
+  await tools.write_page.execute!({ slug: 'hall', layout: 'article', slots: { body: { de: 'Die neue Halle.', en: 'The new hall.' } } }, call)
+  assert.deepEqual(readPage(root, 'hall')?.slots.body, { de: 'Die neue Halle.', en: 'The new hall.' })
+  // Named in removes: written (here English is made optional first, so the page may lack it).
+  fs.writeFileSync(path.join(root, 'design', 'site.yml'), fs.readFileSync(path.join(root, 'design', 'site.yml'), 'utf8').replace('optional: false', 'optional: true'))
+  await tools.write_page.execute!({ slug: 'hall', layout: 'article', slots: { body: { de: 'Nur Deutsch.' } }, removes: ['en'] }, call)
+  assert.deepEqual(readPage(root, 'hall')?.slots.body, { de: 'Nur Deutsch.' })
+})
+
+test('a new page whose name starts with a language is refused, so no address gets the language twice', async () => {
+  const root = newSite()
+  const tools = contentTools(root)
+  await assert.rejects(
+    () => tools.write_page.execute!({ slug: 'en/crap-ateliers', layout: 'article', title: { de: 'Ateliers', en: 'Studios' }, slots: { body: { de: 'x', en: 'y' } } }, call),
+    /a page name does not start with a language \(en\)/,
+  )
+  assert.equal(readPage(root, 'en/crap-ateliers'), null)
+  await tools.write_page.execute!({ slug: 'english-corner', layout: 'article', title: { de: 'Ecke' }, slots: { body: { de: 'x' } } }, call)
+  assert.ok(readPage(root, 'english-corner'))
 })
