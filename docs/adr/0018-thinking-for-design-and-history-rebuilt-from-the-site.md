@@ -5,3 +5,5 @@ DeepSeek's thinking mode needs the reasoning of every earlier turn sent back whe
 Rejected: summarising old turns with a model call. It costs a call, loses detail unpredictably, and the site files already are the exact memory of what was done. The price of the chosen way: the agent forgets why something was done in an old turn, and has to read the file again.
 
 Amended after the third real setup: the cut moves rarely. A history trimmed by a few messages at every step changes its start each time, so the provider's cache could not hold it (70% of the tokens were read from the cache, the first step of most turns none). Now whole turns before an anchor (every second turn) keep only what was said, the anchor is the earliest one from which the finished turns, with room for the running turn, fit about 65k tokens, and the decision depends on the finished turns only. Replaying the third setup, the share read from the cache went from 70% to over 90%, and the cost, with cached tokens counted at a twentieth, fell to about a third.
+
+The thinking part is replaced by ADR 0026: every chat turn uses one model with thinking on. The history rebuilt from the site stays.
