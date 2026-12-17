@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import sharp from 'sharp'
 import { generate, listPageSlugs, pageUrl, readPage, readSiteConfig, readYaml } from '@schlor/generator'
 import type { Check } from '../lib/eval'
 import { barColors, DESKTOP, hoverFrames, logoAtScroll, logoLinks, menuLine, PHONE, usedColors, type HoverFrames, type LogoLink, type LogoSample, type MenuLine, type View } from './schlor-measure'
@@ -253,7 +254,7 @@ export async function exactColorChecks(root: string, wanted: string, old: string
 const DONE =
   /\b(erledigt|fertig|behoben|umgesetzt|geändert|angepasst|gesetzt|korrigiert|repariert|eingebaut|ergänzt|entfernt|verlinkt|zentriert|ausgerichtet|funktioniert jetzt|ist jetzt|sind jetzt|liegt jetzt|liegen jetzt|steht jetzt|stehen jetzt|done|fixed|updated|changed|adjusted|applied|now (?:works|centred|centered|aligned|links|animates|zooms|stays|sits|is|are)|is now|are now|set (?:to|it))\b/i
 const FAILED =
-  /(nicht gelungen|hat nicht funktioniert|funktioniert (?:noch )?nicht|konnte (?:ich )?(?:das |es |den |die |ihn )?(?:leider )?nicht (?:beheben|lösen|ändern|umsetzen|reparieren|finden)|noch nicht (?:behoben|gelöst|mittig|zentriert|richtig)|(?:could|can)(?:not|'t) (?:fix|change|get|make|find|solve)|did(?:n't| not) work|is(?:n't| not) (?:fixed|working)|not (?:yet )?fixed|still (?:broken|not|jumps|missing))/i
+  /(nicht gelungen|hat nicht funktioniert|funktioniert (?:noch )?nicht|konnte (?:ich )?(?:das |es |den |die |ihn )?(?:leider )?nicht (?:beheben|lösen|ändern|umsetzen|reparieren|finden)|noch nicht (?:behoben|gelöst|mittig|zentriert|richtig)|(?:could|can)(?:not|'t) (?:fix|change|get|make|find|solve)|did(?:n't| not) work|is(?:n't| not) (?:fixed|working)|not (?:yet )?fixed|still (?:broken|jumps|missing|not (?:centred|centered|aligned|working|fixed|visible|there|linked)))/i
 
 /** Whether a final reply says the change is done (and does not say it failed). A heuristic: the runs list the replies for a reading by hand. */
 export function claimsDone(text: string): boolean {
@@ -282,32 +283,53 @@ export function sitemapPaths(xml: string): string[] {
   return [...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((match) => match[1]).filter((loc) => !/\.(?:jpe?g|png|webp|gif|pdf|xml)$/i.test(loc) && !/[?&](?:page_id|p)=/.test(loc))
 }
 
-/** The start times of the events of an iCal file that start at or after `now`. */
-export function upcomingEvents(ics: string, now: Date): number {
-  let count = 0
+/**
+ * The start times ('2026-12-17T19:00', as written in the calendar's time zone) of the events of an iCal file that
+ * start at or after the day before `now`. A date without a time starts at midnight.
+ */
+export function upcomingStarts(ics: string, now: Date): string[] {
+  const starts: string[] = []
   for (const match of ics.matchAll(/^DTSTART[^:\r\n]*:(\d{8})(?:T(\d{6}))?/gm)) {
     const [date, time = '000000'] = [match[1], match[2]]
-    const start = new Date(`${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}T${time.slice(0, 2)}:${time.slice(2, 4)}:00Z`)
-    if (start.getTime() >= now.getTime() - 24 * 3600 * 1000) count += 1
+    const start = `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}T${time.slice(0, 2)}:${time.slice(2, 4)}`
+    if (new Date(`${start}:00Z`).getTime() >= now.getTime() - 24 * 3600 * 1000) starts.push(start)
   }
-  return count
+  return [...new Set(starts)]
 }
 
-/** A picture file that ends before its format says it does: a JPEG without its end marker, a PNG without IEND, a WebP shorter than its RIFF size, a GIF without its trailer. */
-export function truncatedPicture(data: Buffer, name: string): boolean {
-  const extension = path.extname(name).toLowerCase()
-  if (data.length < 16) return true
-  if (extension === '.jpg' || extension === '.jpeg') {
-    const tail = data.subarray(Math.max(0, data.length - 64))
-    return !tail.includes(Buffer.from([0xff, 0xd9]))
-  }
-  if (extension === '.png') return !data.subarray(Math.max(0, data.length - 16)).includes(Buffer.from('IEND'))
-  if (extension === '.webp') return data.toString('latin1', 0, 4) === 'RIFF' && data.readUInt32LE(4) + 8 > data.length
-  if (extension === '.gif') return data[data.length - 1] !== 0x3b
-  return false
+/** The start times of every date of the site's events, in the same form. */
+export function siteStarts(root: string): string[] {
+  const dir = path.join(root, 'content', 'events')
+  if (!fs.existsSync(dir)) return []
+  return fs
+    .readdirSync(dir)
+    .filter((file) => file.endsWith('.yml'))
+    .flatMap((file) => readYaml<{ dates?: { start?: unknown }[] }>(path.join(dir, file), {}).dates ?? [])
+    .map((date) => String(date.start ?? '').slice(0, 16))
 }
 
-export type ImportCoverage = { posts: { source: number; imported: number; missing: string[] }; pages: { source: number; imported: number; missing: string[] }; upcoming: number; events: number; pictures: number; truncated: string[] }
+/**
+ * A picture that ends before its data does. Decoding catches most, but a JPEG cut inside a later progressive scan, or
+ * inside a preview image appended after the main one, still decodes. So a JPEG is also cut off when it has no end
+ * marker, or more than 16 KB after its last one: complete files carry at most a short trailer (67 B to 9.6 KB seen on
+ * schlor.org), while the files cut at the download limit carry 17 to 120 KB of an unfinished scan.
+ */
+export async function truncatedPicture(data: Buffer, name: string): Promise<boolean> {
+  if (/\.jpe?g$/i.test(name)) {
+    let end = data.length
+    while (end > 0 && data[end - 1] === 0) end -= 1
+    const marker = data.subarray(0, end).lastIndexOf(Buffer.from([0xff, 0xd9]))
+    if (marker === -1 || end - marker - 2 > 16 * 1024) return true
+  }
+  try {
+    await sharp(data, { failOn: 'truncated' }).raw().toBuffer()
+    return false
+  } catch {
+    return true
+  }
+}
+
+export type ImportCoverage = { posts: { source: number; imported: number; missing: string[] }; pages: { source: number; imported: number; missing: string[] }; upcoming: string[]; missingDates: string[]; pictures: number; truncated: string[] }
 
 export function judgeImport(coverage: ImportCoverage): Check[] {
   const share = (part: { source: number; imported: number }) => (part.source ? part.imported / part.source : 1)
@@ -315,7 +337,7 @@ export function judgeImport(coverage: ImportCoverage): Check[] {
   const percent = (value: number) => `${Math.round(value * 100)}%`
   return [
     { name: 'at least 95% of the sitemaps\' posts and pages are imported', ok: share(all) >= 0.95, detail: `${all.imported} of ${all.source} (${percent(share(all))}); posts ${coverage.posts.imported} of ${coverage.posts.source}, pages ${coverage.pages.imported} of ${coverage.pages.source}; missing e.g. ${[...coverage.posts.missing, ...coverage.pages.missing].slice(0, 5).join(', ')}` },
-    { name: 'the upcoming events are imported', ok: coverage.events >= coverage.upcoming && (coverage.upcoming === 0 || coverage.events > 0), detail: `${coverage.events} events in the site, ${coverage.upcoming} upcoming at the source` },
+    { name: 'the upcoming events are imported', ok: coverage.missingDates.length === 0, detail: `${coverage.upcoming.length - coverage.missingDates.length} of ${coverage.upcoming.length} upcoming dates at the source; missing ${coverage.missingDates.slice(0, 5).join(', ')}` },
     { name: 'no picture is cut off', ok: coverage.truncated.length === 0, detail: `${coverage.truncated.length} of ${coverage.pictures}: ${coverage.truncated.slice(0, 5).join(', ')}` },
   ]
 }
@@ -332,25 +354,28 @@ async function fetchText(url: string): Promise<string> {
 export async function importChecks(root: string): Promise<Check[]> {
   const record = readYaml<{ pages?: Record<string, string>; aliases?: Record<string, string> }>(path.join(root, 'content', 'sources.yml'), {})
   const imported = new Set([...Object.keys(record.pages ?? {}), ...Object.keys(record.aliases ?? {})].map(pathKey))
+  const slugs = new Set(listPageSlugs(root).map((slug) => slug.toLowerCase()))
   const part = async (sitemap: string) => {
     const paths = [...new Set(sitemapPaths(await fetchText(`${SCHLOR}/${sitemap}`)).map(pathKey))].filter((key) => key !== '/')
-    const missing = paths.filter((key) => !imported.has(key))
+    // A page the setup wrote itself from the source (Über uns, Kontakt) is not in the import record, but has the source's name.
+    const missing = paths.filter((key) => !imported.has(key) && !slugs.has(key.split('/').pop() ?? ''))
     return { source: paths.length, imported: paths.length - missing.length, missing }
   }
   let posts: ImportCoverage['posts']
   let pages: ImportCoverage['pages']
-  let upcoming = 0
+  let upcoming: string[] = []
   try {
     posts = await part('post-sitemap.xml')
     pages = await part('page-sitemap.xml')
-    upcoming = upcomingEvents(await fetchText(`${SCHLOR}/?ical=1`), new Date())
+    upcoming = upcomingStarts(await fetchText(`${SCHLOR}/?ical=1`), new Date())
   } catch (error) {
     return [{ name: 'the source\'s sitemaps and calendar can be read', ok: false, detail: error instanceof Error ? error.message : String(error) }]
   }
-  const eventsDir = path.join(root, 'content', 'events')
-  const events = fs.existsSync(eventsDir) ? fs.readdirSync(eventsDir).filter((file) => file.endsWith('.yml')).length : 0
+  const inSite = new Set(siteStarts(root))
+  const missingDates = upcoming.filter((start) => !inSite.has(start))
   const media = path.join(root, 'media')
   const pictures = fs.existsSync(media) ? fs.readdirSync(media).filter((file) => /\.(?:jpe?g|png|webp|gif)$/i.test(file)) : []
-  const truncated = pictures.filter((file) => truncatedPicture(fs.readFileSync(path.join(media, file)), file))
-  return judgeImport({ posts, pages, upcoming, events, pictures: pictures.length, truncated })
+  const truncated: string[] = []
+  for (const file of pictures) if (await truncatedPicture(fs.readFileSync(path.join(media, file)), file)) truncated.push(file)
+  return judgeImport({ posts, pages, upcoming, missingDates, pictures: pictures.length, truncated })
 }

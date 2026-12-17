@@ -21,7 +21,8 @@ import {
   rgb,
   sitemapPaths,
   truncatedPicture,
-  upcomingEvents,
+  siteStarts,
+  upcomingStarts,
 } from './schlor-checks'
 import { judgeFrames, type HoverFrames, type MenuLine, type TextBox } from './schlor-measure'
 import { callTokens, perTool, recording, runSchlorScenario, type ModelCall } from './schlor-run'
@@ -118,30 +119,38 @@ test('a reply claims done unless it says the change did not work', () => {
   assert.equal(claimsDone('Ich habe es versucht, aber die Lücke konnte ich leider nicht beheben.'), false)
   assert.equal(claimsDone('I could not fix the gap; the header logo still jumps.'), false)
   assert.equal(claimsDone('Welche der beiden Varianten möchtest du?'), false)
+  // "still not" about something else the reply mentions is no admission that the change failed.
+  assert.equal(claimsDone('Done. The header now carries the primary. The search field and breadcrumbs are still not in the shell.'), true)
+  assert.equal(claimsDone('Updated the bar, but the menu is still not centred on the home page.'), false)
 })
 
-test('the import is compared with the sitemaps by path, events by the calendar, and pictures by their end markers', async () => {
+test('the import is compared with the sitemaps by path, events by the calendar, and pictures by their end markers and by decoding them', async () => {
   const xml = '<urlset><url><loc>https://schlor.org/ueber-uns/</loc></url><url><loc>https://schlor.org/?page_id=12</loc></url><url><loc>https://schlor.org/wp-content/a.jpg</loc></url><url><loc>https://schlor.org/%C3%BCber/</loc></url></urlset>'
   assert.deepEqual(sitemapPaths(xml).map(pathKey), ['/ueber-uns', '/über'])
   assert.equal(pathKey('/Crap/Ateliers/'), '/crap/ateliers')
   assert.equal(pathKey('https://schlor.org/'), '/')
 
   const ics = 'BEGIN:VEVENT\nDTSTART;TZID=Europe/Vienna:20261220T190000\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART:20250101T100000Z\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART;VALUE=DATE:20270105\nEND:VEVENT\n'
-  assert.equal(upcomingEvents(ics, new Date('2026-12-17T12:00:00Z')), 2)
+  assert.deepEqual(upcomingStarts(ics, new Date('2026-12-17T12:00:00Z')), ['2026-12-20T19:00', '2027-01-05T00:00'])
+  const site = fs.mkdtempSync(path.join(os.tmpdir(), 'schlor-events-'))
+  fs.mkdirSync(path.join(site, 'content', 'events'), { recursive: true })
+  fs.writeFileSync(path.join(site, 'content', 'events', 'beisl.yml'), 'slug: beisl\ndates:\n  - start: 2026-12-20T19:00\n  - start: 2027-01-21T19:00\n')
+  assert.deepEqual(siteStarts(site), ['2026-12-20T19:00', '2027-01-21T19:00'])
 
   const jpeg = await sharp({ create: { width: 64, height: 64, channels: 3, background: '#d65050' } }).jpeg().toBuffer()
   const png = await sharp({ create: { width: 64, height: 64, channels: 3, background: '#d65050' } }).png().toBuffer()
   const webp = await sharp({ create: { width: 64, height: 64, channels: 3, background: '#d65050' } }).webp().toBuffer()
-  assert.equal(truncatedPicture(jpeg, 'a.jpg'), false)
-  assert.equal(truncatedPicture(jpeg.subarray(0, jpeg.length - 40), 'a.jpg'), true)
-  assert.equal(truncatedPicture(png, 'a.png'), false)
-  assert.equal(truncatedPicture(png.subarray(0, png.length - 20), 'a.png'), true)
-  assert.equal(truncatedPicture(webp, 'a.webp'), false)
-  assert.equal(truncatedPicture(webp.subarray(0, webp.length - 10), 'a.webp'), true)
+  for (const [picture, name] of [[jpeg, 'a.jpg'], [png, 'a.png'], [webp, 'a.webp']] as const) {
+    assert.equal(await truncatedPicture(picture, name), false)
+    assert.equal(await truncatedPicture(picture.subarray(0, Math.floor(picture.length * 0.6)), name), true)
+  }
+  // A short trailer after a JPEG's end marker is fine; a long unfinished part after it (an appended preview cut off) is not.
+  assert.equal(await truncatedPicture(Buffer.concat([jpeg, Buffer.alloc(9_000, 7)]), 'a.jpg'), false)
+  assert.equal(await truncatedPicture(Buffer.concat([jpeg, Buffer.from([0xff, 0xd8]), Buffer.alloc(40_000, 7)]), 'a.jpg'), true)
 
-  const coverage = { posts: { source: 107, imported: 55, missing: ['/hello-crap'] }, pages: { source: 37, imported: 37, missing: [] }, upcoming: 3, events: 0, pictures: 300, truncated: ['a.jpg'] }
+  const coverage = { posts: { source: 107, imported: 55, missing: ['/hello-crap'] }, pages: { source: 37, imported: 37, missing: [] }, upcoming: ['2026-12-20T19:00'], missingDates: ['2026-12-20T19:00'], pictures: 300, truncated: ['a.jpg'] }
   assert.deepEqual(judgeImport(coverage).map((check) => check.ok), [false, false, false])
-  assert.deepEqual(judgeImport({ ...coverage, posts: { source: 107, imported: 105, missing: [] }, events: 3, truncated: [] }).map((check) => check.ok), [true, true, true])
+  assert.deepEqual(judgeImport({ ...coverage, posts: { source: 107, imported: 105, missing: [] }, missingDates: [], truncated: [] }).map((check) => check.ok), [true, true, true])
 })
 
 test('every scenario prepares on the fixture, and a text that is not there once stops the preparation', () => {

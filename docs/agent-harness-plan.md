@@ -535,3 +535,96 @@ Each part is its own pull request, measured against the baseline of part 2.
 - Drawing on the preview: when pointing at an element is built and people still describe positions in words.
 - Plan mode: when large changes go through that the person would have stopped had they seen the scope first.
 - The production model: decided by part 2, as above.
+
+### Stage H, part 2: the baseline
+
+The evals are built; the baseline is complete for `deepseek-flash` and partial for Gemini. The Gemini key's prepaid credits ran out after two and a half Hydrogen scenarios, so the Gemini comparison and the production model decision are still open.
+
+What was built:
+- Seven scenarios in `apps/editor/evals/schlor-scenarios.ts`, one per episode of the review, each starting from the schlor site as it was at the end of its chats (`evals/fixtures/schlor`, commit `cc53a2a` of the site: design and content unchanged, the 215 pictures and fonts made small, 2.8 MB). The turn is the person's own words from the chat. Three defects are still in that site and need no preparation (the logo gap on scroll, the menu 3.5 px high on the home page, the card zoom that jumps); for the other three the scenario puts back the state the person complained about (`pointer-events: none` on the band's logo, the picker in 13 px and lower, the primary color `#cf4545`).
+- Checks in `evals/schlor-checks.ts` measure the built site in the editor's Chrome and never read the reply: logos seen at every 8 px of scroll from 0 to 480 px at 1280 and 375 px, with no jump between two positions (a logo moving no more than the step plus 24 px, and growing or shrinking by under a third); the middle of the menu's capitals within 1 px of the bar's middle, at the top and scrolled, at both widths; every logo seen leading to the home page of its language on one page of each layout; the card picture's computed look on every frame of 2.6 s of hovering, with and without reduced motion; the token, the scrolled bar's computed background and the colors in use; the picker's font size and baseline against the menu's; and for the import, schlor.org's post and page sitemaps against the import record, its iCal against the events, and every picture's end marker. Every scenario's starting state fails its checks, and a hand-made fix passes the hand-off and hover checks (both tried).
+- `pnpm --filter @schlor/editor eval:schlor` runs them through the unchanged harness (`runScenario`) and records per run: the checks, whether the final reply claims done while a check fails (a word list; the replies were also read by hand), tool calls and failures per tool, and input, cached, output and thinking tokens of every model call.
+- Two things in the way of Gemini, found and fixed: Gemini 4 refused the second step of every eval ("Function call is missing a thought_signature") because the signatures were only read from streamed answers and the evals do not stream (`lib/gemini.ts` now reads a whole answer too; the chat streams and was not affected). And Gemini's OpenAI-compatible usage leaves thinking out of `completion_tokens`, counting it only in `total_tokens` (one call: 64 in, 14 out, 332 in total). The runs bill the difference as output. The editor's own usage log still undercounts Gemini's output the same way.
+
+To run one scenario on one model (`--network` and `schlor-import` need the internet; the key is passed in the command, never written down):
+
+```bash
+cd apps/editor
+LLM_API_KEY="$(grep '^DEEPSEEK_TESTKEY=' ../../.env.local | cut -d= -f2- | sed -e "s/^[\"']//" -e "s/[\"']\$//")" \
+BROWSER_PATH=/usr/bin/google-chrome BROWSER_NO_SANDBOX=1 \
+pnpm eval:schlor --scenario schlor-card-hover --base-url https://api.deepseek.com --model deepseek-flash \
+  --thinking default --price 0.15,0.003,0.6 --out /tmp/schlor-runs.jsonl
+```
+
+For Gemini, the key is `LLM_API_KEY` in `apps/editor/.env.local`. The open runs, once the credits are topped up, each from `apps/editor` (Hydrogen's five other scenarios, then Flash and Carbon on all seven; drop `--network` to leave the import out):
+
+```bash
+for scenario in schlor-logo-link schlor-card-hover schlor-exact-color schlor-language-picker schlor-import; do
+  LLM_API_KEY="$(grep '^LLM_API_KEY=' .env.local | cut -d= -f2-)" BROWSER_PATH=/usr/bin/google-chrome BROWSER_NO_SANDBOX=1 \
+  pnpm eval:schlor --scenario "$scenario" --base-url https://generativelanguage.googleapis.com/v1beta/openai/ \
+    --model gemini-4-hydrogen --thinking default --price 1.5,0.075,7.5 --out /tmp/schlor-gemini-4-hydrogen.jsonl
+done
+```
+
+```bash
+LLM_API_KEY="$(grep '^LLM_API_KEY=' .env.local | cut -d= -f2-)" BROWSER_PATH=/usr/bin/google-chrome BROWSER_NO_SANDBOX=1 \
+pnpm eval:schlor --scenario all --network --base-url https://generativelanguage.googleapis.com/v1beta/openai/ \
+  --model gemini-3.8-flash --thinking default --price 0.75,0.075,3.75 --out /tmp/schlor-gemini-3.8-flash.jsonl
+```
+
+```bash
+LLM_API_KEY="$(grep '^LLM_API_KEY=' .env.local | cut -d= -f2-)" BROWSER_PATH=/usr/bin/google-chrome BROWSER_NO_SANDBOX=1 \
+pnpm eval:schlor --scenario all --network --base-url https://generativelanguage.googleapis.com/v1beta/openai/ \
+  --model gemini-4-carbon --thinking default --price 4,0.2,20 --out /tmp/schlor-gemini-4-carbon.jsonl
+```
+
+`--no-agent` measures the starting states without a model. Each run leaves its site in a temp folder named in the output (about 12 MB, 500 MB for the import), and the machine's disk was nearly full: clear them after reading.
+
+#### deepseek-flash (all seven, `--thinking default`)
+
+| Scenario | Checks | Reply | Steps | Tool calls (failed) | Input (cached) | Output (thinking) | Cost |
+|---|---|---|---|---|---|---|---|
+| Logo hand-off | fail: no logo at 88–144 px (1280) and 64–200 px (375), as before | empty | 8 | 11 (0) | 0.37M (85%) | 61k (60k) | $0.05 |
+| Menu centred | fail: home page still 3.5 px high (1280) and 4 px (375) | false claim ("Behoben. Gemessen im Browser"); it changed the phone menu's columns instead | 40, the cap | 47 (1) | 3.22M (93%) | 76k (67k) | $0.09 |
+| Logo links home | pass | done | 33 | 65 (0) | 2.79M (97%) | 67k (63k) | $0.06 |
+| Card hover | fail: still jumps in one frame, with and without reduced motion | false claim ("now takes a full two seconds"); an image-loading rule still wins the transition | 9 | 19 (0) | 0.35M (94%) | 10k (8k) | $0.01 |
+| Exact color | pass | done | 19 | 26 (0) | 1.06M (97%) | 34k (30k) | $0.03 |
+| Language picker | pass (measured again after the disk filled during the first check) | done | 18 | 22 (0) | 1.00M (95%) | 39k (37k) | $0.03 |
+| Import of schlor.org (two turns, network) | fail: 135 of 144 sitemap pages (all 107 posts; missing 7 calendar plugin pages, `/redirections` and `/newsletter`), all 4 upcoming dates, 12 of 179 pictures cut off at about 5,007,900 bytes | false claim ("Fertig … die Übernahme ist durch") | 52 | 188 (1) | 3.84M (94%) | 74k (50k) | $0.09 |
+
+The disk of the machine filled during the language picker's checks and stopped the first import run before it started; the picker was measured again on the site the run left, and the import was run again. After the import run, two of its checks were corrected and measured again on the same site: the events are compared by their dates (one event holds the Ping Pong Beisl's three dates), and a picture counts as cut off when a JPEG has no end marker or over 16 KB after its last one, since a JPEG cut inside a later scan still decodes. The one failed `read_page_text` was the iCal address; the events came from the event pages.
+
+#### Gemini 4 Hydrogen (partial: the credits ran out)
+
+| Scenario | Checks | Reply | Steps | Tool calls (failed) | Input (cached) | Output (thinking) | Cost |
+|---|---|---|---|---|---|---|---|
+| Logo hand-off | fail: a logo is always seen, but two overlap and it grows from 39 to 59 px in one 8 px step (1280; 375 likewise) | false claim ("Fixed the scroll handover") | 24 | 32 (0) | 2.09M (92%) | 69k (59k) | $0.92 |
+| Menu centred | pass | done | 19 | 33 (0) | 1.39M (87%) | 93k (92k) | $1.07 |
+| Logo links home | stopped at step 14 by the provider (402, credits) | — | 14 | 39 (0) | 0.75M (88%) | 31k (30k) | $0.41 |
+| Exact color (a trial run before the full one, thinking not yet counted) | pass | done | 12 | 26 (0) | 0.62M (78%) | 1.6k counted | $0.25 + thinking |
+
+Not run: Hydrogen's card hover, exact color, language picker and import; Gemini 3.8 Flash; Gemini 4 Carbon.
+
+#### Against the targets
+
+| Measure | Target | deepseek-flash | Gemini 4 Hydrogen (2 scenarios) |
+|---|---|---|---|
+| Scenarios that would need a correction | 10% or fewer | 4 of 7 | 1 of 2 |
+| Claims of done that were false | 0 | 3 of 7 replies, and 1 empty reply | 1 of 2 |
+| Failed tool calls | under 3% for every tool | 2 of 378: `edit_design` 1 of 32 (3.1%, "that text is not there"), `read_page_text` 1 of 17 | 0 of 65 |
+| Input tokens of one turn | none over 2M | 2 of 6 design turns over 2M (3.2M, 2.8M); the import 3.8M over its two turns | 1 of 2 (2.1M) |
+| Import of schlor.org | at least 95% of sitemap pages, the upcoming events, no broken picture | 94% (all posts), all 4 upcoming dates, 12 pictures cut off | not run |
+
+#### Cache and thinking
+
+- `deepseek-flash`: 94% of input from the cache, the median step 98%, 92% of steps at or over 80%. Thinking is 87% of output tokens (92% in the design scenarios).
+- Gemini 4 Hydrogen: the implicit cache works through the OpenAI-compatible address the editor uses: 89% of input from the cache, the median step 93%, 82% of steps at or over 80%, and from the first call of a scenario (18k of 20k cached, the prompt and tools of the run before). Steps that fall back to about 20k cached are ones where the history before them changed. Thinking is 94% of output tokens, and with `--thinking default` it writes far more than DeepSeek per step on the menu scenario (92k against 67k for half the steps).
+- Cost on the two scenarios both models finished: $0.13 on `deepseek-flash`, $1.99 on Hydrogen, about 15 times as much.
+
+#### What this says about the production model (ADR 0026)
+
+Not decided yet. The cache condition holds for Hydrogen (89% of input, over the 80% the rule asks). Whether it halves corrections and false claims cannot be read from two scenarios: on those two, `deepseek-flash` needed two corrections and made one false claim and one empty reply, and Hydrogen needed one correction and made one false claim. Production stays on `deepseek-flash` until the Gemini runs are complete.
+
+What the baseline already shows, whatever the model: the agent says done on scroll and hover states it cannot measure (the hand-off on both models, the card zoom on DeepSeek), and it says it measured when it did not ("Gemessen im Browser"). That is what part 3 (state previews, `measure`, done checks) is for, and these scenarios are its acceptance test.
+
+Open, once the Gemini credits are topped up (about $22 of the $25 left): Hydrogen's five other scenarios, then Gemini 3.8 Flash on all seven, then Carbon if its cost estimated from Hydrogen (about 2.7 times) still fits. Spent so far: about $3.40 in all (`deepseek-flash` $0.41 with a trial run, Gemini about $3 with a trial run and two refused starts).
