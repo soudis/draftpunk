@@ -8,6 +8,7 @@ import type { ResolvedImageSettings } from './image-settings'
 import { screenshotIds, ScreenshotStore } from './screenshots'
 import { toolsFor } from './tools'
 import { createVerifier } from './verify'
+import { gatedModel } from './claim-gate'
 
 export const STEP_LIMIT = 40
 
@@ -108,7 +109,7 @@ export type AgentRun = {
   tools: ToolSet
   stopWhen: ReturnType<typeof stepCountIs>
   maxOutputTokens?: number
-  prepareStep: (options: { stepNumber: number; messages: ModelMessage[] }) => { messages: ModelMessage[]; toolChoice?: 'none'; model?: LanguageModel }
+  prepareStep: (options: { stepNumber: number; messages: ModelMessage[]; model: LanguageModel }) => { messages: ModelMessage[]; toolChoice?: 'none'; model?: LanguageModel }
   experimental_repairToolCall: (options: { toolCall: ToolCallInput; error: unknown }) => Promise<ToolCallInput | null>
 }
 
@@ -131,14 +132,17 @@ export function agentRun(
   } = {},
 ): AgentRun {
   const screenshots = new ScreenshotStore()
+  const verifier = createVerifier()
   return {
     system: systemPrompt(mode, root, new Date(), { browser: browserConfigured(), vision: options.vision }),
-    tools: toolsFor(mode, root, { vision: options.vision, screenshots, verifier: createVerifier(), cacheDir: options.cacheDir, image: options.image }),
+    tools: toolsFor(mode, root, { vision: options.vision, screenshots, verifier, cacheDir: options.cacheDir, image: options.image }),
     stopWhen: stepCountIs(STEP_LIMIT),
     maxOutputTokens: options.maxOutputTokens,
-    prepareStep: ({ stepNumber, messages }) => ({
+    prepareStep: ({ stepNumber, messages, model }) => ({
       messages: attachScreenshots(pruneHistory(messages, undefined, { keepReasoning: options.keepReasoning }), screenshots),
       ...(options.quietModel && isMechanicalStep(messages) ? { model: options.quietModel } : {}),
+      // A design change the harness did not see change, or whose done check fails, cannot be called done (ADR 0024).
+      ...gatedModel(verifier.gate, options.quietModel && isMechanicalStep(messages) ? options.quietModel : model),
       ...(stepNumber >= STEP_LIMIT - 1 ? { toolChoice: 'none' as const } : {}),
     }),
     experimental_repairToolCall: async ({ toolCall, error }) => {
