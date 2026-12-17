@@ -132,13 +132,15 @@ function quoted(selector: string): string {
 
 /**
  * Advice on a stylesheet: rules that reach no generated page, and rules of styles.css that only reach
- * the pages of one layout. A layout's style.css is judged against that layout's pages only.
+ * the pages of one layout. A layout's style.css is judged against that layout's pages only, a section's
+ * against the pages that show the section.
  */
 export function reachFindings(rel: string, css: string, pages: GeneratedPage[], templates: { rel: string; text: string }[] = []): string[] {
   const normalized = rel.replaceAll('\\', '/')
   const layout = /^layouts\/([^/]+)\/style\.css$/.exec(normalized)?.[1]
-  if (normalized !== 'styles.css' && !layout) return []
-  const scope = layout ? pages.filter((page) => page.layout === layout) : pages
+  const section = /^sections\/([^/]+)\/style\.css$/.exec(normalized)?.[1]
+  if (normalized !== 'styles.css' && !layout && !section) return []
+  const scope = layout ? pages.filter((page) => page.layout === layout) : section ? pages.filter((page) => page.pairs.has(`data-section=${section}`)) : pages
   if (scope.length === 0) return []
   // A class that a template writes only under a condition (a submenu, an empty state) is not on a built page yet, and is no mistake.
   const written: GeneratedPage = {
@@ -151,7 +153,8 @@ export function reachFindings(rel: string, css: string, pages: GeneratedPage[], 
     pairs: new Set(),
     words: new Set(),
   }
-  for (const template of templates) if (!layout || template.rel === 'shell.njk' || template.rel === `layouts/${layout}/template.njk`) wordsOf(template.text, written.words)
+  const ownTemplate = layout ? `layouts/${layout}/template.njk` : section ? `sections/${section}/template.njk` : null
+  for (const template of templates) if (!ownTemplate || template.rel === 'shell.njk' || template.rel === ownTemplate) wordsOf(template.text, written.words)
   const layouts = new Set(pages.map((page) => page.layout))
   const unmatched: string[] = []
   const oneLayout = new Map<string, string[]>()
@@ -166,7 +169,7 @@ export function reachFindings(rel: string, css: string, pages: GeneratedPage[], 
       if (!needs.some((need) => reaches(written, need, false))) unmatched.push(quoted(rule.selector))
       continue
     }
-    if (layout || layouts.size < 2) continue
+    if (layout || section || layouts.size < 2) continue
     const own = new Set(reached.map((page) => page.layout))
     if (own.size === 1 && needs.every((need) => need.classes.length + need.ids.length > 0)) {
       const name = [...own][0]
@@ -174,75 +177,42 @@ export function reachFindings(rel: string, css: string, pages: GeneratedPage[], 
     }
   }
   const findings: string[] = []
-  for (const selector of unmatched) findings.push(`${selector} matches nothing on any ${layout ? `page of the layout ${layout}` : 'generated page'}. Remove the rule, or check the class name against the template.`)
+  for (const selector of unmatched) findings.push(`${selector} matches nothing on any ${layout ? `page of the layout ${layout}` : section ? `page that shows the section ${section}` : 'generated page'}. Remove the rule, or check the class name against the template.`)
   for (const [name, selectors] of oneLayout) {
     for (const selector of selectors) findings.push(`${selector} only reaches pages of the layout ${name}. It belongs in layouts/${name}/style.css: move it there with edit_layout and remove it here.`)
   }
   return findings
 }
 
-const SCRIPT = /<script\b(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script>/gi
-const MIN_SCRIPT = 80
-
-export function inlineScripts(template: string): string[] {
-  const clean = template.replace(/\{#[\s\S]*?#\}/g, '')
-  return [...clean.matchAll(SCRIPT)].map((match) => match[1].replace(/\s+/g, ' ').trim()).filter((text) => text.length >= MIN_SCRIPT)
-}
-
-function sameScript(a: string, b: string): boolean {
-  if (a === b) return true
-  const [short, long] = a.length <= b.length ? [a, b] : [b, a]
-  return short.length >= 200 && long.includes(short)
-}
-
-/** Advice on a template: scripts whose text another template already holds. Part 5 turns this into a refusal once behaviors exist. */
-export function scriptFindings(rel: string, template: string, others: { rel: string; text: string }[]): string[] {
-  const findings: string[] = []
-  for (const script of inlineScripts(template)) {
-    const holders = others.filter((other) => other.rel !== rel && inlineScripts(other.text).some((text) => sameScript(text, script))).map((other) => `design/${other.rel}`)
-    if (holders.length === 0) continue
-    const start = script.slice(0, 50)
-    findings.push(
-      `The script that starts “${start}…” is also in ${holders.slice(0, 3).join(', ')}${holders.length > 3 ? ` and ${holders.length - 3} more` : ''}. Keep one copy: put it in shell.njk, where every page has it, and let it look for the elements it needs.`,
-    )
-  }
-  return findings
-}
-
-/** Every template of the design, with its path relative to design/. */
+/** Every template of the design (the shell, then each layout's and each section's), with its path relative to design/. */
 export function designTemplates(designDir: string): { rel: string; text: string }[] {
   const list: { rel: string; text: string }[] = []
   const shell = path.join(designDir, 'shell.njk')
   if (fs.existsSync(shell)) list.push({ rel: 'shell.njk', text: fs.readFileSync(shell, 'utf8') })
-  const layouts = path.join(designDir, 'layouts')
-  if (fs.existsSync(layouts)) {
-    for (const name of fs.readdirSync(layouts).sort()) {
-      const file = path.join(layouts, name, 'template.njk')
-      if (fs.existsSync(file))
-        list.push({
-          rel: `layouts/${name}/template.njk`,
-          text: fs.readFileSync(file, 'utf8'),
-        })
+  for (const kind of ['layouts', 'sections']) {
+    const dir = path.join(designDir, kind)
+    if (!fs.existsSync(dir)) continue
+    for (const name of fs.readdirSync(dir).sort()) {
+      const file = path.join(dir, name, 'template.njk')
+      if (fs.existsSync(file)) list.push({ rel: `${kind}/${name}/template.njk`, text: fs.readFileSync(file, 'utf8') })
     }
   }
   return list
 }
 
-const isTemplate = (rel: string) => rel === 'shell.njk' || /^layouts\/[^/]+\/template\.njk$/.test(rel)
-
 /**
- * Advice after a design write, once the site is built again: what the new text adds of rules that reach
- * nothing or one layout, and of copied scripts. Told once: what the old text had already is left out.
+ * Advice after a design write, once the site is built again: what a stylesheet's new text adds of rules that reach
+ * nothing or one layout. Told once: what the old text had already is left out. A copied script is not advice here:
+ * the guard refuses it (copiedScriptRefusal in shared-parts.ts).
  */
 export function reachAdvice(root: string, changes: { rel: string; before: string; after: string }[]): string {
-  const relevant = changes.map((change) => ({ ...change, rel: change.rel.replaceAll('\\', '/') })).filter((change) => change.before !== change.after)
-  if (relevant.length === 0) return ''
-  const styles = relevant.filter((change) => !isTemplate(change.rel))
-  const pages = styles.length > 0 ? generatedPages(root) : []
+  const styles = changes.map((change) => ({ ...change, rel: change.rel.replaceAll('\\', '/') })).filter((change) => change.before !== change.after && change.rel.endsWith('.css'))
+  if (styles.length === 0) return ''
+  const pages = generatedPages(root)
   const templates = designTemplates(path.join(root, 'design'))
   const lines: string[] = []
-  for (const change of relevant) {
-    const told = (text: string) => (isTemplate(change.rel) ? scriptFindings(change.rel, text, templates) : reachFindings(change.rel, text, pages, templates))
+  for (const change of styles) {
+    const told = (text: string) => reachFindings(change.rel, text, pages, templates)
     const known = new Set(told(change.before))
     for (const finding of told(change.after)) if (!known.has(finding)) lines.push(`- design/${change.rel}: ${finding}`)
   }

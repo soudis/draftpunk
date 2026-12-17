@@ -379,7 +379,7 @@ const lines = (entries: { line: number }[]) => {
 
 const isStylesheet = (rel: string) => {
   const normalized = rel.replaceAll('\\', '/')
-  return normalized === 'styles.css' || /^layouts\/[^/]+\/style\.css$/.test(normalized)
+  return normalized === 'styles.css' || /^(?:layouts|sections)\/[^/]+\/style\.css$/.test(normalized)
 }
 
 type ImportantUse = { rule: CssRule; property: string }
@@ -422,7 +422,7 @@ function customProperties(entries: CssEntry[]): CustomUse[] {
 export function cssStructureRefusal(rel: string, before: string, after: string): string | null {
   if (!isStylesheet(rel)) return null
   const file = `design/${rel.replaceAll('\\', '/')}`
-  const tool = file === 'design/styles.css' ? 'edit_design' : 'edit_layout'
+  const tool = file === 'design/styles.css' ? 'edit_design' : file.startsWith('design/sections/') ? 'edit_section' : 'edit_layout'
   const old = parseCss(before)
   const next = parseCss(after)
   const problems: string[] = []
