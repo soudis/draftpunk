@@ -3,13 +3,14 @@
 import { useChat } from '@ai-sdk/react'
 import { DefaultChatTransport, type UIMessage } from 'ai'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { activityState, savedChange, toolKind, unchangedNote } from '@/lib/activity'
+import { activityState, savedChange, toolKind, toolPartName, unchangedNote } from '@/lib/activity'
 import { toPreviewPath } from '@/lib/site-route'
 import { phraseChange } from '@/lib/correct-phrase'
 import { presentChatError } from '@/lib/api-error'
 import type { Block, Inline } from '@/lib/chat-markdown'
 import { parseChatMarkdown } from '@/lib/chat-markdown'
-import { chatPieces, madePictures, type ToolEntry } from '@/lib/chat-pieces'
+import { chatPieces, madePictures, UNSEEN_TOOLS, type ToolEntry } from '@/lib/chat-pieces'
+import { stepLabel } from '@/lib/step-label'
 import { atBottom, chatLineCount, followToEnd } from '@/lib/chat-scroll'
 import type { EditorMode } from '@/lib/mode'
 import { uiText, type EditorLanguage } from '@/lib/ui-text'
@@ -118,6 +119,8 @@ export function ChatPanel({
   const [correctError, setCorrectError] = useState('')
   const correctingRef = useRef(false)
   const reloadPreviewRef = useRef<() => void>(() => {})
+  const keptScrollRef = useRef<number | null>(null)
+  const pointingActiveRef = useRef(false)
   const syncCorrectionRef = useRef<() => void>(() => {})
   correctingRef.current = correcting
   const pointing = usePointing(previewRef, {
@@ -126,6 +129,7 @@ export function ChatPanel({
       if (window.matchMedia('(max-width: 800px)').matches) setTab('chat')
     },
   })
+  pointingActiveRef.current = pointing.active
 
   useEffect(() => {
     const stored = Number(localStorage.getItem('schlor-chat-width'))
@@ -333,12 +337,28 @@ export function ChatPanel({
     const url = new URL(path, window.location.origin)
     url.pathname = toPreviewPath(url.pathname)
     url.searchParams.set('v', String(Date.now()))
+    // The page reloads where the person was looking, so a change made while they watch does not throw them to the top.
+    try {
+      const shown = previewRef.current?.contentWindow
+      keptScrollRef.current = shown && shown.location.pathname === url.pathname ? shown.scrollY : null
+    } catch {
+      keptScrollRef.current = null
+    }
     setPreviewSrc(`${url.pathname}${url.search}${url.hash}`)
     refreshChanges()
     refreshPages()
     if (tab === 'chat') setPreviewNews(true)
   }
   reloadPreviewRef.current = reloadPreview
+
+  /** A change saved while a reply still works: shown at once, unless the person is editing or pointing in the preview. */
+  function previewChangedLive() {
+    if (correctingRef.current || pointingActiveRef.current) {
+      setPreviewNews(true)
+      return
+    }
+    reloadPreview()
+  }
 
   function syncCorrection() {
     const doc = previewRef.current?.contentDocument
@@ -631,6 +651,7 @@ export function ChatPanel({
                 })
             }}
             onSaved={reloadPreview}
+            onSavedLive={previewChangedLive}
             language={language}
             fillDraftRef={fillDraftRef}
             setupStart={setupActive}
@@ -734,6 +755,9 @@ export function ChatPanel({
             ref={previewRef}
             src={previewSrc}
             onLoad={() => {
+              const kept = keptScrollRef.current
+              keptScrollRef.current = null
+              if (kept) previewRef.current?.contentWindow?.scrollTo({ top: kept, behavior: 'instant' })
               syncCorrectionRef.current()
               pointing.sync()
               noteShownPath()
@@ -887,6 +911,7 @@ function ChatConversation({
   onBusy,
   onFinished,
   onSaved,
+  onSavedLive,
   language,
   fillDraftRef,
   setupStart,
@@ -910,6 +935,8 @@ function ChatConversation({
   onBusy: (busy: boolean) => void
   onFinished: () => void
   onSaved: () => void
+  /** A change was saved while the reply still works. */
+  onSavedLive: () => void
   language: EditorLanguage
   fillDraftRef: { current: (text: string) => void }
   setupStart: boolean
@@ -942,16 +969,82 @@ function ChatConversation({
       }),
     [],
   )
+  const onSavedLiveRef = useRef(onSavedLive)
+  onSavedLiveRef.current = onSavedLive
+  // The saved changes of the running reply the preview already shows.
+  const shownSavesRef = useRef(0)
   const { messages, sendMessage, status, error } = useChat({
     id: sessionId,
     messages: initialMessages,
     transport,
     onFinish: ({ message, isAbort, isError }) => {
-      if (!isAbort && !isError && message.parts.some((part) => savedChange(part))) onSavedRef.current()
+      const saves = message.parts.filter((part) => savedChange(part)).length
+      if (!isAbort && !isError && saves > 0) onSavedRef.current()
+      shownSavesRef.current = 0
     },
   })
   const busy = status === 'submitted' || status === 'streaming'
   const activity = activityState(messages, status)
+  const running = busy ? runningStep(messages, language) : null
+
+  // Each change the reply saves shows in the preview at once: the site is built again after every change.
+  const lastReply = busy && messages.at(-1)?.role === 'assistant' ? messages.at(-1) : undefined
+  const liveSaves = lastReply ? lastReply.parts.filter((part) => savedChange(part)).length : 0
+  useEffect(() => {
+    if (!busy || liveSaves <= shownSavesRef.current) return
+    shownSavesRef.current = liveSaves
+    onSavedLiveRef.current()
+  }, [busy, liveSaves])
+
+  // How long the reply has worked, so a long one is seen to go on.
+  const [startedAt, setStartedAt] = useState<number | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!busy) {
+      setStartedAt(null)
+      return
+    }
+    const start = Date.now()
+    setStartedAt(start)
+    setNow(start)
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [busy])
+  const elapsed = startedAt === null ? '' : clock(now - startedAt)
+
+  // The tab says the reply works, and that it is done, so the person can work in another tab meanwhile.
+  useEffect(() => {
+    if (!busy) return
+    const title = document.title.replace(/^(?:⋯ [^–]+|✓ [^–]+) – /, '')
+    document.title = `⋯ ${uiText(language, 'title.working')} – ${title}`
+    return () => {
+      document.title = `${uiText(language, 'title.done')} – ${title}`
+      const back = () => {
+        if (document.visibilityState !== 'visible') return
+        window.setTimeout(() => {
+          if (document.title.startsWith(uiText(language, 'title.done'))) document.title = title
+        }, 4000)
+        document.removeEventListener('visibilitychange', back)
+      }
+      document.addEventListener('visibilitychange', back)
+      back()
+    }
+  }, [busy, language])
+
+  // Stopping ends the reply after the step it is on; what it saved stays, to keep or to undo.
+  const [stopping, setStopping] = useState(false)
+  useEffect(() => {
+    if (!busy) setStopping(false)
+  }, [busy])
+  function stopReply() {
+    setStopping(true)
+    void fetch('/api/chat/stop', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId }) }).then((response) => {
+      if (!response.ok) setStopping(false)
+    }, () => setStopping(false))
+  }
+
+  // A message written while the reply works waits, and is sent when it is done.
+  const [queued, setQueued] = useState<{ text: string; points: PointData[] } | null>(null)
   const apiError = error ? presentChatError(error.message) : null
   const messagesRef = useRef<HTMLDivElement>(null)
   const draftRef = useRef<HTMLTextAreaElement>(null)
@@ -965,11 +1058,19 @@ function ChatConversation({
     field.style.height = `${Math.min(field.scrollHeight, 240)}px`
   }
 
+  function send(value: string, pointed: PointData[]) {
+    // Pointed elements go with the words, each as its own part; the chat route turns them into text for the model.
+    const sent = pointed.length > 0 ? sendMessage({ parts: [{ type: 'text', text: value }, ...pointed.map((point) => ({ type: POINT_PART, data: point }) as const)] }) : sendMessage({ text: value })
+    void sent.then(() => {
+      onFinished()
+    })
+  }
+
   function submitDraft() {
     if (pictureLock.current) return
     const field = draftRef.current
     const value = field?.value.trim() ?? ''
-    if (!value || busy || cleanupRunning) return
+    if (!value || cleanupRunning) return
     if (!modelReady) {
       onNeedToken()
       return
@@ -978,13 +1079,41 @@ function ChatConversation({
       field.value = ''
       growDraft()
     }
-    // Pointed elements go with the words, each as its own part; the chat route turns them into text for the model.
-    const sent = points.length > 0 ? sendMessage({ parts: [{ type: 'text', text: value }, ...points.map((point) => ({ type: POINT_PART, data: point }) as const)] }) : sendMessage({ text: value })
-    if (points.length > 0) onPointsSent()
-    void sent.then(() => {
-      onFinished()
-    })
+    const pointed = points
+    if (pointed.length > 0) onPointsSent()
+    if (busy) {
+      setQueued((waiting) => (waiting ? { text: `${waiting.text}\n\n${value}`, points: [...waiting.points, ...pointed] } : { text: value, points: pointed }))
+      return
+    }
+    send(value, pointed)
   }
+
+  function unqueue() {
+    if (!queued) return
+    const field = draftRef.current
+    if (field) {
+      field.value = field.value.trim() ? `${queued.text}\n\n${field.value}` : queued.text
+      growDraft()
+      field.focus()
+    }
+    setQueued(null)
+  }
+
+  // When the reply is done, the waiting message goes; after an error it goes back into the field instead.
+  const wasBusyRef = useRef(busy)
+  useEffect(() => {
+    const ended = wasBusyRef.current && !busy
+    wasBusyRef.current = busy
+    if (!ended || !queued) return
+    if (status === 'error' || cleanupRunning) {
+      unqueue()
+      return
+    }
+    const next = queued
+    setQueued(null)
+    send(next.text, next.points)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busy, status])
 
   useEffect(() => {
     onBusy(busy)
@@ -1027,7 +1156,7 @@ function ChatConversation({
       >
         {messages.map((message) => {
           const note = message.role === 'assistant' ? unchangedNote(message.parts, status) : null
-          const pieces = chatPieces(message.parts)
+          const pieces = chatPieces(message.parts, language)
           const work = {
             entries: pieces.flatMap((piece) => (piece.kind === 'tools' ? piece.entries : [])),
             lines: pieces.flatMap((piece) => (piece.kind === 'saves' ? piece.lines : [])),
@@ -1082,7 +1211,21 @@ function ChatConversation({
         {messages.length === 0 && !busy && !(setupStart && mode === 'setup') && (
           <TipsCard language={language} onExample={(text) => fillDraftRef.current(text)} />
         )}
-        {activity && <p className="working" role="status">{activityText(language, activity)}</p>}
+        {activity && (
+          <p className="working" role="status">
+            {running ?? activityText(language, activity)}
+            {elapsed && <span className="working-time"> · {elapsed}</span>}
+          </p>
+        )}
+        {queued && (
+          <div className="queued">
+            <span className="queued-label">{uiText(language, 'composer.queued')}</span>
+            <span className="queued-text">{queued.text}</span>
+            <button type="button" className="quiet-button small" onClick={unqueue}>
+              {uiText(language, 'composer.unqueue')}
+            </button>
+          </div>
+        )}
         {apiError && (
           <p className="api-error" role="alert">
             <strong>{apiError.type}</strong>
@@ -1118,13 +1261,36 @@ function ChatConversation({
               <PictureDesk draftRef={draftRef} onLock={(locked) => { pictureLock.current = locked }} />
             </div>
             <Dictation language={language} draftRef={draftRef} recheck={modelReady} />
-            <button type="submit" className="send" disabled={busy || cleanupRunning}>{busy ? uiText(language, 'composer.working') : uiText(language, 'composer.send')}</button>
+            {status === 'streaming' && (
+              <button type="button" className="quiet-button stop" title={uiText(language, 'composer.stopTitle')} disabled={stopping} onClick={stopReply}>
+                {uiText(language, stopping ? 'composer.stopping' : 'composer.stop')}
+              </button>
+            )}
+            <button type="submit" className="send" disabled={cleanupRunning}>{busy ? uiText(language, 'composer.sendNext') : uiText(language, 'composer.send')}</button>
           </div>
-          <p className="draft-hint">{uiText(language, cleanupRunning ? 'cleanup.chatWaits' : 'composer.hint')}</p>
+          <p className="draft-hint">{uiText(language, cleanupRunning ? 'cleanup.chatWaits' : busy ? 'composer.hintBusy' : 'composer.hint')}</p>
         </form>
       </div>
     </>
   )
+}
+
+/** Minutes and seconds, such as 1:42. */
+function clock(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000))
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}
+
+/** The step the running reply is on, in the person's words, or null while it thinks or writes. */
+function runningStep(messages: UIMessage[], language: EditorLanguage): string | null {
+  const reply = messages.at(-1)?.role === 'assistant' ? messages.at(-1) : undefined
+  const part = [...(reply?.parts ?? [])].reverse().find((candidate) => {
+    const name = toolPartName(candidate)
+    return Boolean(name) && !UNSEEN_TOOLS.has(name as string) && 'state' in candidate && candidate.state !== 'output-available' && candidate.state !== 'output-error'
+  })
+  const name = part ? toolPartName(part) : undefined
+  if (!part || !name) return null
+  return `${stepLabel(name, 'input' in part ? part.input : undefined, language)} …`
 }
 
 function activityText(language: EditorLanguage, activity: NonNullable<ReturnType<typeof activityState>>): string {

@@ -4,7 +4,7 @@ import { activityLabel, activityState, savedChange, toolKind, unchangedNote } fr
 
 test('a sent message says what the editor is doing', () => {
   assert.equal(activityLabel([], 'submitted'), 'Thinking…')
-  assert.equal(activityLabel([{ role: 'assistant', parts: [{ type: 'text' }] }], 'streaming'), 'Writing…')
+  assert.equal(activityLabel([{ role: 'assistant', parts: [{ type: 'text', state: 'streaming' }] }], 'streaming'), 'Writing…')
   assert.equal(
     activityLabel([{ role: 'assistant', parts: [{ type: 'tool-list_design', state: 'input-available' }] }], 'streaming'),
     'Using list design…',
@@ -37,4 +37,8 @@ test('a tool is a read, a change or a check', () => {
   assert.deepEqual(activityState([], 'submitted'), { kind: 'thinking' })
   assert.deepEqual(activityState([{ role: 'assistant', parts: [{ type: 'tool-read_page', state: 'input-available' }] }], 'streaming'), { kind: 'tool', tool: 'read_page' })
   assert.equal(activityState([], 'ready'), null)
+  // Words coming in are writing; a finished step with nothing new yet, or reasoning, is thinking.
+  assert.deepEqual(activityState([{ role: 'assistant', parts: [{ type: 'text', state: 'streaming' }] }], 'streaming'), { kind: 'writing' })
+  assert.deepEqual(activityState([{ role: 'assistant', parts: [{ type: 'tool-list_pages', state: 'output-available' }] }], 'streaming'), { kind: 'thinking' })
+  assert.deepEqual(activityState([{ role: 'assistant', parts: [{ type: 'reasoning', state: 'streaming' }] }], 'streaming'), { kind: 'thinking' })
 })

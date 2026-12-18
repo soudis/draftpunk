@@ -29,8 +29,8 @@ export type CleanupJob = {
   error?: string
 }
 
-/** replies: the chat turns writing the draft now, by when they started. */
-type State = { job: CleanupJob | null; controller: AbortController | null; replies: Map<symbol, number> }
+/** replies: the chat turns writing the draft now, by when they started. stops: the chats whose person asked their turn to stop. */
+type State = { job: CleanupJob | null; controller: AbortController | null; replies: Map<symbol, number>; stops: Set<string> }
 
 // Kept on globalThis: the cleanup's route, the chat and the other routes that write the draft are separate route
 // bundles of one server. This module stays small, so that those routes can ask without loading the cleanup.
@@ -38,8 +38,9 @@ const KEY = Symbol.for('draftpunk.cleanup')
 const store = globalThis as unknown as { [KEY]?: State }
 
 export function cleanupState(): State {
-  store[KEY] ??= { job: null, controller: null, replies: new Map() }
+  store[KEY] ??= { job: null, controller: null, replies: new Map(), stops: new Set() }
   store[KEY].replies ??= new Map()
+  store[KEY].stops ??= new Set()
   return store[KEY]
 }
 
@@ -60,6 +61,30 @@ export function replyRunning(): boolean {
   const replies = cleanupState().replies
   for (const [mark, since] of replies) if (Date.now() - since > REPLY_HOLD_MS) replies.delete(mark)
   return replies.size > 0
+}
+
+/** The person asks the running turn of a chat to stop: it ends after the step it is on, and what it saved stays. */
+export function askToStop(chat: string): void {
+  cleanupState().stops.add(chat)
+}
+
+/** Whether the person asked the turn of this chat to stop. */
+export function stopAsked(chat: string): boolean {
+  return cleanupState().stops.has(chat)
+}
+
+/** A turn of this chat starts or ends: an earlier ask to stop no longer counts. */
+export function clearStop(chat: string): void {
+  cleanupState().stops.delete(chat)
+}
+
+/**
+ * The answer of a route that must not run while a chat turn writes the draft (publishing, a second turn, going back
+ * in the history), or null when it may go on.
+ */
+export function replyRefusal(language: EditorLanguage = 'de'): Response | null {
+  if (!replyRunning()) return null
+  return Response.json({ error: uiText(language, 'reply.waits') }, { status: 409 })
 }
 
 /** While a cleanup runs, nothing else may change the draft: its change is written only onto the draft it started from. */

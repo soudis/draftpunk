@@ -2,6 +2,7 @@ import { publishChanges } from '@/lib/changes'
 import { publishSite } from '@/lib/publish'
 import { openSession, sessionFromRequest } from '@/lib/session'
 import { siteRoot } from '@/lib/site'
+import { replyRefusal, requestLanguage } from '@/lib/cleanup/state'
 
 export const runtime = 'nodejs'
 
@@ -20,6 +21,9 @@ export async function POST(request: Request) {
   const token = request.headers.get('cookie')?.match(/(?:^|;\s*)schlor_editor=([^;]+)/)?.[1]
   const session = await openSession(token ? decodeURIComponent(token) : undefined)
   if (!session) return Response.json({ error: 'Login required' }, { status: 401 })
+  // A turn that is still changing the draft would go online half done.
+  const busy = replyRefusal(requestLanguage(request))
+  if (busy) return busy
   try {
     const result = publishSite(siteRoot(), { name: session.name, email: session.email }, 'Publish the draft')
     return Response.json(result)

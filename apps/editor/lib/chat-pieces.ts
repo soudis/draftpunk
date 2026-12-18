@@ -1,5 +1,7 @@
 import { savedChange, toolPartName } from './activity'
 import { stripLeakedCalls } from './leaked-calls'
+import { stepLabel } from './step-label'
+import type { EditorLanguage } from './ui-text'
 
 /** One step of a reply. A failed step, with what went wrong, is shown only among the expanded steps, never in the conversation. */
 export type ToolEntry = { label: string; done: boolean; failed?: boolean; error?: string }
@@ -13,12 +15,13 @@ type Part = {
   type: string
   toolName?: string
   state?: string
+  input?: unknown
   output?: unknown
   errorText?: string
   text?: string
 }
 
-export function chatPieces(parts: Part[]): ChatPiece[] {
+export function chatPieces(parts: Part[], language: EditorLanguage = 'en'): ChatPiece[] {
   const pieces: ChatPiece[] = []
   let tools: ToolEntry[] = []
   let saves: string[] = []
@@ -47,7 +50,7 @@ export function chatPieces(parts: Part[]): ChatPiece[] {
     if (part.state === 'output-error') {
       flushSaves()
       const error = typeof part.errorText === 'string' ? part.errorText.split('\n')[0].trim().slice(0, 240) : ''
-      tools.push({ label: toolLabel(name), done: true, failed: true, ...(error ? { error } : {}) })
+      tools.push({ label: stepLabel(name, part.input, language), done: true, failed: true, ...(error ? { error } : {}) })
       continue
     }
     const change = savedChange(part)
@@ -57,7 +60,7 @@ export function chatPieces(parts: Part[]): ChatPiece[] {
       continue
     }
     flushSaves()
-    tools.push({ label: toolLabel(name), done: part.state === 'output-available' })
+    tools.push({ label: stepLabel(name, part.input, language), done: part.state === 'output-available' })
   }
   flushTools()
   flushSaves()
@@ -66,11 +69,6 @@ export function chatPieces(parts: Part[]): ChatPiece[] {
 
 /** Tools the person does not see: what they record is for the people who build draftpunk. */
 export const UNSEEN_TOOLS = new Set(['report_limitation'])
-
-function toolLabel(name: string): string {
-  const words = name.replaceAll('_', ' ')
-  return words.charAt(0).toUpperCase() + words.slice(1)
-}
 
 /** The tools whose result is a new picture in the media library. */
 const PICTURE_MAKERS = new Set(['edit_picture', 'svg_extract', 'svg_edit', 'write_svg', 'trace_picture', 'render_graphic', 'generate_image'])

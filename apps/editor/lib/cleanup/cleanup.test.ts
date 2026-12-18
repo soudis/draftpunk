@@ -15,7 +15,7 @@ import { addTakes, CleanupStopped, judge, prove, renderBuild, sitePages, tally, 
 import { changedFiles, copySite, describe, hoverTargets, keepWhatHolds, runCleanup, type CleanupProposal } from './run'
 import { canMatch, markupSources } from './dead-selectors'
 import { cancelCleanup, cleanupJob, estimateMinutes, follow, forgetCleanup, publicJob, resetCleanupForTests, startCleanup, timeLeft, type CleanupJob } from './job'
-import { cleanupRefusal, cleanupRunning, replyRunning, replyStarted } from './state'
+import { askToStop, clearStop, cleanupRefusal, cleanupRunning, replyRefusal, replyRunning, replyStarted, stopAsked } from './state'
 import { sealSession } from '../session'
 import { uiText } from '../ui-text'
 import { duration, lineText, noteText } from '../../app/edit/cleanup'
@@ -529,4 +529,21 @@ test('what the dialog shows is plain German: where a page changed, what was left
   assert.equal(duration('de', 20), 'unter 1 min')
   assert.equal(uiText('de', 'cleanup.took', { time: duration('de', 17 * 60 + 10) }), 'Hat 17 min gedauert.')
   assert.equal(uiText('de', 'cleanup.bar.running', { time: duration('de', 12 * 60) }), 'Aufräumen läuft · 12 min')
+})
+
+test('while a turn writes the draft, publishing, a second turn and going back in the history wait; a stop is asked per chat', async () => {
+  resetCleanupForTests()
+  assert.equal(replyRefusal('de'), null)
+  const ended = replyStarted()
+  const refused = replyRefusal('de')
+  assert.equal(refused?.status, 409)
+  assert.match(((await refused!.json()) as { error: string }).error, /^Der Assistent ändert die Website gerade/)
+  ended()
+  assert.equal(replyRefusal('en'), null)
+  assert.equal(stopAsked('chat-a'), false)
+  askToStop('chat-a')
+  assert.equal(stopAsked('chat-a'), true)
+  assert.equal(stopAsked('chat-b'), false)
+  clearStop('chat-a')
+  assert.equal(stopAsked('chat-a'), false)
 })

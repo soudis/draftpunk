@@ -89,7 +89,9 @@ export function activityState(
       part.state !== 'output-error',
   )
   if (tool) return { kind: 'tool', tool: tool.type.replace(/^tool-/, '') }
-  return status === 'submitted' ? { kind: 'thinking' } : { kind: 'writing' }
+  // It writes while words of its reply come in; between steps, or while it reasons, it thinks.
+  const last = messages.at(-1)?.role === 'assistant' ? messages.at(-1)?.parts.at(-1) : undefined
+  return status === 'streaming' && last?.type === 'text' && last.state === 'streaming' ? { kind: 'writing' } : { kind: 'thinking' }
 }
 
 export function activityLabel(

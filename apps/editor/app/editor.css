@@ -827,3 +827,23 @@ textarea {
 .dictation-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); animation: pulse 1s ease-in-out infinite; }
 .dictation-sending, .dictation-note { color: var(--muted); }
 .dictation-note.bad { color: var(--danger); }
+
+/* While a reply works: how long it has worked, the message that waits for it, and the stop. */
+.working-time { font-variant-numeric: tabular-nums; }
+.queued {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.queued-label { color: var(--muted); }
+.queued-text { flex: 1 1 12rem; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.queued .quiet-button { margin-left: auto; padding: 2px 8px; font-size: 12px; }
+.draft-actions .stop { margin-left: auto; height: 36px; border: 1px solid var(--line); color: var(--ink); }
+.draft-actions .stop:disabled { opacity: 0.6; cursor: progress; }
+.draft-actions .stop + .send { margin-left: 0; }

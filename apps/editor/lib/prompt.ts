@@ -67,7 +67,8 @@ design/brief.md is a few lines, in words, on the mood and the shared look of the
 - A small change is told in at most three sentences. A question, an analysis or a larger request gets as much as it needs, still in plain words unless asked technically.
 - Add no side notes the person did not ask for, such as an old contrast warning, unless it matters to their request.
 - When something did not work, say what the person will still see wrong, without measurements, and what they can do. Never defend or explain the tools.
-- The first sentence, the line in the history, is plain too.`
+- The first sentence, the line in the history, is plain too.
+- When you are going to change the site, first write one short sentence of what you are about to do, in plain words, such as "Ich setze einen Teaser unter die Einleitung, der zur Seite Wohnen führt.", then start. The person reads it while you work. It is not the reply: the reply after the work still begins with the sentence that names the change. Not for a question you answer without changing anything.`
 
 const SETUP_RULES = `You are in setup: the first conversation that decides a new site's languages, layouts, labels, event fields, look, and first content. Besides the content and design tools you may use propose_setup and accept_setup.
 

@@ -2,9 +2,18 @@ import { commitAll } from '@/lib/git'
 import { discardPicture, listPictures, storePicture, updatePicture } from '@/lib/pictures'
 import { sessionFromRequest } from '@/lib/session'
 import { siteRoot } from '@/lib/site'
-import { cleanupRefusal, requestLanguage } from '@/lib/cleanup/state'
+import { cleanupRefusal, replyRunning, requestLanguage } from '@/lib/cleanup/state'
 
 export const runtime = 'nodejs'
+
+/**
+ * A picture change is its own change of the draft, unless a chat turn is writing the draft: a commit of everything
+ * would take the turn's half-done work with it. The picture then goes into the turn's change.
+ */
+function commitPicture(message: string, author: { name: string; email: string }) {
+  if (replyRunning()) return
+  commitAll(siteRoot(), message, author, 'picture')
+}
 
 export async function GET(request: Request) {
   const session = await sessionFromRequest(request)
@@ -25,7 +34,7 @@ export async function POST(request: Request) {
       bytes: new Uint8Array(await file.arrayBuffer()),
       filename: file.name || 'picture',
     })
-    commitAll(siteRoot(), `Save picture ${saved.file}`, { name: session.name, email: session.email }, 'picture')
+    commitPicture(`Save picture ${saved.file}`, { name: session.name, email: session.email })
     return Response.json(saved, { status: 201 })
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : 'Could not save that picture.' }, { status: 400 })
@@ -45,7 +54,7 @@ export async function PATCH(request: Request) {
       description: body.description ?? '',
       tags: body.tags ?? [],
     })
-    commitAll(siteRoot(), `Update picture ${saved.file}`, { name: session.name, email: session.email }, 'picture')
+    commitPicture(`Update picture ${saved.file}`, { name: session.name, email: session.email })
     return Response.json(saved)
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Could not update that picture.'
@@ -62,7 +71,7 @@ export async function DELETE(request: Request) {
   if (!body.file) return Response.json({ error: 'Unknown picture.' }, { status: 404 })
   try {
     discardPicture(siteRoot(), body.file)
-    commitAll(siteRoot(), `Discard picture ${body.file}`, { name: session.name, email: session.email }, 'picture')
+    commitPicture(`Discard picture ${body.file}`, { name: session.name, email: session.email })
     return Response.json({ ok: true })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Could not discard that picture.'

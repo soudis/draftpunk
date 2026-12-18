@@ -2,7 +2,7 @@ import { generate } from '@schlor/generator'
 import { commitDetail, fileDiff, listHistory, restoreDraft, restoreFile, restorePreview, undoChange, type HistoryResult } from '@/lib/history-log'
 import { sessionFromRequest } from '@/lib/session'
 import { siteRoot } from '@/lib/site'
-import { cleanupRefusal, requestLanguage } from '@/lib/cleanup/state'
+import { cleanupRefusal, replyRefusal, requestLanguage } from '@/lib/cleanup/state'
 
 export const runtime = 'nodejs'
 
@@ -31,7 +31,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const session = await sessionFromRequest(request)
   if (!session) return Response.json({ error: 'Login required' }, { status: 401 })
-  const waits = cleanupRefusal(requestLanguage(request))
+  const waits = cleanupRefusal(requestLanguage(request)) ?? replyRefusal(requestLanguage(request))
   if (waits) return waits
   let body: { action?: unknown; revision?: unknown; file?: unknown }
   try {

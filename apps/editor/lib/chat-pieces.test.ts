@@ -11,7 +11,7 @@ test('repeated tool uses and file updates collapse into groups', () => {
     { type: 'text', text: 'The header is now white.' },
   ])
   assert.deepEqual(pieces, [
-    { kind: 'tools', entries: [{ label: 'Read design', done: true }, { label: 'Read website', done: true }] },
+    { kind: 'tools', entries: [{ label: 'Reads the design', done: true }, { label: 'Reads a website', done: true }] },
     {
       kind: 'saves',
       lines: ['Updated design/styles.css. Every page was regenerated.', 'Updated design/shell.njk. Every page was regenerated.'],
@@ -57,9 +57,9 @@ test('a failed tool call is one of the steps, marked failed with what went wrong
     { type: 'tool-preview_page', state: 'input-available' },
   ])
   assert.deepEqual(pieces, [
-    { kind: 'tools', entries: [{ label: 'Read design', done: true }, { label: 'Edit design', done: true, failed: true, error: 'edit_design: the text to replace is not in design/styles.css.' }] },
+    { kind: 'tools', entries: [{ label: 'Reads the design', done: true }, { label: 'Changes the design', done: true, failed: true, error: 'edit_design: the text to replace is not in design/styles.css.' }] },
     { kind: 'saves', lines: ['Updated design/styles.css.'] },
-    { kind: 'tools', entries: [{ label: 'Preview page', done: false }] },
+    { kind: 'tools', entries: [{ label: 'Looks at a page (desktop)', done: false }] },
   ])
   assert.equal(pieces.some((piece) => piece.kind === 'text' || piece.kind === 'saves' && piece.lines.some((line) => line.includes('not in design/styles.css'))), false)
 })
