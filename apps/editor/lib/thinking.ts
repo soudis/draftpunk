@@ -1,10 +1,11 @@
 import { normalizeModelBase } from './model-catalog'
 
 /**
- * on: the model thinks as its provider sets it, for every chat turn (ADR 0026). lowest: as little as the provider
- * allows, for small helper calls such as naming a chat or describing a picture.
+ * on: the model thinks as its provider sets it, for every chat turn (ADR 0026). low: the model thinks, with the
+ * provider's low effort (for measuring whether a turn is as good with less thinking). lowest: as little as the
+ * provider allows, for small helper calls such as naming a chat or describing a picture.
  */
-export type Thinking = 'on' | 'lowest'
+export type Thinking = 'on' | 'low' | 'lowest'
 
 const DEEPSEEK = 'https://api.deepseek.com'
 const ZAI = 'https://api.z.ai/api/paas/v4'
@@ -16,9 +17,16 @@ const GOOGLE = 'https://generativelanguage.googleapis.com/v1beta/openai'
  * cannot switch thinking off, so they get the lowest effort. Unknown providers get nothing.
  */
 export function thinkingParams(baseURL: string, model: string, thinking: Thinking): Record<string, unknown> {
-  if (thinking !== 'lowest') return {}
+  if (thinking === 'on') return {}
   const base = normalizeModelBase(baseURL)
   const name = model.trim().toLowerCase()
+  if (thinking === 'low') {
+    // DeepSeek thinks at high effort unless told otherwise, and offers low (thinking stays on).
+    if (base === normalizeModelBase(DEEPSEEK)) return { reasoning_effort: 'low' }
+    if (base === normalizeModelBase(OPENAI) && /^gpt-(5|6)/.test(name)) return { reasoning_effort: 'low' }
+    if (base === normalizeModelBase(GOOGLE) && /^gemini-/.test(name)) return { reasoning_effort: 'low' }
+    return {}
+  }
   if (base === normalizeModelBase(DEEPSEEK) || base === normalizeModelBase(ZAI)) return { thinking: { type: 'disabled' } }
   if (base === normalizeModelBase(OPENAI) && /^gpt-(5|6)/.test(name)) return { reasoning_effort: 'minimal' }
   if (base === normalizeModelBase(GOOGLE) && /^gemini-/.test(name)) return { reasoning_effort: 'low' }
@@ -45,7 +53,7 @@ type ChatBody = {
 export function shapeRequestBody<T extends ChatBody>(body: T, context: { baseURL: string; model: string; thinking: Thinking }): T {
   const extra = thinkingParams(context.baseURL, context.model, context.thinking)
   const shaped: ChatBody = { ...body, ...extra }
-  if (context.thinking === 'on' && needsReasoningPassBack(context.baseURL) && Array.isArray(shaped.tools) && shaped.tools.length > 0 && shaped.messages) {
+  if (context.thinking !== 'lowest' && needsReasoningPassBack(context.baseURL) && Array.isArray(shaped.tools) && shaped.tools.length > 0 && shaped.messages) {
     shaped.messages = shaped.messages.map((message) =>
       message.role === 'assistant' && typeof message.reasoning_content !== 'string' ? { ...message, reasoning_content: '' } : message,
     )

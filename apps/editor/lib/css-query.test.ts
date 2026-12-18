@@ -94,3 +94,11 @@ test('a search in a file that is not a stylesheet gives the lines with their num
   assert.equal(result, 'design/shell.njk: 1 line holds "assets.logo".\n   2: <header>\n   3:   <a href="/">{{ assets.logo }}</a>\n   4: </header>')
   assert.match(searchLines('shell.njk', shell, 'nope', 24_000), /has no line with "nope"/)
 })
+
+test('a class the stylesheet does not hold is named as perhaps a Tailwind class', () => {
+  const css = '.card { color: red; }\n'
+  assert.match(queryCss('styles.css', css, { search: '.text-ink' }, 24_000), /text-ink may be a Tailwind class/)
+  assert.match(queryCss('styles.css', css, { selector: 'bg-surface' }, 24_000), /bg-surface may be a Tailwind class/)
+  assert.doesNotMatch(queryCss('styles.css', css, { selector: '.nothing' }, 24_000), /Tailwind/)
+  assert.doesNotMatch(queryCss('styles.css', css, { search: 'border-radius: 4px' }, 24_000), /Tailwind/)
+})

@@ -66,10 +66,12 @@ export async function checkMenu(page: Page): Promise<string[]> {
   const findings: string[] = []
   for (const group of groups) {
     const selector = `[data-menu-trigger="${group.id}"]`
-    const shown = async () => {
-      await page.waitForTimeout(300)
-      return Boolean(await page.evaluate(SHOWN(group.id)).catch(() => false))
-    }
+    // The links are given up to 300 ms to show, and counted as shown as soon as they are.
+    const shown = () =>
+      page
+        .waitForFunction(SHOWN(group.id), undefined, { timeout: 300, polling: 'raf' })
+        .then(() => true)
+        .catch(() => false)
     await page.hover(selector, { timeout: 2_000 }).catch(() => undefined)
     if (await shown()) {
       await page.mouse.move(0, 0)

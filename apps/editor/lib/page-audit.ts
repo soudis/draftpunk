@@ -174,6 +174,18 @@ export type AuditOptions = {
   state?: PageState
   /** Also take the picture at rest the before and after comparison uses, first, while the page is untouched. */
   restPicture?: boolean
+  /** Check that the menu's sub-links open, at desktop width. Default true; a picture alone leaves it to check_page and the check after a change. */
+  menu?: boolean
+}
+
+/** The menu check on a page of its own, so it runs while the first page is scrolled through. */
+async function menuOnItsOwn(root: string, urlPath: string, viewport: ViewportName, reducedMotion?: boolean): Promise<string[]> {
+  const preview = await openPreview(root, urlPath, viewport, { reducedMotion })
+  try {
+    return await checkMenu(preview.page)
+  } finally {
+    await preview.close()
+  }
 }
 
 /** The scroll range looked at when a design change is checked: the first screens, where headers and logos hand over. */
@@ -182,6 +194,9 @@ export const DEFAULT_WATCH = { from: 0, to: 900, most: 9 }
 export async function auditPage(root: string, urlPath: string, viewport: ViewportName, options: AuditOptions = {}): Promise<PageAudit> {
   const size = VIEWPORTS[viewport]
   const state = options.state ?? {}
+  const menu = options.menu !== false && viewport === 'desktop' && !state.open && !state.hover && !state.focus
+  // With a scroll to watch, the menu is checked on a second page at the same time: hovering it would disturb the watch.
+  const menuApart = menu && options.watch ? menuOnItsOwn(root, urlPath, viewport, state.reducedMotion).catch(() => [] as string[]) : null
   const preview = await openPreview(root, urlPath, viewport, { reducedMotion: state.reducedMotion })
   try {
     const { page, errors, missing } = preview
@@ -195,9 +210,10 @@ export async function auditPage(root: string, urlPath: string, viewport: Viewpor
     const expectation = options.expectations?.find((item) => item.url === urlPath)
     const findings = describeAudit(audit, { errors, missing, hidden: hiddenWords(expectation, audit.text) })
     // A menu is reached with a pointer on a wide screen; on a phone it sits behind a button.
-    if (viewport === 'desktop' && !state.open && !state.hover && !state.focus) findings.push(...(await checkMenu(page)))
+    if (menu && !menuApart) findings.push(...(await checkMenu(page)))
     if (options.watch) {
-      const watched = await watchScroll(page, watchPositions(options.watch.from, options.watch.to, options.watch.most), state.hover ?? state.focus)
+      const watched = await watchScroll(page, watchPositions(options.watch.from, options.watch.to, options.watch.most), state.hover ?? state.focus, `${root}|${urlPath}|${viewport}`)
+      if (menuApart) findings.push(...(await menuApart))
       findings.push(...watched.findings.map((finding) => `While scrolling: ${finding}`))
     }
     if (state.hover || state.focus) {

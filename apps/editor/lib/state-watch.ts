@@ -198,7 +198,13 @@ export function watchPositions(from: number, to: number, most = 25): number[] {
 }
 
 /** Scroll an open page through the positions and say what happens to the parts that stay on screen or move with the scroll. */
-export async function watchScroll(page: Page, positions: number[], extra?: string): Promise<ScrollWatch> {
+// The jumps found the last time a page was watched, with the frames they were found between. The search for a jump
+// scrolls back and forth many times; when the frames are the same as last time, its answer is the same too.
+const lastJumps = new Map<string, { frames: string; jumps: string[] }>()
+const MAX_REMEMBERED = 64
+
+/** Watch a page while it is scrolled through the positions. key names the page, so a search for jumps is not repeated when nothing in the frames changed. */
+export async function watchScroll(page: Page, positions: number[], extra?: string, key?: string): Promise<ScrollWatch> {
   const height = Number(await page.evaluate('document.documentElement.scrollHeight - window.innerHeight'))
   const reachable = [...new Set(positions.map((y) => Math.max(0, Math.min(y, Math.max(0, height)))))]
   const frames: WatchFrame[] = []
@@ -211,7 +217,15 @@ export async function watchScroll(page: Page, positions: number[], extra?: strin
   if (!raw || frames.length < 2) return { findings: [], positions: reachable }
   const watched = { labels: raw.labels, kinds: raw.kinds }
   const findings = describeFrames(watched, frames, await containment(page), raw.vw * raw.vh)
-  findings.push(...(await findJumps(page, watched, frames)))
+  const seen = JSON.stringify([watched, frames])
+  const remembered = key ? lastJumps.get(key) : undefined
+  const jumps = remembered && remembered.frames === seen ? remembered.jumps : await findJumps(page, watched, frames)
+  if (key) {
+    lastJumps.delete(key)
+    lastJumps.set(key, { frames: seen, jumps })
+    if (lastJumps.size > MAX_REMEMBERED) lastJumps.delete(lastJumps.keys().next().value as string)
+  }
+  findings.push(...jumps)
   await scrollTo(page, 0)
   return { findings: findings.slice(0, 8), positions: reachable }
 }

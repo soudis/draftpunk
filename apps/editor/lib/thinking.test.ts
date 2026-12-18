@@ -106,3 +106,15 @@ test('with DeepSeek the chain of thought of a tool step goes back with the next 
   const earlier = second.find((message) => message.role === 'assistant' && !message.tool_calls)
   assert.equal(earlier?.reasoning_content, '')
 })
+
+test('low thinking keeps thinking on with the low effort, and DeepSeek still gets its chain of thought back', () => {
+  assert.deepEqual(thinkingParams('https://api.deepseek.com', 'deepseek-flash', 'low'), { reasoning_effort: 'low' })
+  assert.deepEqual(thinkingParams('https://api.z.ai/api/paas/v4/', 'glm-5.3-flashx', 'low'), {})
+  assert.deepEqual(thinkingParams('https://api.deepseek.com', 'deepseek-flash', 'on'), {})
+  const body = shapeRequestBody(
+    { tools: [{}], messages: [{ role: 'assistant', content: 'x' }] },
+    { baseURL: 'https://api.deepseek.com', model: 'deepseek-flash', thinking: 'low' },
+  )
+  assert.equal(body.reasoning_effort, 'low')
+  assert.equal(body.messages?.[0].reasoning_content, '')
+})

@@ -99,7 +99,7 @@ const BROWSER_SITE_RULES = `## Other sites
 const BROWSER_RULES = `## Looking at the result
 - After you change a layout or the styles, the tool result says what a browser found wrong on the pages: text that is hard to read, a page that scrolls sideways, pictures that did not load, words that are not visible. Fix every problem before you finish. Call check_page for a page you changed when you want to be sure of the result.`
 
-const VISION_RULES = `- Call preview_page to look at a page when the question is how it looks: after a redesign, or when the person wants it to match another site. You see the picture once, in the next step, so say what you see, then act on it.`
+const VISION_RULES = `- Call preview_page to look at a page when the question is how it looks: after a redesign, or when the person wants it to match another site. You see the picture once, in the next step, so say what you see, then act on it. To look at one part of a page, give show with its selector instead of guessing scroll positions, and viewport "both" for phone and desktop in one call.`
 
 // ADR 0024: a design reply claims a change only when the harness has seen it.
 const VERIFY_RULES = `## Seeing what you changed

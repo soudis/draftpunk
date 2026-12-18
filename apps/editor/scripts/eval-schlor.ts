@@ -49,6 +49,8 @@ async function main() {
   const price = option('price')?.split(',').map(Number)
   const prices = price && price.length === 3 && price.every(Number.isFinite) ? { input: price[0], cachedInput: price[1], output: price[2] } : undefined
   const out = option('out')
+  // --thinking low measures turns with the provider's low thinking effort; the editor thinks with its default.
+  const thinking = option('thinking') === 'low' ? 'low' : 'on'
   const runs: SchlorRun[] = []
   for (const scenario of chosen) {
     console.error(`running ${scenario.id} on ${modelName}…`)
@@ -57,7 +59,7 @@ async function main() {
       prices,
       vision: modelSupportsVision(baseURL, modelName, process.env.LLM_VISION),
       baseURL,
-      makeModel: (calls) => recording(modelFor({ baseURL, apiKey }, { model: modelName, thinking: 'on' }), calls),
+      makeModel: (calls) => recording(modelFor({ baseURL, apiKey }, { model: modelName, thinking }), calls),
     })
     runs.push(run)
     if (out) fs.appendFileSync(out, `${JSON.stringify(run)}\n`)

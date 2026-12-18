@@ -305,3 +305,44 @@ test('in a browser: the menu behind the phone button is opened as a visitor open
     delete process.env.BROWSER_NO_SANDBOX
   }
 })
+
+test('in a browser: a part is shown by its selector, both widths come in one call, and a problem is told once a turn', { skip: CHROME ? false : 'no Chrome on this machine', timeout: 120_000 }, async () => {
+  process.env.BROWSER_PATH = CHROME
+  process.env.BROWSER_NO_SANDBOX = '1'
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'look-show-'))
+  initSite(root)
+  writeLayout(path.join(root, 'design'), {
+    name: 'long',
+    purpose: 'A long page.',
+    slots: {},
+    template: '{% extends "shell.njk" %}{% block body %}<div style="height:2000px"></div><section class="far" style="height:300px">Weit unten</section><div style="height:600px"></div><section class="tall" style="height:1800px"><p class="faint">Kaum zu lesen</p></section>{% endblock %}',
+    style: '.faint { color: #cccccc; }',
+  })
+  writePage(root, { slug: 'lang', layout: 'long', title: { de: 'Lang' }, slots: {} })
+  generate(root)
+  const seen = new Set<string>()
+  const tools = lookTools(root, { screenshots: new ScreenshotStore(), vision: true, seen }) as Record<string, { execute: (input: unknown, options: unknown) => Promise<string> }>
+  const call = (name: string, input: unknown) => tools[name].execute(input, { toolCallId: 'x', messages: [] })
+  try {
+    const far = await call('preview_page', { page: 'lang', show: '.far' })
+    const at = Number(/^Picture of \.far on \/lang\/ at desktop \(1280px\), scrolled to (\d+)px\. \[screenshot:s\d+\]/.exec(far)?.[1])
+    // The part fits the window, so it is centred in it.
+    assert.ok(at > 1600 && at < 2100, far)
+    assert.match(await call('preview_page', { page: 'lang', show: '.tall' }), /^Strip of [3-6] frames of \.tall on \/lang\/ at desktop/)
+    await assert.rejects(call('preview_page', { page: 'lang', show: '.nope' }), /Nothing on the page matches \.nope/)
+    await assert.rejects(call('preview_page', { page: 'lang', show: '.far', scroll: 100 }), /not together/)
+    const both = await call('preview_page', { page: 'lang', viewport: 'both' })
+    assert.equal([...both.matchAll(/\[screenshot:s\d+\]/g)].length, 2)
+    assert.match(both, /phone \(375px\)[\s\S]*desktop \(1280px\)/)
+    // The faint text was told with the first picture, and is not told with every picture after it.
+    assert.match(both, /Found: .*contrast/)
+    assert.doesNotMatch(await call('preview_page', { page: 'lang', viewport: 'both' }), /Found:/)
+    // check_page still says it is there, shortly, so a fix can be seen to work.
+    assert.match(await call('check_page', { page: 'lang', viewport: 'desktop' }), /Still there, told before: .*desktop: Text #cccccc/)
+  } finally {
+    await closeBrowser()
+    fs.rmSync(root, { recursive: true, force: true })
+    delete process.env.BROWSER_PATH
+    delete process.env.BROWSER_NO_SANDBOX
+  }
+})

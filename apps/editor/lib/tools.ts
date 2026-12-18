@@ -1210,7 +1210,7 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
         return `Replaced ${count === 1 ? 'one match' : `${count} matches`} in design/${target}. ${await saveDesignFile(root, target, text, verifier, intentOf(input))}${editedValues(asked, edits)}`
       }),
     }),
-    ...lookTools(root, { screenshots, vision: options.vision }),
+    ...lookTools(root, { screenshots, vision: options.vision, seen: verifier.seen }),
     site_map: defineTool('site_map', {
       description:
         'List the pages of a public website: the links on its front page to the same site, with their words, and the pages in its sitemap, grouped when there are many. Use it to choose which pages to read.',

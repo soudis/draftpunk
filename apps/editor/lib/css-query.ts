@@ -161,7 +161,12 @@ export function queryCss(rel: string, css: string, query: CssQuery, limit: numbe
   const asked = [query.selector ? `selector ${query.selector}` : '', search ? `search "${query.search?.trim()}"` : ''].filter(Boolean).join(' and ')
   const lines = css.split('\n').length
   if (matched.length === 0) {
-    return `No rule of design/${rel} matches ${asked} (${rules.length} rules, ${lines} lines). Try a shorter selector or a word from a value, or read_design with full true.`
+    // A class name the stylesheet does not hold is most often a Tailwind class, which is made from the tokens, not written here.
+    const name = (query.selector ?? query.search ?? '').trim()
+    const tailwind = /^\.?[a-z][a-z0-9:-]*$/i.test(name) && name.replace(/^\./, '').includes('-')
+      ? ` A class such as ${name.replace(/^\./, '')} may be a Tailwind class: those are made from design/tokens.yml and Tailwind, so they are not rules in a stylesheet; a template may use them as they are.`
+      : ''
+    return `No rule of design/${rel} matches ${asked} (${rules.length} rules, ${lines} lines). Try a shorter selector or a word from a value, or read_design with full true.${tailwind}`
   }
   const shown: string[] = []
   let size = 0
