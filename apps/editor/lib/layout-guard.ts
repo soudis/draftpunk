@@ -1,15 +1,15 @@
 import { listPageSlugs, readPage, readSiteConfig } from '@schlor/generator'
 import { sharedPartsRefusal } from './shared-parts'
 
-export type NamedPage = { slug: string; titles: string[] }
+export type NamedPage = { slug: string; titles: string[]; layout?: string }
 
-/** Every page with its slug and its title in each language. A design file must not name one. */
+/** Every page with its slug, its title in each language, and its layout. A shared design file must not name one. */
 export function namedPages(root: string): NamedPage[] {
   readSiteConfig(root)
   return listPageSlugs(root).flatMap((slug) => {
     const page = readPage(root, slug)
     if (!page) return []
-    return [{ slug, titles: Object.values(page.title).map((title) => title.trim()).filter(Boolean) }]
+    return [{ slug, titles: Object.values(page.title).map((title) => title.trim()).filter(Boolean), layout: page.layout }]
   })
 }
 
@@ -22,15 +22,18 @@ function kind(rel: string): 'template' | 'style' | null {
 
 /**
  * Why a design file may not be written, or null. A template holds no visible words of its own: page text
- * comes from a slot and interface text from a label. No design file names one page or holds a picture address.
+ * comes from a slot and interface text from a label. No design file holds a picture address. A shared file (the shell,
+ * the shared styles, a section) names no page; a layout's own files may name the pages that use that layout.
  */
 export function designContentRefusal(rel: string, content: string, pages: NamedPage[]): string | null {
   const normalized = rel.replaceAll('\\', '/')
   const type = kind(normalized)
   if (!type) return null
-  const named = pages.filter((page) => namesPage(content, page))
+  const layout = /^layouts\/([^/]+)\//.exec(normalized)?.[1]
+  const named = pages.filter((page) => !(layout && page.layout === layout) && namesPage(content, page))
   if (named.length > 0) {
     const list = named.map((page) => `${page.titles[0] ?? page.slug} (${page.slug})`).join(', ')
+    if (layout) return `design/${normalized} names ${list}, a page that does not use the layout ${layout}. A layout's files may name only its own pages. Remove the name.`
     return `design/${normalized} names ${list}. A design file serves many pages. Remove the name. Give that page its own layout if it needs its own look.`
   }
   if (/\/media\//.test(content)) {

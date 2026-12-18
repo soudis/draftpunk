@@ -7,7 +7,7 @@ import { generateText, streamText, tool, jsonSchema } from 'ai'
 import { MockLanguageModelV2, simulateReadableStream } from 'ai/test'
 import { initSite, writeLayout, writePage } from '@schlor/generator'
 import { agentRun } from './agent'
-import { ReplyGate, compare } from './before-after'
+import { ReplyGate, SAME_LOOK, compare } from './before-after'
 import { closeBrowser } from './browser'
 import { claimGateMiddleware, gatedModel, holdNote } from './claim-gate'
 import { designTools } from './tools'
@@ -214,6 +214,62 @@ test('in a browser: through the agent loop, a claim after an unseen change is he
     assert.equal(result.text, 'Das hat nichts sichtbar geändert; das Menü sitzt weiter 2px tiefer.')
     assert.equal(prompts.length, 3)
     assert.match(JSON.stringify(prompts[2].at(-1)), /nothing changed visibly on \/band\//)
+  } finally {
+    await closeBrowser()
+    delete process.env.BROWSER_PATH
+    delete process.env.BROWSER_NO_SANDBOX
+  }
+})
+
+test('in a browser: a change meant to look the same passes when nothing changed visibly, and is held back when something did', { skip: CHROME ? false : 'no Chrome on this machine', timeout: 180_000 }, async () => {
+  process.env.BROWSER_PATH = CHROME
+  process.env.BROWSER_NO_SANDBOX = '1'
+  try {
+    const root = site()
+    const verifier = createVerifier()
+    const tools = designTools(root, { verifier })
+    const scope = { kind: 'page', name: 'band' }
+    // A tidy-up of two rules in one call: looked at once, and nothing changed visibly is success.
+    const tidy = String(
+      await tools.edit_layout.execute!(
+        { name: 'band', part: 'style', look: 'same', scope, edits: [{ find: '.t-unused { color: red; }', replace: '.t-unused { color: green; }' }, { find: 'left: 40px;', replace: 'left: 40px; /* the menu */' }] },
+        call,
+      ),
+    )
+    assert.match(tidy, /^Replaced 2 matches in layouts\/band\/style\.css\./)
+    assert.match(tidy, /Before and after: nothing changed visibly on \/band\/ at phone, at rest; \/band\/ at desktop, at rest, as this change meant\./)
+    assert.equal(tidy.includes('not done'), false)
+    assert.equal(verifier.gate.latest?.id, 1)
+    assert.equal(verifier.gate.pendingHold(), null)
+
+    // A change meant to be seen, then a tidy-up after it: the tidy-up is compared with the page just before it.
+    const moved = String(await tools.edit_layout.execute!({ name: 'band', part: 'style', find: 'top: 22px;', replace: 'top: 30px;', scope }, call))
+    assert.match(moved, /Before and after, since this reply's first design change: changed on \/band\//)
+    const after = String(await tools.edit_layout.execute!({ name: 'band', part: 'style', find: 'color: green;', replace: 'color: blue;', look: 'same', scope }, call))
+    assert.match(after, /nothing changed visibly on \/band\/ at phone, at rest; \/band\/ at desktop, at rest, as this change meant\./)
+    assert.equal(verifier.gate.pendingHold(), null)
+
+    // A tidy-up that moves something is a failure that holds the reply back, like a failing done check.
+    const broken = String(await tools.edit_layout.execute!({ name: 'band', part: 'style', find: 'top: 30px;', replace: 'top: 10px;', look: 'same', scope }, call))
+    assert.match(broken, /This change was meant to look the same, but it changed visibly on \/band\/ at phone, at rest \(/)
+    assert.match(broken, /So the change is not done: do not say it is\..*undo or fix what changed, or tell the person in plain words what they will see that is wrong, without measurements/)
+    assert.deepEqual([verifier.gate.latest?.blocking, verifier.gate.latest?.unchanged, verifier.gate.latest?.failing], [true, false, [SAME_LOOK]])
+
+    const prompts: unknown[] = []
+    const model = new MockLanguageModelV2({
+      doStream: async (options) => {
+        prompts.push(options.prompt)
+        return (prompts.length === 1
+          ? stream([...words('a', 'Aufgeräumt, alles sieht aus wie vorher.'), { type: 'finish', finishReason: 'stop', usage }])
+          : stream([...words('b', 'Beim Aufräumen ist das Menü nach oben gerutscht.'), { type: 'finish', finishReason: 'stop', usage }])) as never
+      },
+    })
+    const wrapped = gatedModel(verifier.gate, model).model
+    assert.ok(wrapped)
+    const result = streamText({ model: wrapped, prompt: 'Räum das auf' })
+    assert.equal(await result.text, 'Beim Aufräumen ist das Menü nach oben gerutscht.')
+    assert.match(JSON.stringify(prompts[1]), /meant to look the same, but it changed visibly/)
+    assert.match(JSON.stringify(prompts[1]), /tell the person in plain words what they will see that is wrong/)
   } finally {
     await closeBrowser()
     delete process.env.BROWSER_PATH

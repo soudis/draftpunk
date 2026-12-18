@@ -19,9 +19,9 @@ import {
 } from '@schlor/generator'
 import { parse } from 'yaml'
 import { designOrderRefusal, reachAdvice } from './design-order'
-import { replaceOnce } from './edit'
+import { replaceEach, replacementFields, replacementsOf } from './edit'
 import { guardDesignWrite } from './layout-guard'
-import { doneChecksField, type DoneCheck } from './done-checks'
+import { doneChecksField, lookField, type DoneCheck } from './done-checks'
 import { documentOpacityRefusal } from './page-opacity'
 import { scopeField, type Scope } from './scope'
 import type { WritePlan } from './verify'
@@ -34,7 +34,7 @@ import { defineTool, fail } from './tool-kit'
  */
 
 /** What a section write says of its reach and its done checks (Stage H, part 3): passed on to deps.before. */
-export type SectionIntent = { scope?: Scope; done_checks?: DoneCheck[] }
+export type SectionIntent = { scope?: Scope; done_checks?: DoneCheck[]; look?: 'changed' | 'same' }
 
 export type SectionToolDeps = {
   /** Build, report dropped words, and look at the pages, as a layout change does. plan is what deps.before returned. */
@@ -109,7 +109,7 @@ async function saveSection(root: string, input: SectionWrite, deps: SectionToolD
       if (disorder) fail(disorder)
     }
   }
-  const plan = before ? await deps.before?.(`sections/${input.name}/style.css`, { scope: input.scope, done_checks: input.done_checks }) : undefined
+  const plan = before ? await deps.before?.(`sections/${input.name}/style.css`, { scope: input.scope, done_checks: input.done_checks, look: input.look }) : undefined
   let warnings: string[]
   try {
     warnings = writeSection(designDir, input).warnings
@@ -184,31 +184,33 @@ export function sectionTools(root: string, deps: SectionToolDeps): ToolSet {
         style: z.string().optional().describe('Optional. The full style.css, scoped to this section. Omit to keep the current one.'),
         scope: scopeField,
         done_checks: doneChecksField,
+        look: lookField,
       }),
       execute: (input) => saveSection(root, input, deps),
     }),
     edit_section: defineTool('edit_section', {
       description:
-        'Change part of a section: replace one piece of text in its template, its style, or its section.yml (purpose and slots). find must match exactly once, so include a few words around it; set all to replace every match. The same checks as write_section apply, and every page whose layout shows the section is built again.',
+        'Change part of a section: replace text in its template, its style, or its section.yml (purpose and slots). find must match exactly once, so include a few words around it; set all to replace every match. For several changes to the same file, send them together in edits, checked once. For a tidy-up that must not change how pages look, set look "same". The same checks as write_section apply, and every page whose layout shows the section is built again.',
       input: z.object({
         name: z.string().describe('Required. Section name.'),
         part: z.enum(['template', 'style', 'section']).describe('Required. Which file: template.njk, style.css, or section.yml.'),
-        find: z.string().describe('Required. The exact text to replace. Copy it from read_section.'),
-        replace: z.string().describe('Required. The new text. May be empty to delete the found text.'),
-        all: z.boolean().optional().describe('Optional. Replace every match instead of requiring one.'),
+        ...replacementFields('read_section'),
         scope: scopeField,
         done_checks: doneChecksField,
+        look: lookField,
       }),
-      execute: async ({ name, part, find, replace, all, scope, done_checks }) => {
+      execute: async (input) => {
+        const { name, part, scope, done_checks, look } = input
+        const edits = replacementsOf(input)
         known(name)
         const files = readSectionFiles(designDir, name)
         const file = part === 'section' ? 'section.yml' : part === 'template' ? 'template.njk' : 'style.css'
         const source = part === 'section' ? files.section : part === 'template' ? files.template : files.style
-        const { text, count } = replaceOnce(source, find, replace, `sections/${name}/${file}`, all)
+        const { text, count } = replaceEach(source, edits, `sections/${name}/${file}`)
         const next = sectionYaml(part === 'section' ? text : files.section)
         const saved = await saveSection(
           root,
-          { name, purpose: next.purpose, slots: next.slots, template: part === 'template' ? text : files.template, style: part === 'style' ? text : files.style, scope, done_checks },
+          { name, purpose: next.purpose, slots: next.slots, template: part === 'template' ? text : files.template, style: part === 'style' ? text : files.style, scope, done_checks, look },
           deps,
         )
         return `Replaced ${count === 1 ? 'one match' : `${count} matches`} in sections/${name}/${file}. ${saved}`

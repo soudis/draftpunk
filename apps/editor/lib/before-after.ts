@@ -121,11 +121,30 @@ export function checkShots(check: DoneCheck, path: string): ShotKey[] {
 
 /**
  * The latest comparison of a reply: blocking when the change is not done, because nothing changed visibly (unchanged)
- * or a done check fails (failing: what each failing check was for). The turn summary reads it too.
+ * or a done check fails (failing: what each failing check was for). A change meant to look the same fails like a done
+ * check when it changed visibly: failing then names SAME_LOOK. The turn summary reads it too.
  */
 export type GateResult = { id: number; blocking: boolean; report: string; unchanged: boolean; failing: string[] }
 
+/** What a design write means to do to the look: change it (the default), or keep it the same, as a tidy-up does. */
+export type Look = 'changed' | 'same'
+
+/** The failing "check" of a change that was meant to look the same and did not. */
+export const SAME_LOOK = 'the look stays the same'
+
+type Shot = { key: ShotKey; png: Buffer | null }
+
 const width = (viewport: ViewportName) => (viewport === 'mobile' ? 'phone' : 'desktop')
+
+// The words a person reads are plain: what they will see, not how it was measured.
+const PLAIN = 'tell the person in plain words what they will see that is wrong, without measurements, percentages, coordinates, selectors or file names'
+
+/** What the agent is told when the change is not done. */
+function notDone(unchanged: boolean, sameBroken: boolean): string {
+  const fix = sameBroken ? 'undo or fix what changed' : 'fix it'
+  const meant = unchanged ? ' If no visible change was meant (a tidy-up), say so, and give such an edit look "same" next time.' : ''
+  return `So the change is not done: do not say it is. Look again (preview_page in the state that matters, measure, check_page) and ${fix}, or ${PLAIN}.${meant}`
+}
 
 /**
  * What the harness knows about this reply's design changes: the pictures from before the first write, the done checks
@@ -133,9 +152,15 @@ const width = (viewport: ViewportName) => (viewport === 'mobile' ? 'phone' : 'de
  * may not claim the change is done.
  */
 export class ReplyGate {
-  private before = new Map<string, { key: ShotKey; png: Buffer | null }>()
+  private before = new Map<string, Shot>()
   private checks = new Map<string, { check: DoneCheck; path: string }>()
   private runs = 0
+  /** Whether a write of this reply was meant to change the look: after one, the pictures from before the reply no longer show how a later tidy-up must look. */
+  private lookChanged = false
+  /** What the writes since the latest comparison mean: same only when every one of them keeps the look. */
+  private pending: Look | null = null
+  /** For a change meant to look the same after one that changed the look: the pictures taken just before it. */
+  private sameBefore: Map<string, Shot> | null = null
   latest?: GateResult
   /** The comparison the agent was already held back for, so it is told once. */
   heldFor = 0
@@ -150,8 +175,12 @@ export class ReplyGate {
     return this.before.size > 0
   }
 
-  /** Before a write: remember its checks, and take the pictures that are not taken yet. A failing browser takes none. */
-  async prepare(root: string, pages: string[], checks: DoneCheck[], pathOf: (page?: string) => string): Promise<string | null> {
+  /**
+   * Before a write: remember its checks, and take the pictures that are not taken yet. A failing browser takes none.
+   * look same compares with the pictures from before the reply while every write of it kept the look, and otherwise
+   * with pictures taken just before this write.
+   */
+  async prepare(root: string, pages: string[], checks: DoneCheck[], pathOf: (page?: string) => string, look: Look = 'changed'): Promise<string | null> {
     const keys: ShotKey[] = pages.flatMap((path) => (['mobile', 'desktop'] as const).map((viewport) => ({ path, viewport, state: {} })))
     for (const check of checks) {
       let path: string
@@ -163,11 +192,18 @@ export class ReplyGate {
       this.checks.set(checkKey(check), { check, path })
       keys.push(...checkShots(check, path))
     }
-    const fresh = keys.filter((key) => !this.before.has(shotId(key)))
+    this.pending = this.pending === 'changed' || look === 'changed' ? 'changed' : 'same'
+    const own = look === 'same' && this.lookChanged ? (this.sameBefore ??= new Map()) : null
+    if (look === 'changed') this.lookChanged = true
+    const fresh = keys.filter((key) => !this.before.has(shotId(key)) || (own && !own.has(shotId(key))))
     if (fresh.length === 0) return null
     try {
       const shots = await capture(root, fresh)
-      for (const key of fresh) this.before.set(shotId(key), { key, png: shots.get(shotId(key)) ?? null })
+      for (const key of fresh) {
+        const shot = { key, png: shots.get(shotId(key)) ?? null }
+        if (!this.before.has(shotId(key))) this.before.set(shotId(key), shot)
+        own?.set(shotId(key), shot)
+      }
       return null
     } catch (error) {
       return `(The pictures before the change could not be taken: ${error instanceof Error ? error.message.split('\n')[0] : 'unknown error'}.)`
@@ -180,7 +216,11 @@ export class ReplyGate {
    */
   async review(root: string, pictures: Promise<Map<string, Buffer>> = Promise.resolve(new Map())): Promise<GateResult | null> {
     if (this.before.size === 0 && this.checks.size === 0) return null
-    const keys = [...this.before.values()].filter((item) => item.png).map((item) => item.key)
+    const same = this.pending === 'same'
+    const base = same && this.sameBefore ? this.sameBefore : this.before
+    this.pending = null
+    this.sameBefore = null
+    const keys = [...base.values()].filter((item) => item.png).map((item) => item.key)
     const [shots, results] = await Promise.all([
       pictures
         .then(async (ready) => new Map([...ready, ...(await capture(root, keys.filter((key) => !ready.has(shotId(key)))))]))
@@ -194,13 +234,13 @@ export class ReplyGate {
     const lines: string[] = []
     let blocking = false
     let unchanged = false
-    let failing: string[] = []
+    const failing: string[] = []
     if (shots) {
       const changed: string[] = []
-      const same: string[] = []
+      const unchangedPages: string[] = []
       for (const key of keys) {
         const after = shots.get(shotId(key))
-        const before = this.before.get(shotId(key))?.png
+        const before = base.get(shotId(key))?.png
         if (!after || !before) continue
         const old = await decode(before)
         let diff = compare(old, await decode(after))
@@ -215,31 +255,33 @@ export class ReplyGate {
           }
         }
         const where = `${key.path} at ${width(key.viewport)}, ${stateLabel(key.state)}`
-        if (diff.share === 0 && !diff.sizeChange) same.push(where)
+        if (diff.share === 0 && !diff.sizeChange) unchangedPages.push(where)
         else {
           const box = diff.box ? `, in x ${diff.box.x0}–${diff.box.x1}, y ${diff.box.y0}–${diff.box.y1}` : ''
           const share = diff.share > 0 && diff.share < 0.001 ? 'under 0.1%' : `${Math.round(diff.share * 1000) / 10}%`
           changed.push(`${where} (${share} of the picture${box}${diff.sizeChange ? `; ${diff.sizeChange}` : ''})`)
         }
       }
-      if (changed.length === 0 && same.length > 0) {
+      if (same && changed.length === 0 && unchangedPages.length > 0) {
+        lines.push(`Before and after: nothing changed visibly on ${unchangedPages.join('; ')}, as this change meant.`)
+      } else if (same && changed.length > 0) {
+        blocking = true
+        failing.push(SAME_LOOK)
+        lines.push(`This change was meant to look the same, but it changed visibly on ${changed.join('; ')}.${unchangedPages.length > 0 ? ` No visible change on ${unchangedPages.join('; ')}.` : ''}`)
+      } else if (changed.length === 0 && unchangedPages.length > 0) {
         blocking = true
         unchanged = true
-        lines.push(`Before and after: nothing changed visibly on ${same.join('; ')}.`)
+        lines.push(`Before and after: nothing changed visibly on ${unchangedPages.join('; ')}.`)
       } else if (changed.length > 0) {
-        lines.push(`Before and after, since this reply's first design change: changed on ${changed.join('; ')}.${same.length > 0 ? ` No visible change on ${same.join('; ')}.` : ''}`)
+        lines.push(`Before and after, since this reply's first design change: changed on ${changed.join('; ')}.${unchangedPages.length > 0 ? ` No visible change on ${unchangedPages.join('; ')}.` : ''}`)
       }
     } else lines.push('(The pictures after the change could not be taken.)')
     if (results && results.length > 0) {
       lines.push(`Done checks:\n- ${describeResults(results).join('\n- ')}`)
-      failing = results.filter((result: CheckResult) => result.ok === false).map((result: CheckResult) => result.check.what)
+      failing.push(...results.filter((result: CheckResult) => result.ok === false).map((result: CheckResult) => result.check.what))
       if (failing.length > 0) blocking = true
     } else if (!results && this.checks.size > 0) lines.push('(The done checks could not be run.)')
-    if (blocking) {
-      lines.push(
-        'So the change is not done: do not say it is. Look again (preview_page in the state that matters, measure, check_page) and fix it, or tell the person plainly what did not work. If no visible change was meant, say so.',
-      )
-    }
+    if (blocking) lines.push(notDone(unchanged, failing.includes(SAME_LOOK)))
     this.runs += 1
     this.latest = { id: this.runs, blocking, report: lines.join('\n'), unchanged, failing }
     return this.latest

@@ -3,8 +3,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { initSite, listLayoutNames } from '@schlor/generator'
-import { designContentRefusal, namedPages, visibleText } from './layout-guard'
+import { initSite, listLayoutNames, writeLayout, writePage } from '@schlor/generator'
+import { designContentRefusal, guardDesignWrite, namedPages, visibleText } from './layout-guard'
 
 const pages = [{ slug: 'direktkredite', titles: ['Direktkredite', 'Direct loans'] }]
 
@@ -15,6 +15,28 @@ test('a design file that names a page, in any language, is refused', () => {
   assert.match(designContentRefusal('layouts/article/style.css', '.direktkredite-hero { color: red; }', pages) ?? '', /direktkredite/)
   assert.equal(designContentRefusal('nav.yml', 'label: Direktkredite', pages), null)
   assert.equal(designContentRefusal('layouts/article/layout.yml', 'purpose: Direktkredite', pages), null)
+})
+
+test('a layout\'s own files may name the pages that use it; a shared file and another layout may not', () => {
+  const named = [
+    { slug: 'betriebe', titles: ['Betriebe', 'Businesses'], layout: 'businesses' },
+    { slug: 'kontakt', titles: ['Kontakt', 'Contact'], layout: 'article' },
+  ]
+  const css = '/* Betriebe: the grid of businesses */\n.betriebe-grid { display: grid; }\n'
+  assert.equal(designContentRefusal('layouts/businesses/style.css', css, named), null)
+  assert.equal(designContentRefusal('layouts/businesses/template.njk', '{% extends "shell.njk" %}{% block body %}<div class="betriebe-grid">{{ slots.body }}</div>{% endblock %}', named), null)
+  assert.match(designContentRefusal('styles.css', css, named) ?? '', /names Betriebe \(betriebe\)\. A design file serves many pages/)
+  assert.match(designContentRefusal('sections/card/style.css', css, named) ?? '', /names Betriebe/)
+  assert.match(designContentRefusal('layouts/article/style.css', css, named) ?? '', /names Betriebe \(betriebe\), a page that does not use the layout article\. A layout's files may name only its own pages/)
+  assert.match(designContentRefusal('layouts/businesses/style.css', '.kontakt-form { color: red; }', named) ?? '', /names Kontakt \(kontakt\), a page that does not use the layout businesses/)
+
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'schlor-guard-'))
+  initSite(root)
+  writeLayout(path.join(root, 'design'), { name: 'businesses', purpose: 'The businesses of the house.', slots: { body: 'markdown' }, template: '{% extends "shell.njk" %}{% block body %}{{ slots.body }}{% endblock %}' })
+  writePage(root, { slug: 'betriebe', layout: 'businesses', title: { de: 'Betriebe', en: 'Businesses' }, slots: { body: { de: 'x', en: 'x' } } })
+  assert.equal(namedPages(root).find((page) => page.slug === 'betriebe')?.layout, 'businesses')
+  assert.equal(guardDesignWrite(root, 'layouts/businesses/style.css', css), null)
+  assert.match(guardDesignWrite(root, 'styles.css', css) ?? '', /names Betriebe/)
 })
 
 test('a picture address in a template or a stylesheet is refused', () => {
