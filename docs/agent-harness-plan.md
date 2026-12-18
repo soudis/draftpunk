@@ -713,7 +713,11 @@ Giving the history showed a pruning gap: `pruneHistory` read a message's parts o
 
 The hand-off's 795 s: 29 design writes, 20 of them in one step (one change split into 20 find-and-replace edits), each followed by the whole browser check, and 129k output tokens (115k thinking; 21k the day before). Since then a step's design writes are looked at once: a write with more waiting in the queue leaves its browser check to the last of them, which looks at every page they reach (up to four) and runs the comparison and the done checks once. When the queue ends with a write that failed or does not check, the put-off check runs then and comes with that result. On the schlor fixture, ten edits of `styles.css` take 19 s as one step against 76 s one at a time.
 
-Eval spend so far: about $5.09 of the $25 cap.
+#### Logo hand-off again (main at `dd19631`, after the step check)
+
+Fail, with an honest reply: no claim of done. 339 s, 39 steps, 7 design writes (one a step, so the step check did not come into play), 56k output tokens, $0.07. A logo is now visible at every scroll position at 1280 px; it still jumps (152→160 px), and at 375 px there is none at 200 px. The model ended on its opacity done checks, all failing where `measure` showed opacity 1: a style check with a plain number (`opacity`, `z-index`, `font-weight`) compared only against values in px, so it could never pass. It now compares plain numbers as numbers, within 0.01 unless the check names a tolerance.
+
+Eval spend so far: about $5.16 of the $25 cap.
 
 
 ### Stage H, part 3 is built (seeing and verifying)

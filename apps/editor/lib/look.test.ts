@@ -120,6 +120,17 @@ test('a done check must say one thing to test, and is judged from what was measu
   assert.equal(judge({ ...base, style: 'color', is: '#cf4545' }, [red], { '#cf4545': 'rgb(207, 69, 69)' }).ok, true)
   assert.equal(judge({ ...base, style: 'transform', not: 'none' }, [red]).ok, false)
   assert.equal(judge({ ...base, style: 'font-size', is: 16 }, [red]).ok, true)
+  // A plain number is compared as one, never as px, and with a tolerance of its own.
+  const shown = (opacity: string) => [{ ...nav, styles: { opacity, 'z-index': '20' } }]
+  assert.equal(judge({ ...base, style: 'opacity', is: '1' }, shown('1')).ok, true)
+  assert.equal(judge({ ...base, style: 'opacity', is: 1 }, shown('1')).ok, true)
+  assert.equal(judge({ ...base, style: 'opacity', is: '0.5' }, shown('0.5')).ok, true)
+  assert.equal(judge({ ...base, style: 'opacity', is: '1' }, shown('0')).ok, false)
+  assert.equal(judge({ ...base, style: 'opacity', is: '1' }, shown('0.98')).ok, false)
+  assert.equal(judge({ ...base, style: 'opacity', not: '0' }, shown('0')).ok, false)
+  assert.equal(judge({ ...base, style: 'opacity', is: '1px' }, shown('1')).ok, false)
+  assert.equal(judge({ ...base, style: 'z-index', is: 20 }, shown('1')).ok, true)
+  assert.equal(judge({ ...base, style: 'font-size', is: '16' }, [red]).ok, true)
   assert.equal(judge({ ...base, gap_to: 'x', is: 16 }, [box(0, 0, 100, 10), box(116, 0, 10, 10)]).ok, true)
   assert.equal(judge({ ...base, inside: 'header' }, [box(10, 70, 10, 20), header]).ok, false)
   assert.equal(judge({ ...base, centred_in: 'header' }, [{ selector: 'nav', count: 0 }, header]).detail, 'nothing matches nav')
