@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { replySubject, requestBody } from './commit-message'
+import { finalReplyText, replySubject, requestBody } from './commit-message'
 import { commitAll, ensureGit, git } from './git'
 import { listHistory } from './history-log'
 
@@ -29,4 +29,15 @@ test('the request goes into the body of the change, and the history shows the se
   const [latest] = listHistory(root).entries
   assert.equal(latest.subject, 'Das Band ist jetzt #d65050.')
   assert.equal(latest.kind, 'reply')
+})
+
+test('the change is named by the words after the work, not by the sentence that announced it', () => {
+  const parts = [
+    { type: 'text', text: 'Ich setze einen Teaser unter die Einleitung.' },
+    { type: 'tool-edit_layout' },
+    { type: 'text', text: 'Auf der Startseite steht jetzt ein Teaser zur Seite Wohnen.' },
+  ]
+  assert.equal(finalReplyText(parts), 'Auf der Startseite steht jetzt ein Teaser zur Seite Wohnen.')
+  assert.equal(finalReplyText([{ type: 'text', text: 'Nur eine Antwort.' }]), 'Nur eine Antwort.')
+  assert.equal(finalReplyText([{ type: 'text', text: 'Ich schaue nach.' }, { type: 'tool-read_page' }]), 'Ich schaue nach.')
 })

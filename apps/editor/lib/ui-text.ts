@@ -81,6 +81,21 @@ const TEXTS = {
   'composer.send': { de: 'Senden', en: 'Send' },
   'composer.working': { de: 'Arbeitet …', en: 'Working …' },
   'composer.hint': { de: 'Enter sendet, Umschalt+Enter macht eine neue Zeile', en: 'Enter sends, Shift+Enter starts a new line' },
+  'composer.sendNext': { de: 'Danach senden', en: 'Send next' },
+  'composer.hintBusy': {
+    de: 'Du kannst schon weiterschreiben: Die Nachricht wird gesendet, sobald diese Antwort fertig ist.',
+    en: 'You can write on: the message is sent as soon as this reply is done.',
+  },
+  'composer.queued': { de: 'Wird danach gesendet:', en: 'Sent next:' },
+  'composer.unqueue': { de: 'Zurück ins Eingabefeld', en: 'Back into the text field' },
+  'composer.stop': { de: 'Anhalten', en: 'Stop' },
+  'composer.stopping': { de: 'Hält an …', en: 'Stopping …' },
+  'composer.stopTitle': {
+    de: 'Nach dem laufenden Schritt anhalten. Was schon geändert ist, bleibt und lässt sich mit Undo zurücknehmen.',
+    en: 'Stop after the step it is on. What is already changed stays, and Undo takes it back.',
+  },
+  'title.working': { de: 'Arbeitet …', en: 'Working …' },
+  'title.done': { de: '✓ Fertig', en: '✓ Done' },
   'dictation.start': { de: 'Diktieren', en: 'Dictate' },
   'dictation.help': {
     de: 'Sprechen statt tippen, bis zu 2 Minuten. Der Text kommt ins Eingabefeld: lest ihn, bessert ihn aus und schickt ihn selbst ab.',
@@ -142,6 +157,11 @@ const TEXTS = {
   'summary.limit': {
     de: 'Diese Antwort hat ihre Grenze von {count} Schritten erreicht und wurde abgebrochen, bevor ich sie zu Ende schreiben konnte.',
     en: 'This reply reached its limit of {count} steps and was stopped before I could finish writing it.',
+  },
+  'summary.stopped': { de: 'Angehalten, wie gewünscht.', en: 'Stopped, as you asked.' },
+  'reply.waits': {
+    de: 'Der Assistent ändert die Website gerade. Das geht wieder, sobald er fertig ist.',
+    en: 'The assistant is changing the website right now. This works again once it is done.',
   },
   'summary.cut': { de: 'Diese Antwort wurde abgebrochen, bevor ich sie zu Ende schreiben konnte.', en: 'This reply was stopped before I could finish writing it.' },
   'summary.log': { de: 'Was in dieser Antwort geschehen ist:', en: 'What happened in this reply:' },

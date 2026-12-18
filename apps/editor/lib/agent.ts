@@ -1,4 +1,4 @@
-import { stepCountIs, type LanguageModel, type ModelMessage, type ToolSet } from 'ai'
+import { stepCountIs, type LanguageModel, type ModelMessage, type StopCondition, type ToolSet } from 'ai'
 import { browserConfigured } from './browser'
 import { pruneHistory } from './history'
 import type { EditorMode } from './mode'
@@ -135,7 +135,7 @@ export function prepareMessages(
 export type AgentRun = {
   system: string
   tools: ToolSet
-  stopWhen: ReturnType<typeof stepCountIs>
+  stopWhen: StopCondition<ToolSet>[]
   maxOutputTokens?: number
   prepareStep: (options: { stepNumber: number; messages: ModelMessage[]; steps?: { usage: { inputTokens?: number } }[]; model?: LanguageModel }) => { messages: ModelMessage[]; toolChoice?: 'none'; model?: LanguageModel }
   experimental_repairToolCall: (options: { toolCall: ToolCallInput; error: unknown }) => Promise<ToolCallInput | null>
@@ -166,6 +166,8 @@ export function agentRun(
     person?: string
     /** What the harness knows about this reply's design changes; the chat route shares it with the turn summary. */
     verifier?: Verifier
+    /** Whether the person asked the turn to stop: it then ends after the step it is on. */
+    stopped?: () => boolean
   } = {},
 ): AgentRun {
   const screenshots = new ScreenshotStore()
@@ -185,7 +187,7 @@ export function agentRun(
       }),
       new ResultStore(),
     ),
-    stopWhen: stepCountIs(STEP_LIMIT),
+    stopWhen: [stepCountIs(STEP_LIMIT), () => options.stopped?.() === true],
     maxOutputTokens: options.maxOutputTokens,
     prepareStep: ({ stepNumber, messages, steps, model }) => ({
       messages: [

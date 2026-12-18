@@ -147,3 +147,44 @@ test('from step 30 the model is told how many steps are left, at the end of the 
   assert.equal(last.toolChoice, 'none')
   assert.match(String(last.messages.at(-1)?.content), /1 is left/)
 })
+
+test('a turn the person stops ends after the step it is on, keeps what it did, and says it was stopped', async () => {
+  const { streamText, tool, jsonSchema } = await import('ai')
+  const { MockLanguageModelV2, simulateReadableStream } = await import('ai/test')
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'schlor-stop-'))
+  try {
+    initSite(root)
+    let stopped = false
+    let calls = 0
+    const usage = { inputTokens: 10, outputTokens: 5, totalTokens: 15 }
+    const model = new MockLanguageModelV2({
+      doStream: async () => {
+        calls += 1
+        return { stream: simulateReadableStream({ chunks: [{ type: 'stream-start', warnings: [] }, { type: 'tool-call', toolCallId: `c${calls}`, toolName: 'edit_design', input: '{"path":"styles.css"}' }, { type: 'finish', finishReason: 'tool-calls', usage }] as never[] }) } as never
+      },
+    })
+    const run = agentRun('edit', root, { stopped: () => stopped })
+    const result = streamText({
+      model,
+      prompt: 'Mach den Header rot',
+      tools: <ToolSet>{
+        edit_design: tool({
+          inputSchema: jsonSchema({ type: 'object' }),
+          execute: async () => {
+            // The person presses stop during the second step.
+            if (calls === 2) stopped = true
+            return 'Updated design/styles.css.'
+          },
+        }),
+      },
+      stopWhen: run.stopWhen,
+      experimental_transform: summaryTransform({ stepLimit: STEP_LIMIT, language: 'de', stopped: () => stopped }),
+    })
+    let text = ''
+    for await (const piece of result.textStream) text += piece
+    assert.equal(calls, 2, 'no step starts after the stop')
+    assert.match(text, /^Angehalten, wie gewünscht\.\n\nWas in dieser Antwort geschehen ist:\n- 2 Änderungen am Aussehen sind gespeichert\./)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})

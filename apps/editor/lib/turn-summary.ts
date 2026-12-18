@@ -7,7 +7,7 @@ import { type EditorLanguage, type TextKey, uiText } from './ui-text'
 export type ToolLogEntry = { tool: string; target: string; error?: string }
 
 /** How a turn ended: how many steps it took, why its last step stopped, and whether that step wrote any words. */
-export type TurnEnd = { steps: number; stepLimit: number; finishReason: string; lastStepText: boolean }
+export type TurnEnd = { steps: number; stepLimit: number; finishReason: string; lastStepText: boolean; stopped?: boolean }
 
 /** What a tool call was about, read off its arguments: a page, a file, a layout, a picture. */
 export function toolTarget(input: unknown): string {
@@ -97,7 +97,7 @@ export function turnSummary(log: ToolLogEntry[], end: TurnEnd, language: EditorL
     else count.done += 1
     areas.set(area, count)
   })
-  const lines = [end.steps >= end.stepLimit ? say('summary.limit', { count: end.stepLimit }) : say('summary.cut'), '', say('summary.log')]
+  const lines = [end.stopped ? say('summary.stopped') : end.steps >= end.stepLimit ? say('summary.limit', { count: end.stepLimit }) : say('summary.cut'), '', say('summary.log')]
   if (areas.size === 0) lines.push(`- ${say('summary.none')}`)
   for (const [area, count] of areas) {
     const where = say(`summary.area.${area}`)
@@ -119,6 +119,8 @@ export function summaryTransform<TOOLS extends ToolSet>(options: {
   stepLimit: number
   language: EditorLanguage
   onSummary?: () => void
+  /** Whether the person asked the turn to stop, read when the turn ends. */
+  stopped?: () => boolean
   /** The reply gate's latest verdict, read when the turn ends. */
   gate?: () => GateVerdict | null | undefined
 }) {
@@ -144,7 +146,7 @@ export function summaryTransform<TOOLS extends ToolSet>(options: {
           if (index !== undefined) log[index].error = message
           else log.push({ tool: part.toolName, target: toolTarget(part.input), error: message })
         } else if (part.type === 'finish') {
-          const summary = turnSummary(log, { steps, stepLimit: options.stepLimit, finishReason, lastStepText: stepText }, options.language, options.gate?.())
+          const summary = turnSummary(log, { steps, stepLimit: options.stepLimit, finishReason, lastStepText: stepText, stopped: options.stopped?.() }, options.language, options.gate?.())
           if (summary) {
             options.onSummary?.()
             const id = `turn-summary-${steps}`

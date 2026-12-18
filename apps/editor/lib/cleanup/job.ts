@@ -164,4 +164,5 @@ export function resetCleanupForTests(job: CleanupJob | null = null): void {
   cleanupState().job = job
   cleanupState().controller = null
   cleanupState().replies.clear()
+  cleanupState().stops.clear()
 }

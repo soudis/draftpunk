@@ -43,6 +43,17 @@ export function replySubject(reply: string, request: string, unfinished = false)
   return bounded(unfinished ? `Unfinished reply to: ${asked}` : asked)
 }
 
+/**
+ * The words a reply ends with: its text after the last step. A sentence written before the work ("Ich setze einen
+ * Teaser unter die Einleitung.") says what is about to happen, not what changed, so it does not name the change.
+ */
+export function finalReplyText(parts: readonly { type: string; text?: string }[]): string {
+  const lastStep = parts.reduce((last, part, index) => (part.type.startsWith('tool-') || part.type === 'dynamic-tool' ? index : last), -1)
+  const texts = (from: number) => parts.slice(from).flatMap((part) => (part.type === 'text' && part.text?.trim() ? [part.text] : []))
+  const after = texts(lastStep + 1)
+  return (after.length > 0 ? after : texts(0)).join('\n\n')
+}
+
 /** The body of a reply's change: what the person asked for, in their words. */
 export function requestBody(request: string): string {
   const text = request.trim()

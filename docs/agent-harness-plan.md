@@ -934,3 +934,17 @@ The long runs are still the logo hand-off (failed in all four, as before), where
 DeepSeek's low thinking effort (`reasoning_effort: "low"`) was tried on seven runs: thinking fell only from about 28k to 26k tokens a run, the card hover failed once and the hand-off claimed done falsely twice. It was dropped; the editor thinks with the provider's default.
 
 Eval spend so far: about $7.45 of the $25 cap.
+
+## While a reply works
+
+The turns cannot get much faster without less care, so the wait is made something to watch and something one can leave:
+
+- The preview loads again after every change a reply saves, where the person was looking, so the change grows on the page while the agent works. It waits while the person edits or points in the preview (the Preview tab gets its dot instead).
+- The steps say what the agent does and on what, such as "Schaut sich die Startseite an (Handy)" or "Ändert die Farben und Schriften", in the editor's language. The status line shows the step and how long the reply has worked ("· 1:42"); between steps it says it thinks.
+- Before it changes anything, the agent writes one sentence of what it is about to do. The change is still named in the history by the sentence after the work.
+- The tab title says "⋯ Arbeitet … –" while a reply works and "✓ Fertig –" when it is done, until the tab is looked at again. No sound and no notification.
+- A message written while the reply works waits under the conversation ("Wird danach gesendet") and goes when the reply is done; it can be taken back into the field. After an error it goes back into the field.
+- "Anhalten" stops the reply after the step it is on. What it saved stays, is one change with its Undo, and the reply says "Angehalten, wie gewünscht." with what was done.
+- One reply writes the draft at a time, from any window or person: a second one, publishing and going back in the history wait with "Der Assistent ändert die Website gerade". A picture uploaded meanwhile goes into the reply's change instead of taking the reply's half-done work into its own.
+
+Tried in headless Chrome against the starter site with a stand-in model: the preview loaded after each of the two saves and stayed where it was scrolled, publishing and a second turn were refused during the reply, the waiting message went after the first reply, and the stop ended the reply one step later with its change in the history.
