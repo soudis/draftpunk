@@ -48,3 +48,18 @@ test('the pictures the agent made in a message are shown, once each, and a faile
   ])
   assert.deepEqual(madePictures([]), [])
 })
+
+test('a failed tool call is one of the steps, marked failed, and never an error piece in the conversation', () => {
+  const pieces = chatPieces([
+    { type: 'tool-read_design', state: 'output-available' },
+    { type: 'tool-edit_design', state: 'output-error', errorText: 'edit_design: the text to replace is not in design/styles.css.' },
+    { type: 'tool-edit_design', state: 'output-available', output: 'Updated design/styles.css.' },
+    { type: 'tool-preview_page', state: 'input-available' },
+  ])
+  assert.deepEqual(pieces, [
+    { kind: 'tools', entries: [{ label: 'Read design', done: true }, { label: 'Edit design', done: true, failed: true }] },
+    { kind: 'saves', lines: ['Updated design/styles.css.'] },
+    { kind: 'tools', entries: [{ label: 'Preview page', done: false }] },
+  ])
+  assert.equal(JSON.stringify(pieces).includes('not in design/styles.css'), false)
+})
