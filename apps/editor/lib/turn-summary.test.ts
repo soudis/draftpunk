@@ -6,9 +6,9 @@ import test from 'node:test'
 import { initSite } from '@schlor/generator'
 import type { ModelMessage, TextStreamPart, ToolSet } from 'ai'
 import { agentRun, STEP_LIMIT, STEP_WARNING } from './agent'
-import { type GateVerdict, summaryTransform, toolTarget, turnSummary } from './turn-summary'
+import { changeArea, type GateVerdict, summaryTransform, toolTarget, turnSummary } from './turn-summary'
 
-test('a turn that hit the step cap gets a summary from its tool log: the changes, the failures, and that nothing was checked after', () => {
+test('a turn that hit the step cap gets a summary in plain words: what was changed, what did not work, and that nothing was checked after', () => {
   const log = [
     { tool: 'read_design', target: 'design/styles.css' },
     { tool: 'edit_design', target: 'design/styles.css' },
@@ -16,36 +16,56 @@ test('a turn that hit the step cap gets a summary from its tool log: the changes
     { tool: 'write_page', target: 'crap-noise', error: 'write_page crap-noise would take away gallery from the page. Nothing was written.' },
     { tool: 'preview_page', target: 'home' },
     { tool: 'edit_layout', target: 'article' },
+    { tool: 'edit_design', target: 'design/tokens.yml' },
   ]
   const text = turnSummary(log, { steps: STEP_LIMIT, stepLimit: STEP_LIMIT, finishReason: 'stop', lastStepText: false }, 'de') ?? ''
   assert.match(text, /^Diese Antwort hat ihre Grenze von 40 Schritten erreicht/)
-  assert.match(text, /- edit_design design\/styles\.css \(2×\)/)
-  assert.match(text, /- write_page crap-noise — fehlgeschlagen: write_page crap-noise would take away gallery/)
-  assert.match(text, /- edit_layout article/)
-  assert.match(text, /Dazu 2 Lese- und Prüfschritte\./)
-  assert.match(text, /Nach der letzten Änderung wurde nichts angesehen oder geprüft/)
+  assert.match(text, /Was in dieser Antwort geschehen ist:\n- 3 Änderungen am Aussehen sind gespeichert\.\n- Eine Änderung an den Seiten hat nicht geklappt\.\n- Eine Änderung an den Farben und Schriften ist gespeichert\./)
+  assert.match(text, /Dazu habe ich 2-mal nachgelesen oder geprüft\./)
+  assert.match(text, /Ob die letzte Änderung wirkt, wurde nicht mehr geprüft\./)
+  // No tool names, file names or error texts: those are in the steps.
+  for (const word of ['edit_design', 'write_page', 'styles.css', 'tokens.yml', 'crap-noise', 'gallery', 'Protokoll']) assert.equal(text.includes(word), false, word)
   const english = turnSummary([], { steps: 3, stepLimit: STEP_LIMIT, finishReason: 'length', lastStepText: true }, 'en') ?? ''
-  assert.match(english, /^This reply was stopped before I could finish writing it\.\n\nWhat happened in this reply, from its log:\n- Nothing was changed\./)
+  assert.match(english, /^This reply was stopped before I could finish writing it\.\n\nWhat happened in this reply:\n- Nothing was changed\./)
   // A turn that ended with an answer gets nothing.
   assert.equal(turnSummary(log, { steps: 12, stepLimit: STEP_LIMIT, finishReason: 'stop', lastStepText: true }, 'de'), null)
   assert.equal(toolTarget({ slug: 'home', slots: {} }), 'home')
   assert.equal(toolTarget({ slugs: ['a', 'b', 'c', 'd'] }), 'a, b, c and 1 more')
 })
 
-test('a turn cut off while the reply gate holds its last design change says that change is not done', () => {
+test('a change is named by the part of the site it touched', () => {
+  assert.equal(changeArea('edit_design', 'design/nav.yml'), 'menu')
+  assert.equal(changeArea('copy_menu', ''), 'menu')
+  assert.equal(changeArea('write_design', 'design/labels.yml'), 'labels')
+  assert.equal(changeArea('edit_design', 'design/brief.md'), 'brief')
+  assert.equal(changeArea('add_rule', ''), 'rules')
+  assert.equal(changeArea('edit_section', 'cards'), 'look')
+  assert.equal(changeArea('fork_layout', 'article'), 'look')
+  assert.equal(changeArea('set_slot', 'home'), 'pages')
+  assert.equal(changeArea('write_place', 'hof'), 'events')
+  assert.equal(changeArea('svg_edit', 'logo.svg'), 'pictures')
+  assert.equal(changeArea('set_asset', 'logo'), 'pictures')
+  assert.equal(changeArea('save_reference', 'example.org'), 'other')
+  const english = turnSummary([{ tool: 'write_event', target: 'fest', error: 'x' }, { tool: 'write_event', target: 'fest', error: 'y' }], { steps: 40, stepLimit: 40, finishReason: 'stop', lastStepText: false }, 'en') ?? ''
+  assert.match(english, /- 2 changes to events and places did not work\./)
+})
+
+test('a turn cut off while the reply gate holds its last design change says that change is not done, without the check\'s words', () => {
   const log = [
     { tool: 'edit_design', target: 'design/styles.css' },
     { tool: 'measure', target: '.menu' },
   ]
   const end = { steps: STEP_LIMIT, stepLimit: STEP_LIMIT, finishReason: 'stop', lastStepText: false }
   const held = turnSummary(log, end, 'en', { blocking: true, unchanged: true, failing: ['menu centred in the bar'] }) ?? ''
-  assert.match(held, /The last design change is not done: the page looks the same before and after it, and this check fails: menu centred in the bar\./)
-  assert.equal(held.includes('Nothing was looked at'), false)
-  const german = turnSummary(log, end, 'de', { blocking: true, unchanged: false, failing: ['Menü mittig'] }) ?? ''
-  assert.match(german, /Die letzte Designänderung ist nicht fertig: diese Prüfung schlägt fehl: Menü mittig\./)
+  assert.match(held, /The last change to the look is not done yet: the page does not look any different\./)
+  assert.equal(held.includes('was not checked'), false)
+  const german = turnSummary(log, end, 'de', { blocking: true, unchanged: false, failing: ['.menu left 12px'] }) ?? ''
+  assert.match(german, /Die letzte Änderung am Aussehen ist noch nicht fertig: die Seite sieht noch nicht so aus, wie sie soll\./)
+  assert.equal(german.includes('12px'), false)
+  assert.match(turnSummary(log, end, 'en', { blocking: true, unchanged: false, failing: [] }) ?? '', /The last change to the look is not done yet\./)
   // measure counts as a check, and a gate that does not hold adds nothing.
   const passed = turnSummary(log, end, 'en', { blocking: false, unchanged: false, failing: [] }) ?? ''
-  assert.equal(/not done|Nothing was looked at/.test(passed), false)
+  assert.equal(/not done|was not checked/.test(passed), false)
 })
 
 async function run(parts: TextStreamPart<ToolSet>[], gate?: () => GateVerdict): Promise<TextStreamPart<ToolSet>[]> {
@@ -80,7 +100,8 @@ test('the stream of a turn that ends with no words gets the summary written in b
   assert.deepEqual(types.slice(-4), ['text-start', 'text-delta', 'text-end', 'finish'])
   const text = (parts.find((part) => part.type === 'text-delta') as { text: string }).text
   assert.match(text, /reached its limit of 2 steps/)
-  assert.match(text, /- write_page crap-ateliers — failed: a page name does not start with a language/)
+  assert.match(text, /- A change to the pages did not work\./)
+  assert.equal(text.includes('a page name does not start'), false)
 })
 
 test('the stream summary reads the reply gate when the turn ends', async () => {
@@ -94,8 +115,8 @@ test('the stream summary reads the reply gate when the turn ends', async () => {
     () => ({ blocking: true, unchanged: true, failing: [] }),
   )
   const text = (parts.find((part) => part.type === 'text-delta') as { text: string }).text
-  assert.match(text, /- edit_design design\/styles\.css/)
-  assert.match(text, /The last design change is not done: the page looks the same before and after it\./)
+  assert.match(text, /- One change to the look is saved\./)
+  assert.match(text, /The last change to the look is not done yet: the page does not look any different\./)
 })
 
 test('the stream of a turn that ends with an answer is passed on as it is', async () => {
