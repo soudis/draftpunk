@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { uiText, type EditorLanguage } from '@/lib/ui-text'
 import { duration, type Job } from './cleanup'
-import { PunkMark } from './punk-mark'
+import { PunkBrand } from './punk-mark'
 
 /** Closes on a click outside and on Escape. */
 function usePopover() {
@@ -61,7 +61,8 @@ export function TopBar({
   const countText = changes === null ? '' : changes === 0 ? t('bar.noChanges') : changes === 1 ? t('bar.changesOne') : t('bar.changesMany', { count: changes })
   return (
     <header className="topbar">
-      <PunkMark />
+      <PunkBrand />
+      <span className="brand-sep" aria-hidden="true">/</span>
       <h1 className="site-name">{siteName}</h1>
       <div className="topbar-end">
         {cleanup && onCleanup && <CleanupNote language={language} job={cleanup} onOpen={onCleanup} />}
