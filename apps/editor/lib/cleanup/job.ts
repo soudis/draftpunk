@@ -163,4 +163,5 @@ export function publicJob(job: CleanupJob | null, options: { withProposal?: bool
 export function resetCleanupForTests(job: CleanupJob | null = null): void {
   cleanupState().job = job
   cleanupState().controller = null
+  cleanupState().replies.clear()
 }

@@ -77,6 +77,10 @@ test('the route answers with the words, or the problem and a status, and never c
   assert.equal(failed.status, 502)
   assert.deepEqual(await failed.json(), { error: 'failed' })
 
+  // The browser stopped sending halfway: answered as failed, not thrown.
+  const broken = new ReadableStream<Uint8Array>({ pull(controller) { controller.error(new Error('aborted')) } })
+  const aborted = await handleTranscribe(new Request('http://editor.test/api/transcribe', { method: 'POST', body: broken, duplex: 'half' } as RequestInit), deepseek, ok)
+  assert.deepEqual(await aborted.json(), { error: 'failed' })
   const other = await handleTranscribe(post(speech as Uint8Array<ArrayBuffer>), { baseURL: 'https://api.openai.com/v1', apiKey: 'sk' }, ok)
   assert.equal(other.status, 404)
   assert.deepEqual(await other.json(), { error: 'unavailable' })

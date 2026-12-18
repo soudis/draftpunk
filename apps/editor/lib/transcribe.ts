@@ -110,7 +110,9 @@ export function transcribeStatus(settings: Settings): Response {
 /** POST /api/transcribe: the body is a WAV recording; the answer is its words, or the problem as a word. */
 export async function handleTranscribe(request: Request, settings: Settings, fetchImpl: typeof fetch = fetch): Promise<Response> {
   if (!transcriptionAvailable(settings)) return problem('unavailable')
-  const wav = await readCapped(request, ASR_MAX_BYTES)
+  // A recording the browser stopped sending (the person left) is answered as failed, not as an error of the server.
+  const wav = await readCapped(request, ASR_MAX_BYTES).catch(() => 'broken' as const)
+  if (wav === 'broken') return problem('failed')
   if (!wav) return problem('too-large')
   const header = readWavHeader(wav)
   if (!header) return problem('bad-audio')

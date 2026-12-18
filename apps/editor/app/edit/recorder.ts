@@ -33,6 +33,16 @@ export function browserCanRecord(): boolean {
 
 export async function startRecorder(): Promise<Recorder> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } })
+  try {
+    return await recordFrom(stream)
+  } catch (error) {
+    // The microphone is open now: whatever failed after, it is closed again.
+    for (const track of stream.getTracks()) track.stop()
+    throw error
+  }
+}
+
+async function recordFrom(stream: MediaStream): Promise<Recorder> {
   const Context = audioContextClass() as AudioContextClass
   const context = new Context()
   const source = context.createMediaStreamSource(stream)

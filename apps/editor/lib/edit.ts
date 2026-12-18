@@ -58,8 +58,10 @@ export function replaceEach(source: string, edits: Replacement[], label: string)
 
 /** The replacements of an edit call: the edits list, or the single find and replace. */
 export function replacementsOf(input: { find?: string; replace?: string; all?: boolean; edits?: Replacement[] }): Replacement[] {
-  const single = input.find !== undefined || input.replace !== undefined
-  if (input.edits?.length && single) fail('Give either find and replace, or edits, not both. Nothing was written.')
+  const many = Boolean(input.edits?.length)
+  // A model often fills the unused fields with empty strings: next to edits, an empty find or replace is not given.
+  const single = many ? Boolean(input.find) || Boolean(input.replace) : input.find !== undefined || input.replace !== undefined
+  if (many && single) fail('Give either find and replace, or edits, not both. Nothing was written.')
   if (input.edits?.length) return input.edits
   if (input.find === undefined || input.replace === undefined) fail('Give find and replace, or edits with several of them. Nothing was written.')
   return [{ find: input.find, replace: input.replace, all: input.all }]

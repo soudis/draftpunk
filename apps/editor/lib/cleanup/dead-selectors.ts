@@ -40,7 +40,8 @@ export function startTags(text: string): StartTag[] {
     const attributes = match[2]
     // A template value among the attributes may write a class or an id of its own.
     const open = attributes.replace(/"[^"]*"|'[^']*'/g, '').includes('\u0001')
-    const words = (values: string[]) => (open || values.some((value) => value.includes('\u0001')) ? null : new Set(values.flatMap((value) => value.replace(/\u0002/g, ' ').split(/\s+/)).filter(Boolean)))
+    // A backslash in a value is markup quoted inside another text (HTML in YAML or a script string): it is not read.
+    const words = (values: string[]) => (open || values.some((value) => value.includes('\u0001') || value.includes('\\')) ? null : new Set(values.flatMap((value) => value.replace(/\u0002/g, ' ').split(/\s+/)).filter(Boolean)))
     tags.push({ name, classes: words(attributeValues(attributes, 'class')), ids: words(attributeValues(attributes, 'id')) })
   }
   return tags
@@ -101,6 +102,8 @@ function canWrite(compound: Compound, sources: MarkupSources): boolean {
 
 /** Whether the design can ever write markup this selector matches. False only when it surely cannot. */
 export function canMatch(selector: string, sources: MarkupSources): boolean {
+  // An escaped name (.md\:grid-cols-3) is not read for sure, so the selector stays.
+  if (selector.includes('\\')) return true
   const parts = compounds(selector)
   if (parts.length === 0) return true
   return parts.every((part) => canWrite(part, sources))

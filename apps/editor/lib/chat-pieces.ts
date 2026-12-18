@@ -1,8 +1,8 @@
 import { savedChange, toolPartName } from './activity'
 import { stripLeakedCalls } from './leaked-calls'
 
-/** One step of a reply. A failed step is shown only among the steps, never as an error in the conversation. */
-export type ToolEntry = { label: string; done: boolean; failed?: boolean }
+/** One step of a reply. A failed step, with what went wrong, is shown only among the expanded steps, never in the conversation. */
+export type ToolEntry = { label: string; done: boolean; failed?: boolean; error?: string }
 
 export type ChatPiece =
   | { kind: 'text'; text: string }
@@ -46,7 +46,8 @@ export function chatPieces(parts: Part[]): ChatPiece[] {
     if (!name || UNSEEN_TOOLS.has(name)) continue
     if (part.state === 'output-error') {
       flushSaves()
-      tools.push({ label: toolLabel(name), done: true, failed: true })
+      const error = typeof part.errorText === 'string' ? part.errorText.split('\n')[0].trim().slice(0, 240) : ''
+      tools.push({ label: toolLabel(name), done: true, failed: true, ...(error ? { error } : {}) })
       continue
     }
     const change = savedChange(part)

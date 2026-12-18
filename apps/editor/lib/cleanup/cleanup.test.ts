@@ -15,7 +15,7 @@ import { addTakes, CleanupStopped, judge, prove, renderBuild, sitePages, tally, 
 import { changedFiles, copySite, describe, hoverTargets, keepWhatHolds, runCleanup, type CleanupProposal } from './run'
 import { canMatch, markupSources } from './dead-selectors'
 import { cancelCleanup, cleanupJob, estimateMinutes, follow, forgetCleanup, publicJob, resetCleanupForTests, startCleanup, timeLeft, type CleanupJob } from './job'
-import { cleanupRefusal, cleanupRunning } from './state'
+import { cleanupRefusal, cleanupRunning, replyRunning, replyStarted } from './state'
 import { sealSession } from '../session'
 import { uiText } from '../ui-text'
 import { duration, lineText, noteText } from '../../app/edit/cleanup'
@@ -369,6 +369,9 @@ test('a selector no page matches goes when nothing the design can write would ma
   assert.equal(canMatch('.dates li', sources), true)
   // Written by a template, a script, or a value of a template: it may match on a page tomorrow.
   assert.equal(canMatch('img.border', sources), true)
+  // An escaped name, and a class in markup quoted inside YAML, are not read for sure: they stay.
+  assert.equal(canMatch('.md\\:grid-cols-3', markupSources(['<div class="md:grid-cols-3"></div>'], [])), true)
+  assert.equal(canMatch('li.note', markupSources(['body: "<li class=\\"note\\">Hinweis</li>"'], [])), true)
   assert.equal(canMatch('.slide.is-active', sources), true)
   assert.equal(canMatch('.menu-group.is-open', sources), true)
   assert.equal(canMatch('span.bg-pink', sources), true)
@@ -445,6 +448,30 @@ test('a stopped cleanup ends as stopped, leaves no work folder, and writes nothi
     if (previous === undefined) delete process.env.CLEANUP_DIR
     else process.env.CLEANUP_DIR = previous
     fs.rmSync(work, { recursive: true, force: true })
+  }
+})
+
+test('a cleanup does not start while a chat reply is writing the draft', async () => {
+  const previous = process.env.EDITOR_SESSION_SECRET
+  process.env.EDITOR_SESSION_SECRET = 'test-secret'
+  try {
+    resetCleanupForTests()
+    const { POST } = await import('../../app/api/cleanup/route')
+    const token = await sealSession({ sub: 'ana', name: 'Ana', email: 'ana@example.org', exp: Date.now() + 600_000 })
+    const start = () => POST(new Request('http://editor.test/api/cleanup', { method: 'POST', headers: { cookie: `schlor_editor=${encodeURIComponent(token)}`, 'content-type': 'application/json' }, body: JSON.stringify({ action: 'start', language: 'de' }) }))
+    const ended = replyStarted()
+    assert.equal(replyRunning(), true)
+    const refused = await start()
+    assert.equal(refused.status, 409)
+    assert.match(((await refused.json()) as { error: string }).error, /^Gerade schreibt eine Antwort/)
+    assert.equal(cleanupJob(), null)
+    ended()
+    ended()
+    assert.equal(replyRunning(), false)
+  } finally {
+    resetCleanupForTests()
+    if (previous === undefined) delete process.env.EDITOR_SESSION_SECRET
+    else process.env.EDITOR_SESSION_SECRET = previous
   }
 })
 

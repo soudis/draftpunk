@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { initSite, readLayout, readPage, writePage } from '@schlor/generator'
-import { replaceEach, replaceOnce } from './edit'
+import { replaceEach, replacementsOf, replaceOnce } from './edit'
 import { slotDefAt, slotPath, withValueAt } from './slot-edit'
 import { contentTools, designTools } from './tools'
 import { beforeDesignWrite, createVerifier } from './verify'
@@ -166,6 +166,11 @@ const styles = (root: string) => path.join(root, 'design', 'styles.css')
 test('several replacements apply in order, all or nothing, and say which one did not match', () => {
   assert.deepEqual(replaceEach('a b c', [{ find: 'a', replace: 'x' }, { find: 'x b', replace: 'y' }], 'f'), { text: 'y c', count: 2 })
   assert.throws(() => replaceEach('a b c', [{ find: 'a', replace: 'x' }, { find: 'a', replace: 'z' }], 'f'), /Replacement 2 of 2: f: that text is not there\..*earlier replacement.*Nothing was written\./)
+  // Empty find and replace next to edits are fields a model filled in, not a second edit.
+  const edits = [{ find: 'a', replace: 'x' }]
+  assert.deepEqual(replacementsOf({ find: '', replace: '', edits }), edits)
+  assert.throws(() => replacementsOf({ find: 'b', replace: '', edits }), /not both/)
+  assert.deepEqual(replacementsOf({ find: 'a', replace: '' }), [{ find: 'a', replace: '', all: undefined }])
   assert.throws(() => replaceEach('a  b c', [{ find: 'c', replace: 'x' }, { find: 'a b', replace: 'z' }], 'f'), /Replacement 2 of 2: f: no exact match\. The text is there with different spacing/)
   // One replacement fails as it always did.
   assert.throws(() => replaceEach('a b c', [{ find: 'q', replace: 'x' }], 'f'), { message: 'f: that text is not there. Read it again and copy the part to change.' })

@@ -1133,15 +1133,13 @@ function activityText(language: EditorLanguage, activity: NonNullable<ReturnType
   return uiText(language, `activity.${toolKind(activity.tool)}`)
 }
 
-// Everything a reply did, folded into one line: the steps it took, the changes it saved, and how many steps did not
-// work. A failed step is shown only here, among the steps, so the conversation stays readable.
+// Everything a reply did, folded into one line: the steps it took and the changes it saved. A failed step, with what
+// went wrong, is shown only when the steps are opened, so the conversation stays readable.
 function WorkNotes({ language, entries, lines }: { language: EditorLanguage; entries: ToolEntry[]; lines: string[] }) {
   const running = entries.find((entry) => !entry.done)
-  const failed = entries.filter((entry) => entry.failed).length
   const steps = entries.length === 1 ? uiText(language, 'chat.stepOne') : uiText(language, 'chat.steps', { count: entries.length })
   const saved = lines.length === 0 ? '' : lines.length === 1 ? uiText(language, 'chat.savedOne') : uiText(language, 'chat.savedMany', { count: lines.length })
-  const failures = failed === 0 ? '' : uiText(language, 'chat.failedSteps', { count: failed })
-  const summary = [entries.length > 0 ? (running ? `${running.label}…` : steps) : '', saved, failures].filter(Boolean).join(' · ')
+  const summary = [entries.length > 0 ? (running ? `${running.label}…` : steps) : '', saved].filter(Boolean).join(' · ')
   return (
     <details className="work">
       <summary data-busy={running ? 'true' : undefined}>{summary}</summary>
@@ -1157,7 +1155,7 @@ function WorkNotes({ language, entries, lines }: { language: EditorLanguage; ent
           {entries.map((entry, index) => (
             <li key={index} data-failed={entry.failed ? 'true' : undefined}>
               {entry.done ? entry.label : `${entry.label}…`}
-              {entry.failed && <span className="work-failed"> · {uiText(language, 'chat.failedStep')}</span>}
+              {entry.failed && <span className="work-failed"> · {uiText(language, 'chat.failedStep')}{entry.error ? `: ${entry.error}` : ''}</span>}
             </li>
           ))}
         </ul>

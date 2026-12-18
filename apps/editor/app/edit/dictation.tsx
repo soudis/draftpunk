@@ -58,9 +58,11 @@ export function Dictation({ language, draftRef, recheck }: { language: EditorLan
     }
   }, [recheck])
 
-  // Leaving the chat stops the microphone.
+  // Leaving the chat stops the microphone, also one that opens after the chat is gone.
+  const mountedRef = useRef(true)
   useEffect(
     () => () => {
+      mountedRef.current = false
       finishRecording()
     },
     [],
@@ -78,7 +80,12 @@ export function Dictation({ language, draftRef, recheck }: { language: EditorLan
     setNote(null)
     setState('starting')
     try {
-      recorderRef.current = await startRecorder()
+      const recorder = await startRecorder()
+      if (!mountedRef.current) {
+        recorder.stop()
+        return
+      }
+      recorderRef.current = recorder
     } catch (error) {
       const name = error instanceof DOMException ? error.name : ''
       setNote({ key: name === 'NotAllowedError' || name === 'SecurityError' ? 'dictation.denied' : name === 'NotFoundError' ? 'dictation.noMic' : 'dictation.failed', bad: true })

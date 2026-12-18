@@ -3,7 +3,9 @@ import { generate } from '@schlor/generator'
 import { applyCleanup, discardUnusedPictures } from '@/lib/cleanup/apply'
 import { cancelCleanup, cleanupJob, estimateMinutes, forgetCleanup, publicJob, startCleanup } from '@/lib/cleanup/job'
 import { sitePages } from '@/lib/cleanup/proof'
+import { replyRunning } from '@/lib/cleanup/state'
 import { cleanupWriter } from '@/lib/cleanup/writer'
+import { worktreeClean } from '@/lib/git'
 import { currentModelSettings } from '@/lib/model-settings'
 import { sessionFromRequest } from '@/lib/session'
 import { previewDir, siteRoot } from '@/lib/site'
@@ -49,6 +51,8 @@ export async function POST(request: Request) {
   const root = siteRoot()
   const author = { name: session.name, email: session.email }
   try {
+    // A reply that is still writing would leave the cleanup a half-written draft, and its commit would void the run.
+    if (body.action === 'start' && !cleanupJob() && (replyRunning() || !worktreeClean(root))) return refusal(language, 'cleanup.error.busy', 409)
     if (body.action === 'start') return Response.json({ job: publicJob(startCleanup(root, session.name, cleanupWriter(currentModelSettings()), language)) })
     if (body.action === 'cancel') return Response.json({ job: publicJob(cancelCleanup()) })
     if (body.action === 'forget') {
