@@ -29,6 +29,9 @@ const MAX_CHECKED = 3
 // Files that change no page: what they hold is read by the agent or the editor, not drawn.
 const UNSEEN = new Set(['brief.md', 'rules.md'])
 
+/** Whether a design file reaches no built page, so a write to it is never looked at or compared, whatever its scope. */
+export const reachesNoPage = (target: string) => UNSEEN.has(target)
+
 /** The scope a write has when it names none: the layout of a layout file, nothing for the brief or the rules, else the site. */
 export function defaultScope(target: string): Scope | null {
   const layout = /^layouts\/([a-z0-9-]+)\//.exec(target)

@@ -1,9 +1,9 @@
 import { generate, pagesByLayout, pageUrl, readSiteConfig, slotExpectations } from '@schlor/generator'
-import { ReplyGate, shotId } from './before-after'
+import { ReplyGate, shotId, type Look } from './before-after'
 import { browserConfigured } from './browser'
 import { doneCheckProblem, type DoneCheck } from './done-checks'
 import { auditPage, DEFAULT_WATCH, pagePath, type ViewportName } from './page-audit'
-import { defaultScope, describeReach, scopeReach, type Reach, type Scope } from './scope'
+import { defaultScope, describeReach, reachesNoPage, scopeReach, type Reach, type Scope } from './scope'
 import { fail } from './tool-kit'
 
 /** A browser check put off because more writes were waiting: the pages it would have looked at, and whether to compare. */
@@ -73,8 +73,8 @@ export function pagesToCheck(root: string, layout?: string): string[] {
   return [...paths]
 }
 
-/** What a design write is for: the file, how far it reaches, and what must be true afterwards. */
-export type DesignIntent = { target: string; scope?: Scope; checks?: DoneCheck[] }
+/** What a design write is for: the file, how far it reaches, what must be true afterwards, and whether the look must stay the same. */
+export type DesignIntent = { target: string; scope?: Scope; checks?: DoneCheck[]; look?: Look }
 
 /** What the harness settled before a design write: the pages its scope reaches (none for the brief), and the line that lists them. */
 export type WritePlan = { reach: Reach | null; line: string; note?: string }
@@ -90,7 +90,8 @@ export async function beforeDesignWrite(root: string, verifier: Verifier, intent
     if (problem) fail(`${problem} Nothing was written.`)
     if (check.page) pagePath(root, check.page)
   }
-  const scope = intent.scope ?? defaultScope(intent.target)
+  // The brief and the rules reach no page, so a write to them is not compared, even with a scope.
+  const scope = reachesNoPage(intent.target) ? null : (intent.scope ?? defaultScope(intent.target))
   if (!scope) return { reach: null, line: '' }
   const reach = scopeReach(root, scope, intent.target)
   const line = describeReach(reach)
@@ -106,7 +107,7 @@ export async function beforeDesignWrite(root: string, verifier: Verifier, intent
       return { reach, line, note: `(The site could not be built for the pictures before the change: ${reason(error)}.)` }
     }
   }
-  const note = await verifier.gate.prepare(root, reach.checked, checks, pathOf)
+  const note = await verifier.gate.prepare(root, reach.checked, checks, pathOf, intent.look)
   return { reach, line, note: note ?? undefined }
 }
 

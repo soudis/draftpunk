@@ -124,13 +124,79 @@ function collectItems(root: Root): Item[] {
   return items
 }
 
+const SIDES = ['top', 'right', 'bottom', 'left']
+const LOGICAL_SIDES = ['block', 'inline', 'block-start', 'block-end', 'inline-start', 'inline-end']
+
+/**
+ * The properties a shorthand sets, so that a later shorthand overrides an earlier one of them: padding-block after
+ * padding-top. A logical side is the same as a physical one only in a horizontal writing mode, and only block-start and
+ * block-end name one side whatever the direction of the text: `horizontal` says whether the stylesheet keeps to that.
+ */
+export function shorthandCovers(shorthand: string, longhand: string, horizontal = true): boolean {
+  const short = shorthand.toLowerCase()
+  const long = longhand.toLowerCase()
+  if (short === long || short.startsWith('-') || long.startsWith('-')) return false
+  for (const box of ['margin', 'padding', 'scroll-margin', 'scroll-padding', 'inset']) {
+    const side = (name: string) => (box === 'inset' && SIDES.includes(name) ? name : `${box}-${name}`)
+    if (short === box) return SIDES.map(side).includes(long) || (horizontal && LOGICAL_SIDES.map((name) => `${box}-${name}`).includes(long))
+    if (short === `${box}-block`) return [`${box}-block-start`, `${box}-block-end`].includes(long) || (horizontal && [side('top'), side('bottom')].includes(long))
+    if (short === `${box}-inline`) return [`${box}-inline-start`, `${box}-inline-end`].includes(long) || (horizontal && [side('left'), side('right')].includes(long))
+    // One logical side and one physical side are the same side in a horizontal writing mode.
+    const pairs: [string, string][] = [
+      [`${box}-block-start`, side('top')],
+      [`${box}-block-end`, side('bottom')],
+    ]
+    if (horizontal && pairs.some(([a, b]) => (short === a && long === b) || (short === b && long === a))) return true
+  }
+  const parts = ['width', 'style', 'color']
+  if (short === 'border') return /^border-(top|right|bottom|left|block|inline|block-start|block-end|inline-start|inline-end)(-(width|style|color))?$|^border-(width|style|color)$|^border-image(-.+)?$/.test(long) && (horizontal || !/^border-(block|inline)/.test(long))
+  const sideBorder = /^border-(top|right|bottom|left)$/.exec(short)
+  if (sideBorder) return parts.some((part) => long === `${short}-${part}`)
+  const allSides = /^border-(width|style|color)$/.exec(short)
+  if (allSides) return SIDES.some((name) => long === `border-${name}-${allSides[1]}`)
+  const groups: Record<string, string[]> = {
+    'border-radius': ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius'],
+    overflow: ['overflow-x', 'overflow-y'],
+    gap: ['row-gap', 'column-gap', 'grid-row-gap', 'grid-column-gap'],
+    'place-items': ['align-items', 'justify-items'],
+    'place-content': ['align-content', 'justify-content'],
+    'place-self': ['align-self', 'justify-self'],
+    flex: ['flex-grow', 'flex-shrink', 'flex-basis'],
+    'flex-flow': ['flex-direction', 'flex-wrap'],
+    background: ['background-color', 'background-image', 'background-position', 'background-position-x', 'background-position-y', 'background-size', 'background-repeat', 'background-attachment', 'background-origin', 'background-clip'],
+    font: ['font-family', 'font-size', 'font-style', 'font-weight', 'font-stretch', 'font-variant', 'line-height'],
+    'text-decoration': ['text-decoration-line', 'text-decoration-color', 'text-decoration-style', 'text-decoration-thickness'],
+    outline: ['outline-color', 'outline-style', 'outline-width'],
+    'list-style': ['list-style-type', 'list-style-position', 'list-style-image'],
+    transition: ['transition-property', 'transition-duration', 'transition-timing-function', 'transition-delay'],
+    animation: ['animation-name', 'animation-duration', 'animation-timing-function', 'animation-delay', 'animation-iteration-count', 'animation-direction', 'animation-fill-mode', 'animation-play-state'],
+    columns: ['column-width', 'column-count'],
+    'grid-template': ['grid-template-rows', 'grid-template-columns', 'grid-template-areas'],
+    'grid-row': ['grid-row-start', 'grid-row-end'],
+    'grid-column': ['grid-column-start', 'grid-column-end'],
+  }
+  return groups[short]?.includes(long) ?? false
+}
+
+/** Whether every element and every state the stylesheet styles is laid out horizontally: no writing-mode turns it. */
+function horizontalOnly(root: Root): boolean {
+  let horizontal = true
+  root.walkDecls(/^writing-mode$/i, (decl) => {
+    if (!/^\s*horizontal-tb\s*$/i.test(decl.value)) horizontal = false
+  })
+  return horizontal
+}
+
 /** True when `winner` beats `loser` for every element `loser` reaches. */
-function beats(winner: Item, loser: Item, selector: string): boolean {
-  if (winner === loser || winner.prop !== loser.prop || !winner.selectors.includes(selector) || !implied(winner.context, loser.context)) return false
+function beats(winner: Item, loser: Item, selector: string, horizontal: boolean): boolean {
+  if (winner === loser || !winner.selectors.includes(selector) || !implied(winner.context, loser.context)) return false
+  const same = winner.prop === loser.prop
+  if (!same && !shorthandCovers(winner.prop, loser.prop, horizontal)) return false
   if (winner.important !== loser.important) return winner.important
   if (winner.order < loser.order) return false
-  // Two values of one property in one block are a fallback for older browsers (100vh, then 100dvh): both stay.
-  if (winner.rule === loser.rule) return squeeze(winner.decl.value) === squeeze(loser.decl.value)
+  // Two values of one property in one block are a fallback for older browsers (100vh, then 100dvh): both stay. So do
+  // longhands before their shorthand in one block (top, left, then inset), the old way before the new.
+  if (winner.rule === loser.rule) return same && squeeze(winner.decl.value) === squeeze(loser.decl.value)
   return true
 }
 
@@ -148,7 +214,8 @@ function add(findings: CssFinding[], kind: CssFindingKind, text: string, count =
 /** Declarations that a later declaration of the same property, on the same selector, in a context at least as wide, overrides. */
 function dropOverridden(root: Root, findings: CssFinding[]): void {
   const items = collectItems(root)
-  const dead = items.filter((item) => item.selectors.every((selector) => items.some((other) => beats(other, item, selector))))
+  const horizontal = horizontalOnly(root)
+  const dead = items.filter((item) => item.selectors.every((selector) => items.some((other) => beats(other, item, selector, horizontal))))
   const byProperty = new Map<string, { count: number; selectors: string[] }>()
   for (const item of dead) {
     const key = item.prop
@@ -156,7 +223,7 @@ function dropOverridden(root: Root, findings: CssFinding[]): void {
     entry.count += 1
     if (!entry.selectors.includes(label(item.selectors))) entry.selectors.push(label(item.selectors))
     byProperty.set(key, entry)
-    item.decl.remove()
+    removeDeclaration(item.decl)
   }
   for (const [prop, entry] of byProperty) {
     const where = entry.selectors.slice(0, 3).join('; ') + (entry.selectors.length > 3 ? ` and ${entry.selectors.length - 3} more` : '')
@@ -199,6 +266,30 @@ function leadingComments(node: ChildNode): Comment[] {
     current = previous
   }
   return comments
+}
+
+/**
+ * A declaration goes with the comment right above it when that comment is about it alone: nothing follows the
+ * declaration directly, or a blank line or another comment does. A comment above a group of declarations stays.
+ */
+function removeDeclaration(decl: Declaration): void {
+  const next = decl.next()
+  const alone = !next || next.type === 'comment' || /\n\s*\n/.test(next.raws.before ?? '')
+  if (alone) for (const comment of leadingComments(decl)) comment.remove()
+  decl.remove()
+}
+
+/** Nodes moved into a rule, written as its own lines: one indentation, no blank line, a comment's lines indented too. */
+function asRuleLines(nodes: ChildNode[], into: Rule): ChildNode[] {
+  const first = into.first?.raws.before?.replace(/^\n+/, '') ?? ''
+  const indent = /^[ \t]*$/.test(first) && first ? first : '  '
+  return nodes.map((node) => {
+    const copy = node.clone()
+    copy.raws.before = `\n${indent}`
+    // A comment from the top level moves one indentation in, its later lines with it.
+    if (copy.type === 'comment' && node.parent?.type !== 'rule') copy.text = copy.text.replace(/\n(?=[^\n])/g, `\n${indent}`)
+    return copy
+  })
 }
 
 function removeWithComments(node: ChildNode): void {
@@ -295,14 +386,17 @@ function mergeBlocks(root: Root, findings: CssFinding[]): void {
       const from = lastIndex(earlier.rule, order)
       const to = order.get(later.rule) ?? 0
       const comments = leadingComments(earlier.rule)
+      // The comments above a block go with its declarations, as lines of the block they join.
       if (!conflictBetween(root, from, to, familiesOf(earlier.rule))) {
-        later.rule.prepend(...[...comments, ...earlier.rule.nodes].map((node) => node.clone()))
+        later.rule.prepend(...asRuleLines([...comments, ...earlier.rule.nodes], later.rule))
         for (const comment of comments) comment.remove()
         const parent = earlier.rule.parent as Container | undefined
         earlier.rule.remove()
         pruneEmpty(parent)
       } else if (!conflictBetween(root, from, to, familiesOf(later.rule))) {
-        earlier.rule.append(...later.rule.nodes.map((node) => node.clone()))
+        const own = leadingComments(later.rule)
+        earlier.rule.append(...asRuleLines([...own, ...later.rule.nodes], earlier.rule))
+        for (const comment of own) comment.remove()
         const parent = later.rule.parent as Container | undefined
         later.rule.remove()
         pruneEmpty(parent)

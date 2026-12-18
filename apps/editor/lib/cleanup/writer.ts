@@ -6,5 +6,5 @@ import type { Writer } from './run'
 export function cleanupWriter(settings: { baseURL: string; apiKey: string; model: string }): Writer | undefined {
   if (!settings.apiKey) return undefined
   const model = modelFor(settings, { model: settings.model, thinking: 'on' })
-  return async (prompt) => (await generateText({ model, prompt, maxRetries: 2 })).text
+  return async (prompt, signal) => (await generateText({ model, prompt, maxRetries: 2, abortSignal: signal })).text
 }

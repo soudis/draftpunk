@@ -102,6 +102,8 @@ export function git(root: string, args: string[], author?: GitAuthor): string {
   const identity = author ? ['-c', `user.name=${author.name}`, '-c', `user.email=${author.email}`] : []
   return execFileSync('git', ['-C', root, '-c', `safe.directory=${root}`, '-c', 'core.editor=true', ...identity, ...args], {
     encoding: 'utf8',
+    // A large diff (an import, say) is longer than the default megabyte; past it git's answer would be lost.
+    maxBuffer: 64 * 1024 * 1024,
     // A failed check such as merge-base --is-ancestor is an answer, not something to print.
     stdio: ['ignore', 'pipe', 'pipe'],
   })

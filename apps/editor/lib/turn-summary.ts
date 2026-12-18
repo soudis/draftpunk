@@ -1,7 +1,7 @@
 import type { TextStreamPart, ToolSet } from 'ai'
 import { UNSEEN_TOOLS } from './chat-pieces'
 import { toolKind } from './activity'
-import type { EditorLanguage } from './ui-text'
+import { type EditorLanguage, type TextKey, uiText } from './ui-text'
 
 /** One tool call of a turn, as the harness saw it: what it was called on, and whether it failed. */
 export type ToolLogEntry = { tool: string; target: string; error?: string }
@@ -29,54 +29,56 @@ export function endedShort(end: TurnEnd): boolean {
   return end.steps >= end.stepLimit || end.finishReason !== 'stop' || !end.lastStepText
 }
 
-const WORDS = {
-  de: {
-    limit: (steps: number) => `Diese Antwort hat ihre Grenze von ${steps} Schritten erreicht und wurde abgebrochen, bevor ich sie zu Ende schreiben konnte.`,
-    cut: 'Diese Antwort wurde abgebrochen, bevor ich sie zu Ende schreiben konnte.',
-    log: 'Was in dieser Antwort geschehen ist, laut Protokoll:',
-    none: 'Es wurde nichts geändert.',
-    failed: 'fehlgeschlagen',
-    times: (count: number) => `${count}×`,
-    unchecked: 'Nach der letzten Änderung wurde nichts angesehen oder geprüft: ob sie wirkt, ist nicht bestätigt.',
-    held: (verdict: GateVerdict) =>
-      `Die letzte Designänderung ist nicht fertig: ${[
-        verdict.unchanged ? 'vorher und nachher sieht die Seite gleich aus' : '',
-        verdict.failing.length > 0 ? `diese Prüfung schlägt fehl: ${verdict.failing.join('; ')}` : '',
-      ]
-        .filter(Boolean)
-        .join(', und ')}.`,
-    reads: (count: number) => `Dazu ${count} Lese- und Prüfschritte.`,
-    next: 'Schreib „weiter“, damit ich dort weitermache, oder sag, was anders sein soll.',
-  },
-  en: {
-    limit: (steps: number) => `This reply reached its limit of ${steps} steps and was stopped before I could finish writing it.`,
-    cut: 'This reply was stopped before I could finish writing it.',
-    log: 'What happened in this reply, from its log:',
-    none: 'Nothing was changed.',
-    failed: 'failed',
-    times: (count: number) => `${count}×`,
-    unchecked: 'Nothing was looked at or checked after the last change: whether it works is not confirmed.',
-    held: (verdict: GateVerdict) =>
-      `The last design change is not done: ${[
-        verdict.unchanged ? 'the page looks the same before and after it' : '',
-        verdict.failing.length > 0 ? `this check fails: ${verdict.failing.join('; ')}` : '',
-      ]
-        .filter(Boolean)
-        .join(', and ')}.`,
-    reads: (count: number) => `Besides that, ${count} steps that read or checked.`,
-    next: 'Write “continue” and I will pick up from there, or say what should be different.',
-  },
-} as const
+/** What a change was made to, in the person's words: never a tool or a file name. */
+export type ChangeArea = 'look' | 'colors' | 'menu' | 'labels' | 'brief' | 'rules' | 'pages' | 'events' | 'pictures' | 'setup' | 'other'
+
+const AREA_BY_TOOL: Record<string, ChangeArea> = {
+  copy_menu: 'menu',
+  add_rule: 'rules',
+  add_font: 'look',
+  write_page: 'pages',
+  set_slot: 'pages',
+  edit_slot: 'pages',
+  delete_page: 'pages',
+  delete_pages: 'pages',
+  set_homepage_news: 'pages',
+  import_pages: 'pages',
+  write_event: 'events',
+  write_place: 'events',
+  delete_event: 'events',
+  delete_place: 'events',
+  import_events: 'events',
+  accept_setup: 'setup',
+  propose_setup: 'setup',
+}
+
+const PICTURE_TOOLS = /^(?:save_picture|fit_picture|discard_picture|set_asset|set_picture_alt|describe_pictures|edit_picture|svg_\w+|write_svg|trace_picture|render_graphic|generate_image)$/
+
+/** The part of the site a change touched, from the tool and the file it was called on. */
+export function changeArea(tool: string, target: string): ChangeArea {
+  if (AREA_BY_TOOL[tool]) return AREA_BY_TOOL[tool]
+  if (PICTURE_TOOLS.test(tool)) return 'pictures'
+  if (/(?:design|layout|section)/.test(tool)) {
+    if (/tokens\.ya?ml$/.test(target)) return 'colors'
+    if (/nav\.ya?ml$/.test(target)) return 'menu'
+    if (/labels\.ya?ml$/.test(target)) return 'labels'
+    if (/brief\.md$/.test(target)) return 'brief'
+    if (/rules\.md$/.test(target)) return 'rules'
+    return 'look'
+  }
+  return 'other'
+}
 
 /**
  * The words the harness adds to a reply that ended short, written from the tool log, so a reply is never empty and
- * never claims more than the log shows. When the reply gate holds the last design change back, it says that change is
- * not done. Null when the turn ended as it should.
+ * never claims more than the log shows. It says in plain words what was changed and what did not work, without tool
+ * names, files or error texts: those are in the steps. When the reply gate holds the last design change back, it says
+ * that change is not done. Null when the turn ended as it should.
  */
 export function turnSummary(log: ToolLogEntry[], end: TurnEnd, language: EditorLanguage, gate?: GateVerdict | null): string | null {
   if (!endedShort(end)) return null
-  const words = WORDS[language]
-  const changes = new Map<string, { line: string; count: number }>()
+  const say = (key: TextKey, values?: Record<string, string | number>) => uiText(language, key, values)
+  const areas = new Map<ChangeArea, { done: number; failed: number }>()
   let lastChange = -1
   let lastCheck = -1
   let reads = 0
@@ -89,19 +91,23 @@ export function turnSummary(log: ToolLogEntry[], end: TurnEnd, language: EditorL
       return
     }
     if (!entry.error) lastChange = index
-    const line = `${entry.tool}${entry.target ? ` ${entry.target}` : ''}${entry.error ? ` — ${words.failed}: ${entry.error.split('\n')[0].slice(0, 140)}` : ''}`
-    const known = changes.get(line)
-    if (known) known.count += 1
-    else changes.set(line, { line, count: 1 })
+    const area = changeArea(entry.tool, entry.target)
+    const count = areas.get(area) ?? { done: 0, failed: 0 }
+    if (entry.error) count.failed += 1
+    else count.done += 1
+    areas.set(area, count)
   })
-  const lines = [end.steps >= end.stepLimit ? words.limit(end.stepLimit) : words.cut, '', words.log]
-  if (changes.size === 0) lines.push(`- ${words.none}`)
-  for (const { line, count } of [...changes.values()].slice(0, 20)) lines.push(`- ${line}${count > 1 ? ` (${words.times(count)})` : ''}`)
-  if (changes.size > 20) lines.push(`- …`)
-  if (reads > 0) lines.push('', words.reads(reads))
-  if (gate?.blocking) lines.push('', words.held(gate))
-  else if (lastChange >= 0 && lastCheck < lastChange) lines.push('', words.unchecked)
-  lines.push('', words.next)
+  const lines = [end.steps >= end.stepLimit ? say('summary.limit', { count: end.stepLimit }) : say('summary.cut'), '', say('summary.log')]
+  if (areas.size === 0) lines.push(`- ${say('summary.none')}`)
+  for (const [area, count] of areas) {
+    const where = say(`summary.area.${area}`)
+    if (count.done > 0) lines.push(`- ${count.done === 1 ? say('summary.doneOne', { area: where }) : say('summary.doneMany', { count: count.done, area: where })}`)
+    if (count.failed > 0) lines.push(`- ${count.failed === 1 ? say('summary.failedOne', { area: where }) : say('summary.failedMany', { count: count.failed, area: where })}`)
+  }
+  if (reads > 0) lines.push('', say('summary.reads', { count: reads }))
+  if (gate?.blocking) lines.push('', say(gate.unchanged ? 'summary.heldUnchanged' : gate.failing.length > 0 ? 'summary.heldFailing' : 'summary.held'))
+  else if (lastChange >= 0 && lastCheck < lastChange) lines.push('', say('summary.unchecked'))
+  lines.push('', say('summary.next'))
   return lines.join('\n')
 }
 

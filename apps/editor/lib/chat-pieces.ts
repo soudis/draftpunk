@@ -1,10 +1,12 @@
 import { savedChange, toolPartName } from './activity'
 import { stripLeakedCalls } from './leaked-calls'
 
+/** One step of a reply. A failed step, with what went wrong, is shown only among the expanded steps, never in the conversation. */
+export type ToolEntry = { label: string; done: boolean; failed?: boolean; error?: string }
+
 export type ChatPiece =
   | { kind: 'text'; text: string }
-  | { kind: 'error'; text: string }
-  | { kind: 'tools'; entries: { label: string; done: boolean }[] }
+  | { kind: 'tools'; entries: ToolEntry[] }
   | { kind: 'saves'; lines: string[] }
 
 type Part = {
@@ -18,7 +20,7 @@ type Part = {
 
 export function chatPieces(parts: Part[]): ChatPiece[] {
   const pieces: ChatPiece[] = []
-  let tools: { label: string; done: boolean }[] = []
+  let tools: ToolEntry[] = []
   let saves: string[] = []
   const flushTools = () => {
     if (tools.length === 0) return
@@ -42,10 +44,10 @@ export function chatPieces(parts: Part[]): ChatPiece[] {
     }
     const name = toolPartName(part)
     if (!name || UNSEEN_TOOLS.has(name)) continue
-    if (part.state === 'output-error' && typeof part.errorText === 'string') {
-      flushTools()
+    if (part.state === 'output-error') {
       flushSaves()
-      pieces.push({ kind: 'error', text: part.errorText })
+      const error = typeof part.errorText === 'string' ? part.errorText.split('\n')[0].trim().slice(0, 240) : ''
+      tools.push({ label: toolLabel(name), done: true, failed: true, ...(error ? { error } : {}) })
       continue
     }
     const change = savedChange(part)
@@ -55,8 +57,7 @@ export function chatPieces(parts: Part[]): ChatPiece[] {
       continue
     }
     flushSaves()
-    const done = part.state === 'output-available' || part.state === 'output-error'
-    tools.push({ label: toolLabel(name), done })
+    tools.push({ label: toolLabel(name), done: part.state === 'output-available' })
   }
   flushTools()
   flushSaves()

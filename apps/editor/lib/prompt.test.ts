@@ -72,3 +72,21 @@ test('the prompt lists the last changes other people made to the draft, after ev
   assert.match(forBea, /Ada: Der Entwurf sagt jetzt warm\. \(design\/brief\.md\)$/)
   assert.equal(systemPrompt('edit', root).includes('other people'), false, 'without a person, as in the evals, nothing is listed')
 })
+
+test('the reply is written for a person who is not technical: plain, short for a small change, numbers only when asked', () => {
+  const prompt = systemPrompt('edit', site(), new Date(), { browser: true })
+  const rules = prompt.slice(0, prompt.indexOf('# This site'))
+  assert.match(rules, /## Your reply\n- The person is not technical\. Write in their language, in plain words about what one sees/)
+  assert.match(rules, /Leave out px and color values, classes and selectors, file names, tool names/)
+  assert.match(rules, /unless the person used them or asks technically/)
+  assert.match(rules, /A small change is told in at most three sentences\. A question, an analysis or a larger request gets as much as it needs/)
+  assert.match(rules, /Add no side notes the person did not ask for/)
+  assert.match(rules, /When something did not work, say what the person will still see wrong, without measurements[^\n]*Never defend or explain the tools\./)
+  assert.match(rules, /The first sentence, the line in the history, is plain too\./)
+  assert.match(rules, /comes from measure, and you tell it only when the person asks for it/)
+  // The example of the history line carries no code, and the static rules hold no color value.
+  assert.match(rules, /such as "The band under the header is red now\."/)
+  assert.equal(/#[0-9a-f]{6}\b/i.test(rules), false)
+  // The reply rules hold in setup too, and without a browser.
+  assert.match(systemPrompt('setup', site()), /## Your reply/)
+})

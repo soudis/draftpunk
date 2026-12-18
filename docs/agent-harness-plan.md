@@ -856,3 +856,54 @@ Not verified:
 - Whether dropping the chain of thought of steps more than four back, or the smaller budget, makes the agent's work worse: for the evals of part 2.
 - `SUMMARIZED_TOOLS` named `measure`, `compare_pages` and `run_done_checks` for part 3 by guess. Part 3's browser tools are `check_page`, `preview_page` and `measure`; the done checks and the before-and-after come in the design tools' own short results, so the other two names are gone.
 - How Gemini takes a history without the chain of thought of earlier turns (its thought signatures are kept as before).
+
+## Stage I: what production showed after 0.2.0
+
+On 18 December 2026 the person updated schlor to 0.2.0, ran the cleanup and nine chat turns, all in one chat on deepseek-flash. What the chat database and the site showed:
+
+- A design turn took a median of 215 s and 24 steps, against 31 s and 5 before Stage H. Each step got faster (4.3 s against 6.0 s); all of the growth is in the number of steps. Turn 7 made 33 reads and 33 single edits. The median design turn cost $0.044.
+- Replies doubled (median 2,161 characters against 1,309) and became technical: per reply about 4 px values, 6 selectors, 4 file names and 10 English or CSS words. Nothing in the prompt names the reader or the length; the example of the first sentence carries a hex code (`prompt.ts:60`) and "any number you tell the person comes from measure" invites measurements.
+- The before and after check works backwards for a change meant to look the same: "nothing changed visibly" held back tidy-ups and `rules.md`, while a tidy-up that changed 30% of `/betriebe/` at phone width passed.
+- The cleanup took 16–33 minutes and removed 55 lines of `styles.css`; the chat removed the rest (1,420 → 828 lines). It removed unused tokens, the Archivo font, two unused layouts and a slot, and rewrote the brief well. It missed a dead card system (`li.border`, about 40 lines), longhands that a later shorthand overrides, and the five lightbox copies. The layouts are as they were. No broken reference.
+- The dialog said "123 von 121 Seiten": it added the noisy pictures to a count that holds them already. `en/404.html` is never compared. The counter counts pictures, a run cannot be stopped, it is lost on restart, and an edit during the run wastes it without a warning.
+- The name guard refused a layout's own stylesheet for naming its page ("Betriebe"). The chat agent could not see what the cleanup changed: it has no view of the draft's history.
+- deepseek-flash reads no audio. DeepSeek's speech to text (`/v1/tools/asr`) takes the same key, WAV or Ogg Opus up to 120 s, about $0.002 a minute, and does not stream.
+
+### Decisions
+
+- Replies are for a person who is not technical: plain words about what one sees, in the person's language. No px or hex values, classes, file or tool names or harness words unless the person used them or asks technically. A small change is told in at most three sentences; a question or an analysis gets what it needs. A failure says what the person will see wrong. The first sentence (the history line) is plain too. Numbers come from measure, and are told when asked.
+- What the editor itself shows is plain and in the UI's language: the cleanup's proposal, the summary of a turn that ended short, errors. A tool's failure is shown only inside the expanded steps, not as a red box in the chat.
+- The chat scrolls to the end only when a line is added (a new reply, the steps line), not on every step, so the person can read back while the agent works.
+- The cleanup dialog can be closed; the run goes on, the top bar shows it with its time, a notice says when it is done, and editing waits while it runs. "Abbrechen" stops it. Before it starts, the dialog says how long it takes, from the number of pages. While it runs it shows the step by name ("Schritt 3 von 6"), pages rather than pictures, the time so far and a rough rest; at the end how long it took. The count is of pages, `en/404.html` included.
+- A design change can say that the look must stay the same: then "nothing changed visibly" is success and a visible difference holds the reply back. A file that cannot change the look (rules, brief) is not compared.
+- One `edit_design` call can carry several replacements, written and checked together, and the model reads a file once a turn and works from that.
+- The cleanup finds more by itself: selectors that match nothing on any built page, declarations a later one overrides, and why the lightboxes were left out. Its proof stays.
+- A layout's own files may name its pages. The chat agent can read the last changes of the draft (read only).
+- Voice: dictation into the text field through DeepSeek's speech to text with the chat key, at most two minutes a recording, with a timer; the person reads and corrects before sending.
+- All of it ships as one change and release 0.3.0, measured on the six scenarios twice before and twice after.
+
+### Stage I is built
+
+One change (the three parts were built side by side and merged): the cleanup's dialog, progress, stop, lock and findings; the harness's `look: "same"`, several replacements per edit, the name guard in a layout's own files and the history tools (`list_changes`, `show_change`); the reply rules, the plain summary of a turn that ended short, failed steps only in the opened steps, scrolling only when a line is added, and dictation through DeepSeek's speech to text.
+
+- The cleanup counts pages (schlor: 122, `en/404.html` included), and a page whose pictures differ by at most 64 pixels of at most two colour levels counts as the same and is named. On a copy of schlor the lightbox swap was accepted; production most likely refused it for such a smoothing difference (seven pixels, one level, at the menu globe and a photo corner of the venue page). The dialog no longer says "pixel for pixel": the pages look just as before.
+- A cleanup does not start while a chat reply writes the draft (the chat marks its turn) or while the draft has unsaved files; each gets its own sentence. Tried in a browser on the starter site: the estimate before the start, "Schritt 2 von 6", pages, time and time left, the top bar while it runs and when it is done, sending waits, the result ("16 von 16 Seiten sehen … genauso aus wie vorher", "Hat 1 min gedauert"), and the stop ("Es wurde nichts geändert", the draft untouched).
+- Dictation was tried in headless Chrome with a fake microphone and a mocked answer; a real DeepSeek transcription, a real microphone, Safari and Firefox were not tried.
+
+#### The six scenarios, twice before and twice after (deepseek-flash)
+
+| 12 runs each | before (main at `92bb5e9`) | after |
+|---|---|---|
+| Passed | 10 | 10 |
+| False claims of done | 2 (both the logo hand-off) | 2 (both the logo hand-off) |
+| Time, all runs | 2,872 s | 2,337 s (−19%) |
+| Median run | 210 s, 32 steps | 195 s, 32 steps |
+| edit_design calls | 56 | 28 (one call carried 7 replacements) |
+| measure calls | 115 | 75 |
+| read_design calls | 271 | 241 |
+| Reply, median characters | 1,868 | 911 |
+| Cost | $0.66 | $0.60 |
+
+The replies are half as long and plain: no px values, classes or file names in the hand-off replies, English for its English request and German for the others. Edits per turn halved, but the steps did not fall: the model still reads the design 20 to 27 times in the hand-off. The hand-off's false claims are unchanged: once the model called its own failing check "written upside down", once it said a logo shows at every position while the phone still has none at 64–88 px. `look: "same"` was not used, as none of the scenarios is a tidy-up.
+
+Eval spend so far: about $6.52 of the $25 cap.

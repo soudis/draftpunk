@@ -1,3 +1,4 @@
+import { cleanupRunning } from './cleanup/state'
 import { commitAll, worktreeClean } from './git'
 import { pictureForVision, suggestPicture } from './picture-vision'
 import { detectPicture, picturesWithoutWords, readPictureBytes, setPictureDescription, stemFromFilename } from './pictures'
@@ -68,7 +69,8 @@ export function defaultDescribeDeps(): DescribeDeps {
       if (!suggested.description) throw new Error('no description')
       return { description: suggested.description, tags: suggested.tags }
     },
-    idle: (root) => worktreeClean(root),
+    // A cleanup writes its change only onto the draft it started from: the descriptions wait until it is done.
+    idle: (root) => worktreeClean(root) && !cleanupRunning(),
     save: (root, message) => {
       commitAll(root, message, { name: 'Bildbeschreibung', email: 'editor@draftpunk.local' }, 'picture')
     },

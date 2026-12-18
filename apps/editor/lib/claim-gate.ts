@@ -2,11 +2,12 @@ import { wrapLanguageModel, type LanguageModel, type LanguageModelMiddleware } f
 import type { ReplyGate } from './before-after'
 
 // A reply may say a design change is done only when the harness has seen it. When the latest comparison of the reply's
-// change shows nothing changed visibly, or a done check fails, and the model then ends the reply in words, those words
-// are held back and the model is asked once more with what the harness saw. A step that calls a tool passes as it is.
+// change shows nothing changed visibly, or a done check fails (a change meant to look the same that changed visibly
+// counts as one), and the model then ends the reply in words, those words are held back and the model is asked once
+// more with what the harness saw. A step that calls a tool passes as it is.
 
 export function holdNote(report: string): string {
-  return `Before your reply ends, the harness looked at the change:\n${report}\nYour last words were not shown to the person. Do not say the change is done. Look again and fix it, or say plainly what did not work and what you saw.`
+  return `Before your reply ends, the harness looked at the change:\n${report}\nYour last words were not shown to the person. Do not say the change is done. Look again and fix it, or tell the person in plain words what they will see that is wrong. Leave out measurements, percentages, coordinates, selectors and file names.`
 }
 
 type Part = { type: string; [key: string]: unknown }

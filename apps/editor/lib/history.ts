@@ -16,6 +16,8 @@ export const READ_TOOLS = new Set([
   'list_design',
   'read_design',
   'read_website',
+  'list_changes',
+  'show_change',
 ])
 
 const STUB_OVER = 400

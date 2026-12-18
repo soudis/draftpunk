@@ -15,6 +15,7 @@ import {
   probeSelector,
   propertyFamilies,
   repeatedDefinitions,
+  shorthandCovers,
   ruleProbes,
   undouble,
 } from './css-merge'
@@ -248,4 +249,97 @@ test('a rule that reaches one layout moves into its style.css, unless the move w
   // Moved alone, a rule that a later shared rule overrode would win: it stays.
   const alone = moveToLayouts(css, new Map([...targets].filter(([key]) => key.endsWith('|.room-title'))), {})
   assert.deepEqual(alone.moved, {})
+})
+
+test('a longhand that a later shorthand of the same selector sets goes (schlor: padding-top and padding-bottom, then padding-block)', () => {
+  const css = `.site-bar nav > a, .site-bar nav > .menu-group > a {
+  gap: 0.5rem;
+  padding-top: calc(0.5rem + 4px);
+  padding-bottom: calc(0.5rem - 4px);
+}
+.lang { color: red; }
+.site-bar nav > a, .site-bar nav > .menu-group > a, .site-bar nav > .lang-picker {
+  display: inline-flex;
+  padding-block: 0.5rem;
+}
+`
+  const result = mergeStylesheet(css)
+  assert.ok(!result.css.includes('padding-top'))
+  assert.ok(!result.css.includes('padding-bottom'))
+  assert.ok(result.css.includes('gap: 0.5rem'))
+  assert.ok(result.findings.some((finding) => finding.kind === 'overridden' && finding.text.startsWith('padding-top')))
+})
+
+test('longhands stay where a shorthand may not cover them: a vertical writing mode, one block, a narrower condition, another selector', () => {
+  assert.ok(shorthandCovers('padding-block', 'padding-top'))
+  assert.ok(shorthandCovers('margin', 'margin-inline-start'))
+  assert.ok(shorthandCovers('background', 'background-image'))
+  assert.ok(shorthandCovers('border', 'border-left-color'))
+  assert.ok(!shorthandCovers('padding-inline', 'padding-top'))
+  assert.ok(!shorthandCovers('padding-block', 'padding-top', false))
+  assert.ok(!shorthandCovers('padding-top', 'padding'))
+  assert.ok(!shorthandCovers('font', 'font-feature-settings'))
+  const vertical = '.a { padding-top: 1rem; } .b { writing-mode: vertical-rl; } .a { padding-block: 2rem; }'
+  assert.ok(mergeStylesheet(vertical).css.includes('padding-top'))
+  const fallback = '.a { top: 0; left: 0; inset: 0; }'
+  assert.ok(mergeStylesheet(fallback).css.includes('top: 0'))
+  const narrower = '.a { padding-top: 1rem; } @media (min-width: 40rem) { .a { padding-block: 2rem; } }'
+  assert.ok(mergeStylesheet(narrower).css.includes('padding-top'))
+  const other = '.a, .b { padding-top: 1rem; } .a { padding-block: 2rem; }'
+  assert.ok(mergeStylesheet(other).css.includes('padding-top'))
+  const important = '.a { padding-top: 1rem !important; } .a { padding-block: 2rem; }'
+  assert.ok(mergeStylesheet(important).css.includes('padding-top'))
+})
+
+test('joined blocks keep their comments with their declarations, as lines of the block (schlor: .site-bar > div)', () => {
+  const css = `/* Die Leistenzeile, auf jeder Seite dieselbe:
+   knapp über dem Logo. */
+.site-bar > div {
+  padding-top: 0.25rem;
+}
+
+/* Kein Raster mehr. */
+.site-bar > div {
+  display: flex;
+}
+`
+  const result = mergeStylesheet(css).css
+  assert.equal(
+    result,
+    `/* Kein Raster mehr. */
+.site-bar > div {
+  /* Die Leistenzeile, auf jeder Seite dieselbe:
+     knapp über dem Logo. */
+  padding-top: 0.25rem;
+  display: flex;
+}
+`,
+  )
+  // When the later block joins the earlier one, its comment goes along instead of staying behind alone.
+  const later = mergeStylesheet(`.a { margin: 0; }
+.b { margin-top: 1rem; }
+/* Der Inhalt darf überstehen. */
+.a { overflow: visible; }
+`).css
+  assert.equal(flat(later), '.a { margin: 0; /* Der Inhalt darf überstehen. */ overflow: visible; } .b { margin-top: 1rem; }')
+})
+
+test('the comment right above an overridden declaration goes with it; one above a group stays', () => {
+  const css = `.site-bar {
+  position: sticky;
+  /* Kein Scroll-Anchoring. */
+  overflow-anchor: none;
+
+  z-index: 50;
+}
+.site-bar {
+  /* Beides zusammen. */
+  color: red;
+  background: blue;
+}
+.site-bar { overflow-anchor: auto; color: green; }
+`
+  const result = mergeStylesheet(css).css
+  assert.ok(!result.includes('Kein Scroll-Anchoring'))
+  assert.ok(result.includes('Beides zusammen'))
 })

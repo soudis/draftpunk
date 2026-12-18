@@ -1,49 +1,48 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { commitAll, git, worktreeClean, type GitAuthor } from '../git'
-import type { HistoryResult } from '../history-log'
 import { discardPicture } from '../pictures'
+import { uiText, type EditorLanguage, type TextKey } from '../ui-text'
 import type { CleanupProposal } from './run'
 import { unusedPictures } from './unused'
+
+/** A change written, or why not: a text the route gives in the person's language, and a detail for the curious. */
+export type CleanupWriteResult = { ok: true; revision: string; discarded?: string[] } | { ok: false; error: TextKey; detail?: string }
 
 function kilobytes(bytes: number): string {
   return `${(bytes / 1024).toFixed(1)} KB`
 }
 
-/** The change's message: one sentence of what it did. */
-export function cleanupMessage(proposal: CleanupProposal): string {
+/** The change's message: one sentence of what it did, in the language of the person who writes it. */
+export function cleanupMessage(proposal: CleanupProposal, language: EditorLanguage = 'de'): string {
+  const t = (key: TextKey, values?: Record<string, string | number>) => uiText(language, key, values)
   const pieces: string[] = []
-  if (proposal.stylesheet.after !== proposal.stylesheet.before) pieces.push(`the stylesheet from ${kilobytes(proposal.stylesheet.before)} to ${kilobytes(proposal.stylesheet.after)}`)
+  if (proposal.stylesheet.after !== proposal.stylesheet.before) pieces.push(t('cleanup.commit.stylesheet', { before: kilobytes(proposal.stylesheet.before), after: kilobytes(proposal.stylesheet.after) }))
   const count = (kind: string) => proposal.removed.filter((item) => item.kind === kind).length
-  const unused = (kind: string, noun: string) => {
-    const n = count(kind)
-    if (n) pieces.push(`${n} unused ${noun}${n === 1 ? '' : 's'}`)
-  }
-  unused('token', 'token')
-  unused('font', 'font')
-  unused('layout', 'layout')
-  if (count('slot')) pieces.push('slots no template reads')
-  unused('label', 'label')
-  const shared = proposal.parts.find((part) => part.title === 'Shared parts')?.lines.some((line) => line.includes('now use'))
-  if (shared) pieces.push('the lightbox behavior instead of script copies')
-  if (proposal.brief.after) pieces.push('a new brief')
-  return pieces.length > 0 ? `Cleaned up the design: ${pieces.join(', ')}` : 'Cleaned up the design'
+  if (count('token')) pieces.push(t('cleanup.commit.tokens', { count: count('token') }))
+  if (count('font')) pieces.push(t('cleanup.commit.fonts', { count: count('font') }))
+  if (count('layout')) pieces.push(t('cleanup.commit.layouts', { count: count('layout') }))
+  if (count('slot')) pieces.push(t('cleanup.commit.slots'))
+  if (count('label')) pieces.push(t('cleanup.commit.labels', { count: count('label') }))
+  if (proposal.parts.some((part) => part.lines.some((line) => line.key === 'cleanup.line.behaviors'))) pieces.push(t('cleanup.commit.lightbox'))
+  if (proposal.brief.after) pieces.push(t('cleanup.commit.brief'))
+  return pieces.length > 0 ? t('cleanup.commit.some', { pieces: pieces.join(', ') }) : t('cleanup.commit.plain')
 }
 
 /**
  * Write the proposal as one change of the draft: only onto the change it started from, and only while no reply is
  * writing. It becomes a change like any other, so it can be undone or restored from the history.
  */
-export function applyCleanup(root: string, proposal: CleanupProposal, author: GitAuthor): HistoryResult {
-  if (!worktreeClean(root)) return { ok: false, error: 'A reply is changing files right now. Try again when it is done.' }
+export function applyCleanup(root: string, proposal: CleanupProposal, author: GitAuthor, language: EditorLanguage = 'de'): CleanupWriteResult {
+  if (!worktreeClean(root)) return { ok: false, error: 'cleanup.error.busy' }
   const head = git(root, ['rev-parse', 'HEAD']).trim()
-  if (head !== proposal.base) return { ok: false, error: 'The draft changed since the cleanup started. Start it again.' }
-  if (proposal.files.length === 0) return { ok: false, error: 'The cleanup found nothing to change.' }
+  if (head !== proposal.base) return { ok: false, error: 'cleanup.error.changed' }
+  if (proposal.files.length === 0) return { ok: false, error: 'cleanup.error.nothing' }
   const after = path.join(proposal.workDir, 'after')
   // Everything is checked before anything is written, so a refusal leaves the draft as it was.
   for (const { file, status } of proposal.files) {
-    if (file.startsWith('/') || file.split('/').includes('..')) return { ok: false, error: 'The cleanup holds a file outside the site.' }
-    if (status !== 'D' && !fs.existsSync(path.join(after, file))) return { ok: false, error: 'The copy the cleanup worked on is gone. Start it again.' }
+    if (file.startsWith('/') || file.split('/').includes('..')) return { ok: false, error: 'cleanup.error.outside' }
+    if (status !== 'D' && !fs.existsSync(path.join(after, file))) return { ok: false, error: 'cleanup.error.gone' }
   }
   try {
     for (const { file, status } of proposal.files) {
@@ -64,10 +63,10 @@ export function applyCleanup(root: string, proposal: CleanupProposal, author: Gi
     // Half a cleanup is never left in the draft, where the next reply would save it as its own.
     git(root, ['read-tree', '-u', '--reset', 'HEAD'])
     for (const { file, status } of proposal.files) if (status === 'A') fs.rmSync(path.join(root, file), { force: true })
-    return { ok: false, error: `The cleanup could not be written, and the draft is as it was: ${error instanceof Error ? error.message.split('\n')[0] : 'unknown error'}` }
+    return { ok: false, error: 'cleanup.error.write', detail: error instanceof Error ? error.message.split('\n')[0] : undefined }
   }
-  const made = commitAll(root, cleanupMessage(proposal), author, 'cleanup')
-  if (!made) return { ok: false, error: 'The draft is already like that.' }
+  const made = commitAll(root, cleanupMessage(proposal, language), author, 'cleanup')
+  if (!made) return { ok: false, error: 'cleanup.error.same' }
   return { ok: true, revision: made }
 }
 
@@ -75,13 +74,14 @@ export function applyCleanup(root: string, proposal: CleanupProposal, author: Gi
  * Discard pictures the cleanup listed, after the person confirmed it: only those that nothing uses now, since the
  * draft may have changed in between. Discarding removes the file; the history still has it.
  */
-export function discardUnusedPictures(root: string, files: string[], author: GitAuthor): HistoryResult & { discarded?: string[] } {
-  if (!worktreeClean(root)) return { ok: false, error: 'A reply is changing files right now. Try again when it is done.' }
+export function discardUnusedPictures(root: string, files: string[], author: GitAuthor, language: EditorLanguage = 'de'): CleanupWriteResult {
+  if (!worktreeClean(root)) return { ok: false, error: 'cleanup.error.busy' }
   const unused = new Set(unusedPictures(root).map((picture) => picture.file))
   const chosen = files.filter((file) => unused.has(file))
-  if (chosen.length === 0) return { ok: false, error: 'None of these pictures is unused any more.' }
+  if (chosen.length === 0) return { ok: false, error: 'cleanup.error.picturesUsed' }
   for (const file of chosen) discardPicture(root, file)
-  const made = commitAll(root, chosen.length === 1 ? `Discard picture ${chosen[0]}` : `Discard ${chosen.length} pictures nothing uses`, author, 'picture')
-  if (!made) return { ok: false, error: 'Nothing was discarded.' }
+  const message = chosen.length === 1 ? uiText(language, 'cleanup.commit.pictureOne', { file: chosen[0] }) : uiText(language, 'cleanup.commit.pictures', { count: chosen.length })
+  const made = commitAll(root, message, author, 'picture')
+  if (!made) return { ok: false, error: 'cleanup.error.nothingDiscarded' }
   return { ok: true, revision: made, discarded: chosen }
 }

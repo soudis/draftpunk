@@ -3,6 +3,8 @@ import path from 'node:path'
 import { listLayoutNames, parseTokens, readLayout, tokenSummary, type Tokens } from '@schlor/generator'
 import { BRIEF_LIMIT, briefValues } from '../brief-check'
 import { ruleProblems } from '../rule-check'
+import type { EditorLanguage } from '../ui-text'
+import type { CleanupLine } from './run'
 
 export { BRIEF_LIMIT }
 
@@ -91,19 +93,32 @@ export function ruleLines(text: string): string[] {
     .map((line) => line.replace(/^[-*]\s+/, ''))
 }
 
-export type RuleConflict = { rule: string; why: string }
+/** A rule the site contradicts: why, as sentences for the dialog (the checks) or in the person's words (the model). */
+export type RuleConflict = { rule: string; why?: string; lines?: CleanupLine[] }
+
+/** One of part 4's findings about a rule, as a sentence the dialog writes in the editor's language. */
+export function ruleLine(problem: string): CleanupLine {
+  const color = /^(#[0-9a-fA-F]{3,6}) is no token color now(?: \(the nearest is ([\w-]+), (#[0-9a-fA-F]{3,6})\))?/.exec(problem)
+  if (color) return color[2] ? { key: 'cleanup.rule.colorNear', values: { color: color[1], near: color[2] } } : { key: 'cleanup.rule.color', values: { color: color[1] } }
+  const token = /^the token ([\w-]+) is used by no/.exec(problem)
+  if (token) return { key: 'cleanup.rule.unusedToken', values: { name: token[1] } }
+  if (problem.startsWith('it asks for square corners')) return { key: 'cleanup.rule.round' }
+  if (problem.startsWith('it asks for no shadows')) return { key: 'cleanup.rule.shadow' }
+  return { key: 'cleanup.rule.other' }
+}
 
 /** Rules the site contradicts where that can be read without judgement: part 4's check of a rule against the design. */
 export function ruleConflicts(rules: string[], tokens: Tokens, designDir: string): RuleConflict[] {
-  return ruleProblems(rules, tokens, designDir).map(({ rule, problems }) => ({ rule, why: problems.join('; ') }))
+  return ruleProblems(rules, tokens, designDir).map(({ rule, problems }) => ({ rule, lines: problems.map(ruleLine) }))
 }
 
 /** What the model is asked about the rules: which say the opposite of the site. */
-export function rulesPrompt(rules: string[], brief: string, tokens: Tokens, css: string): string {
+export function rulesPrompt(rules: string[], brief: string, tokens: Tokens, css: string, language: EditorLanguage = 'de'): string {
   return [
     'Below are the rules a person set for the look of their website, the brief, the tokens and the stylesheet.',
     'Which rules say something the tokens or the stylesheet do not do, or the opposite of what they do? A rule that the site simply follows is fine.',
-    'Reply with JSON only: an array of objects {"rule": the rule exactly as written, "why": one short sentence in English}. An empty array when none contradicts.',
+    `Reply with JSON only: an array of objects {"rule": the rule exactly as written, "why": one short sentence in ${language === 'en' ? 'English' : 'German'}}. An empty array when none contradicts.`,
+    'Write "why" for a person who is not technical: what one sees on the site, without class names, selectors, file names or code values.',
     '',
     '## Rules',
     ...rules.map((rule) => `- ${rule}`),

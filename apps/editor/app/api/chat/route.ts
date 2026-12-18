@@ -3,6 +3,7 @@ import { imageSettingsPath, readStoredImageSettings, resolveImageSettings } from
 import { convertToModelMessages, streamText, type UIMessage } from 'ai'
 import { commitAll } from '@/lib/git'
 import { chatErrorText } from '@/lib/api-error'
+import { cleanupRefusal, replyStarted } from '@/lib/cleanup/state'
 import { modelFor } from '@/lib/provider'
 import { modelSupportsVision } from '@/lib/model-catalog'
 import { pointedMessages } from '@/lib/pointing'
@@ -38,6 +39,9 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const session = await sessionFromRequest(request)
   if (!session) return Response.json({ error: 'Login required' }, { status: 401 })
+  // A running cleanup writes its change only onto the draft it started from: a new turn waits, from any window.
+  const waits = cleanupRefusal(parseEditorLanguage(((await request.clone().json().catch(() => null)) as { language?: string } | null)?.language))
+  if (waits) return waits
   const modelSettings = currentModelSettings()
   if (!modelSettings.apiKey) {
     return new Response('LLM_API_KEY is not set', { status: 400 })
@@ -68,6 +72,9 @@ export async function POST(request: Request) {
   // One verifier for the turn: the agent's design tools fill its reply gate, and the turn summary reads it.
   const verifier = createVerifier()
   const vision = modelSupportsVision(modelSettings.baseURL, model, process.env.LLM_VISION)
+  // While the turn writes the draft, a cleanup does not start: it would copy the draft half written.
+  const replyEnded = replyStarted()
+  request.signal.addEventListener('abort', replyEnded, { once: true })
   const result = streamText({
     model: modelFor(modelSettings, { model, thinking: 'on' }),
     ...agentRun(mode, root, {
@@ -126,18 +133,23 @@ export async function POST(request: Request) {
     keepAliveMs: 15_000,
     onError: (error) => {
       console.error(error)
+      replyEnded()
       return chatErrorText(error)
     },
     onFinish: async ({ messages }) => {
-      // The change is named by a sentence the agent wrote about it; the person's request goes into the body.
-      const request = lastUserText(body.messages)
-      const assistant = [...messages].reverse().find((message) => message.role === 'assistant')
-      const reply = (assistant?.parts ?? []).flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n\n')
-      const revision = commitAll(root, replySubject(reply, request, unfinished), { name: session.name, email: session.email }, 'reply', requestBody(request))
-      if (revision && assistant?.id) rememberReply(sessionId, assistant.id, revision)
-      // A chat leaves setup when the setup is accepted, by the agent or by the person.
-      const savedMode = mode === 'setup' && setupAccepted(root) ? 'edit' : mode
-      storeChat(session.sub, sessionId, messages, savedMode, naming ? await naming : undefined)
+      try {
+        // The change is named by a sentence the agent wrote about it; the person's request goes into the body.
+        const request = lastUserText(body.messages)
+        const assistant = [...messages].reverse().find((message) => message.role === 'assistant')
+        const reply = (assistant?.parts ?? []).flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n\n')
+        const revision = commitAll(root, replySubject(reply, request, unfinished), { name: session.name, email: session.email }, 'reply', requestBody(request))
+        if (revision && assistant?.id) rememberReply(sessionId, assistant.id, revision)
+        // A chat leaves setup when the setup is accepted, by the agent or by the person.
+        const savedMode = mode === 'setup' && setupAccepted(root) ? 'edit' : mode
+        storeChat(session.sub, sessionId, messages, savedMode, naming ? await naming : undefined)
+      } finally {
+        replyEnded()
+      }
     },
   })
 }

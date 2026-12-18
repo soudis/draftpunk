@@ -2,20 +2,22 @@
 
 import { useChat } from '@ai-sdk/react'
 import { DefaultChatTransport, type UIMessage } from 'ai'
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { activityState, savedChange, toolKind, unchangedNote } from '@/lib/activity'
 import { toPreviewPath } from '@/lib/site-route'
 import { phraseChange } from '@/lib/correct-phrase'
 import { presentChatError } from '@/lib/api-error'
 import type { Block, Inline } from '@/lib/chat-markdown'
 import { parseChatMarkdown } from '@/lib/chat-markdown'
-import { chatPieces, madePictures } from '@/lib/chat-pieces'
+import { chatPieces, madePictures, type ToolEntry } from '@/lib/chat-pieces'
+import { atBottom, chatLineCount, followToEnd } from '@/lib/chat-scroll'
 import type { EditorMode } from '@/lib/mode'
 import { uiText, type EditorLanguage } from '@/lib/ui-text'
 import { useEditorLanguage } from './language'
 import { SetupStart } from './setup-start'
 import { TipsCard } from './tips'
-import { CleanupDialog } from './cleanup'
+import { CleanupDialog, useCleanupStatus } from './cleanup'
+import { Dictation } from './dictation'
 import { ContentBrowser, ContentEditor, type OpenTarget } from './content'
 import { CommitView, HistoryList } from './history'
 import { PictureDesk } from './pictures'
@@ -97,6 +99,7 @@ export function ChatPanel({
   const [skipError, setSkipError] = useState('')
   const [tipsOpen, setTipsOpen] = useState(false)
   const [cleanupOpen, setCleanupOpen] = useState(false)
+  const cleanup = useCleanupStatus()
   const [pages, setPages] = useState<PageEntry[]>([])
   const [shownPath, setShownPath] = useState('/preview/')
   const [device, setDevice] = useState<PreviewDevice>('desktop')
@@ -549,6 +552,7 @@ export function ChatPanel({
       onSettings={() => setSettingsOpen(true)}
       onTips={() => setTipsOpen(true)}
       onCleanup={() => setCleanupOpen(true)}
+      cleanup={cleanup.job}
       accountName={accountName}
       accountPicture={accountPicture}
     />
@@ -613,6 +617,7 @@ export function ChatPanel({
             sessionId={current.id}
             initialMessages={current.messages}
             mode={current.mode ?? 'edit'}
+            cleanupRunning={cleanup.running}
             onBusy={setStreamBusy}
             onFinished={() => {
               refreshUndo()
@@ -828,6 +833,7 @@ export function ChatPanel({
       {cleanupOpen && (
         <CleanupDialog
           language={language}
+          status={cleanup}
           onClose={() => setCleanupOpen(false)}
           onChanged={(text) => {
             setNotice({ text, bad: false })
@@ -877,6 +883,7 @@ function ChatConversation({
   sessionId,
   initialMessages,
   mode,
+  cleanupRunning,
   onBusy,
   onFinished,
   onSaved,
@@ -898,6 +905,8 @@ function ChatConversation({
   sessionId: string
   initialMessages: UIMessage[]
   mode: EditorMode
+  /** While a cleanup runs, nothing is sent: a new change would void it. */
+  cleanupRunning: boolean
   onBusy: (busy: boolean) => void
   onFinished: () => void
   onSaved: () => void
@@ -960,7 +969,7 @@ function ChatConversation({
     if (pictureLock.current) return
     const field = draftRef.current
     const value = field?.value.trim() ?? ''
-    if (!value || busy) return
+    if (!value || busy || cleanupRunning) return
     if (!modelReady) {
       onNeedToken()
       return
@@ -992,13 +1001,30 @@ function ChatConversation({
     }
   }, [fillDraftRef])
 
-  useEffect(() => {
-    messagesRef.current?.scrollTo({ top: messagesRef.current.scrollHeight })
-  }, [messages, activity?.kind, error])
+  // The chat goes to its end when a line is added (a message, a reply's text, its steps line, an error). While the
+  // agent works, a step or a growing reply only keeps the view at the end when the person is there already.
+  const lines = chatLineCount(messages, apiError ? 1 : 0)
+  const linesRef = useRef(0)
+  const pinnedRef = useRef(true)
+  useLayoutEffect(() => {
+    const box = messagesRef.current
+    if (!box) return
+    if (followToEnd({ linesBefore: linesRef.current, linesAfter: lines, wasAtBottom: pinnedRef.current })) {
+      box.scrollTo({ top: box.scrollHeight })
+      pinnedRef.current = true
+    }
+    linesRef.current = lines
+  }, [messages, lines, activity?.kind])
 
   return (
     <>
-      <div className="messages" ref={messagesRef}>
+      <div
+        className="messages"
+        ref={messagesRef}
+        onScroll={(event) => {
+          pinnedRef.current = atBottom(event.currentTarget)
+        }}
+      >
         {messages.map((message) => {
           const note = message.role === 'assistant' ? unchangedNote(message.parts, status) : null
           const pieces = chatPieces(message.parts)
@@ -1011,15 +1037,6 @@ function ChatConversation({
           <article className={`msg ${message.role}`} key={message.id}>
             {pieces.map((piece, index) => {
               if (piece.kind === 'text') return <ChatMarkdown key={index} text={piece.text} />
-              if (piece.kind === 'error') {
-                const failure = presentChatError(piece.text)
-                return (
-                  <p className="api-error" role="alert" key={index}>
-                    <strong>{failure.type}</strong>
-                    <span>{failure.description}</span>
-                  </p>
-                )
-              }
               if (workShown) return null
               workShown = true
               return <WorkNotes key={index} language={language} entries={work.entries} lines={work.lines} />
@@ -1100,9 +1117,10 @@ function ChatConversation({
             <div className="draft-tools">
               <PictureDesk draftRef={draftRef} onLock={(locked) => { pictureLock.current = locked }} />
             </div>
-            <button type="submit" className="send" disabled={busy}>{busy ? uiText(language, 'composer.working') : uiText(language, 'composer.send')}</button>
+            <Dictation language={language} draftRef={draftRef} recheck={modelReady} />
+            <button type="submit" className="send" disabled={busy || cleanupRunning}>{busy ? uiText(language, 'composer.working') : uiText(language, 'composer.send')}</button>
           </div>
-          <p className="draft-hint">{uiText(language, 'composer.hint')}</p>
+          <p className="draft-hint">{uiText(language, cleanupRunning ? 'cleanup.chatWaits' : 'composer.hint')}</p>
         </form>
       </div>
     </>
@@ -1115,8 +1133,9 @@ function activityText(language: EditorLanguage, activity: NonNullable<ReturnType
   return uiText(language, `activity.${toolKind(activity.tool)}`)
 }
 
-// Everything a reply did, folded into one line: the steps it took and the changes it saved.
-function WorkNotes({ language, entries, lines }: { language: EditorLanguage; entries: { label: string; done: boolean }[]; lines: string[] }) {
+// Everything a reply did, folded into one line: the steps it took and the changes it saved. A failed step, with what
+// went wrong, is shown only when the steps are opened, so the conversation stays readable.
+function WorkNotes({ language, entries, lines }: { language: EditorLanguage; entries: ToolEntry[]; lines: string[] }) {
   const running = entries.find((entry) => !entry.done)
   const steps = entries.length === 1 ? uiText(language, 'chat.stepOne') : uiText(language, 'chat.steps', { count: entries.length })
   const saved = lines.length === 0 ? '' : lines.length === 1 ? uiText(language, 'chat.savedOne') : uiText(language, 'chat.savedMany', { count: lines.length })
@@ -1134,7 +1153,10 @@ function WorkNotes({ language, entries, lines }: { language: EditorLanguage; ent
       {entries.length > 0 && (
         <ul className="work-steps">
           {entries.map((entry, index) => (
-            <li key={index}>{entry.done ? entry.label : `${entry.label}…`}</li>
+            <li key={index} data-failed={entry.failed ? 'true' : undefined}>
+              {entry.done ? entry.label : `${entry.label}…`}
+              {entry.failed && <span className="work-failed"> · {uiText(language, 'chat.failedStep')}{entry.error ? `: ${entry.error}` : ''}</span>}
+            </li>
           ))}
         </ul>
       )}
