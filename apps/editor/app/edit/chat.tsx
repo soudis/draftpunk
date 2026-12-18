@@ -17,6 +17,7 @@ import { useEditorLanguage } from './language'
 import { SetupStart } from './setup-start'
 import { TipsCard } from './tips'
 import { CleanupDialog } from './cleanup'
+import { Dictation } from './dictation'
 import { ContentBrowser, ContentEditor, type OpenTarget } from './content'
 import { CommitView, HistoryList } from './history'
 import { PictureDesk } from './pictures'
@@ -1109,6 +1110,7 @@ function ChatConversation({
             <div className="draft-tools">
               <PictureDesk draftRef={draftRef} onLock={(locked) => { pictureLock.current = locked }} />
             </div>
+            <Dictation language={language} draftRef={draftRef} recheck={modelReady} />
             <button type="submit" className="send" disabled={busy}>{busy ? uiText(language, 'composer.working') : uiText(language, 'composer.send')}</button>
           </div>
           <p className="draft-hint">{uiText(language, 'composer.hint')}</p>
