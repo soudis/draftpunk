@@ -30,7 +30,7 @@ export const doneCheckSchema = z.object({
   visible: z.boolean().optional().describe('Check: true when some match must be visible in the window, false when none may be.'),
   inside: z.string().optional().describe('Check: the element stays inside this element.'),
   gap_to: z.string().optional().describe('Check: the gap to this element is the px in is.'),
-  within: z.number().min(0).optional().describe('Optional. Tolerance in px. Default 1 (0.5 for inside).'),
+  within: z.number().min(0).optional().describe('Optional. Tolerance in px. Default 1 (0.5 for inside; 0.01 for a style that is a plain number, such as opacity).'),
 })
 
 export type DoneCheck = z.infer<typeof doneCheckSchema>
@@ -107,6 +107,9 @@ const edgeOf = (item: Measured, edge: Edge): number | null => {
 
 export type Verdict = { ok: boolean | null; detail: string }
 
+/** How far a plain number, such as an opacity, may be off when a check names no tolerance. */
+const UNITLESS_TOLERANCE = 0.01
+
 /** Test one check against what was measured: the element first, then the other one the check names. */
 export function judge(check: DoneCheck, items: Measured[], normalized: Record<string, string> = {}): Verdict {
   const [a, b] = items
@@ -142,9 +145,13 @@ export function judge(check: DoneCheck, items: Measured[], normalized: Record<st
       return (normalized[text] ?? text).replace(/\s+/g, ' ').toLowerCase()
     }
     const same = (raw: string | number) => {
-      if (typeof raw === 'number' || /^-?\d+(\.\d+)?(px)?$/.test(String(raw).trim())) {
-        const n = Number.parseFloat(String(raw))
-        return /^-?\d+(\.\d+)?px$/.test(value) && Math.abs(Number.parseFloat(value) - n) <= tolerance
+      const asked = String(raw).trim()
+      if (typeof raw === 'number' || /^-?\d+(\.\d+)?(px)?$/.test(asked)) {
+        const n = Number.parseFloat(asked)
+        if (/^-?\d+(\.\d+)?px$/.test(value)) return Math.abs(Number.parseFloat(value) - n) <= tolerance
+        // A plain number (opacity, z-index, font-weight) is compared as one, with a tolerance of its own: 1px would make opacity 0 the same as 1.
+        if (/^-?\d+(\.\d+)?$/.test(value) && !asked.endsWith('px')) return Math.abs(Number.parseFloat(value) - n) <= (check.within ?? UNITLESS_TOLERANCE)
+        return false
       }
       return value.replace(/\s+/g, ' ').toLowerCase() === norm(raw)
     }
