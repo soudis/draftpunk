@@ -400,6 +400,10 @@ const TEXTS = {
   'cleanup.state.scroll': { de: '(gescrollt)', en: '(scrolled)' },
   'cleanup.state.hover': { de: '(mit der Maus darauf)', en: '(with the pointer on it)' },
   'cleanup.error.busy': { de: 'Gerade schreibt eine Antwort am Entwurf. Versucht es gleich noch einmal.', en: 'A reply is changing the draft right now. Try again in a moment.' },
+  'cleanup.error.unsaved': {
+    de: 'Im Entwurf liegen Änderungen, die nicht gespeichert sind – vielleicht von einer abgebrochenen Antwort. Schickt im Chat eine kurze Nachricht, damit sie gespeichert werden, und startet dann noch einmal.',
+    en: 'The draft has changes that are not saved – perhaps from a reply that broke off. Send a short message in the chat so they are saved, then start again.',
+  },
   'cleanup.error.changed': { de: 'Der Entwurf hat sich geändert, seit das Aufräumen begonnen hat. Startet es neu.', en: 'The draft changed since the cleanup started. Start it again.' },
   'cleanup.error.nothing': { de: 'Das Aufräumen hat nichts zu ändern gefunden.', en: 'The cleanup found nothing to change.' },
   'cleanup.error.outside': { de: 'Das Aufräumen wollte etwas außerhalb der Website ändern. Es wurde nichts geschrieben.', en: 'The cleanup wanted to change something outside the website. Nothing was written.' },

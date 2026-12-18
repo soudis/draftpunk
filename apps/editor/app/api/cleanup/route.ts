@@ -31,8 +31,11 @@ export async function GET(request: Request) {
   const session = await sessionFromRequest(request)
   if (!session) return Response.json({ error: 'Login required' }, { status: 401 })
   const url = new URL(request.url)
-  const job = publicJob(cleanupJob(), { withProposal: !url.searchParams.has('status') })
-  if (job || url.searchParams.has('status')) return Response.json({ job })
+  const current = cleanupJob()
+  const job = publicJob(current, { withProposal: !url.searchParams.has('status') })
+  // A stopped, failed or lost run leaves the start open again, so the estimate is sent with it.
+  const startable = !current || ['cancelled', 'failed', 'lost'].includes(current.status)
+  if (url.searchParams.has('status') || !startable) return Response.json({ job })
   const pages = draftPages()
   return Response.json({ job, estimate: pages > 0 ? { pages, ...estimateMinutes(pages) } : null })
 }
@@ -52,7 +55,10 @@ export async function POST(request: Request) {
   const author = { name: session.name, email: session.email }
   try {
     // A reply that is still writing would leave the cleanup a half-written draft, and its commit would void the run.
-    if (body.action === 'start' && !cleanupJob() && (replyRunning() || !worktreeClean(root))) return refusal(language, 'cleanup.error.busy', 409)
+    if (body.action === 'start' && !cleanupJob()) {
+      if (replyRunning()) return refusal(language, 'cleanup.error.busy', 409)
+      if (!worktreeClean(root)) return refusal(language, 'cleanup.error.unsaved', 409)
+    }
     if (body.action === 'start') return Response.json({ job: publicJob(startCleanup(root, session.name, cleanupWriter(currentModelSettings()), language)) })
     if (body.action === 'cancel') return Response.json({ job: publicJob(cancelCleanup()) })
     if (body.action === 'forget') {

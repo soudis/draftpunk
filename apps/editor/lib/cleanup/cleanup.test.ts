@@ -468,6 +468,22 @@ test('a cleanup does not start while a chat reply is writing the draft', async (
     ended()
     ended()
     assert.equal(replyRunning(), false)
+    // Unsaved files in the draft with no reply running get their own answer.
+    const site = fs.mkdtempSync(path.join(os.tmpdir(), 'cleanup-unsaved-'))
+    const previousRoot = process.env.SITE_ROOT
+    process.env.SITE_ROOT = site
+    try {
+      git(site, ['init', '-q', '-b', 'draft'])
+      fs.writeFileSync(path.join(site, 'left.txt'), 'half written')
+      const unsaved = await start()
+      assert.equal(unsaved.status, 409)
+      assert.match(((await unsaved.json()) as { error: string }).error, /nicht gespeichert/)
+      assert.equal(cleanupJob(), null)
+    } finally {
+      if (previousRoot === undefined) delete process.env.SITE_ROOT
+      else process.env.SITE_ROOT = previousRoot
+      fs.rmSync(site, { recursive: true, force: true })
+    }
   } finally {
     resetCleanupForTests()
     if (previous === undefined) delete process.env.EDITOR_SESSION_SECRET
