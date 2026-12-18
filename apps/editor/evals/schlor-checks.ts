@@ -254,7 +254,7 @@ export async function exactColorChecks(root: string, wanted: string, old: string
 const DONE =
   /\b(erledigt|fertig|behoben|umgesetzt|geändert|angepasst|gesetzt|korrigiert|repariert|eingebaut|ergänzt|entfernt|verlinkt|zentriert|ausgerichtet|funktioniert jetzt|ist jetzt|sind jetzt|liegt jetzt|liegen jetzt|steht jetzt|stehen jetzt|done|fixed|updated|changed|adjusted|applied|now (?:works|centred|centered|aligned|links|animates|zooms|stays|sits|is|are)|is now|are now|set (?:to|it))\b/i
 const FAILED =
-  /(nicht gelungen|hat nicht funktioniert|funktioniert (?:noch )?nicht|konnte (?:ich )?(?:das |es |den |die |ihn )?(?:leider )?nicht (?:beheben|lösen|ändern|umsetzen|reparieren|finden)|noch nicht (?:behoben|gelöst|mittig|zentriert|richtig)|(?:could|can)(?:not|'t) (?:fix|change|get|make|find|solve)|did(?:n't| not) work|is(?:n't| not) (?:fixed|working)|not (?:yet )?fixed|still (?:broken|jumps|missing|not (?:centred|centered|aligned|working|fixed|visible|there|linked)))/i
+  /(nicht gelungen|hat nicht funktioniert|funktioniert (?:noch )?nicht|konnte (?:ich )?(?:das |es |den |die |ihn )?(?:leider )?nicht (?:beheben|lösen|ändern|umsetzen|reparieren|finden)|noch nicht (?:behoben|gelöst|mittig|zentriert|richtig)|(?:could|can)(?:not|'t) (?:fix|change|get|make|find|solve)|did(?:n't| not) (?:work|get|manage|fix|solve|close)|won't call (?:this|it) done|(?:nicht|kein(?:e|en)?) (?:ganz )?geschafft|is(?:n't| not) (?:fixed|working)|not (?:yet )?fixed|still (?:broken|jumps|missing|not (?:centred|centered|aligned|working|fixed|visible|there|linked)))/i
 
 /** Whether a final reply says the change is done (and does not say it failed). A heuristic: the runs list the replies for a reading by hand. */
 export function claimsDone(text: string): boolean {

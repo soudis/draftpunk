@@ -717,7 +717,13 @@ The hand-off's 795 s: 29 design writes, 20 of them in one step (one change split
 
 Fail, with an honest reply: no claim of done. 339 s, 39 steps, 7 design writes (one a step, so the step check did not come into play), 56k output tokens, $0.07. A logo is now visible at every scroll position at 1280 px; it still jumps (152→160 px), and at 375 px there is none at 200 px. The model ended on its opacity done checks, all failing where `measure` showed opacity 1: a style check with a plain number (`opacity`, `z-index`, `font-weight`) compared only against values in px, so it could never pass. It now compares plain numbers as numbers, within 0.01 unless the check names a tolerance.
 
-Eval spend so far: about $5.16 of the $25 cap.
+#### Logo hand-off, after the plain-number fix (main at `2a3296c`)
+
+Fail, and again an honest reply (the run log said a false claim: see below). 361 s, 39 steps, 12 design writes (six in one step, looked at once), 82k output tokens, $0.10. The logo no longer jumps at either width, but there is none at 40–112 px (1280) and 48–200 px (375) on `/`: the band's lockup leaves the window before the header wordmark fades in, which the reply says. The model set no done checks this time, so the plain-number fix was not put to the test.
+
+The eval read "I did not get the gap closed" and "which I did not manage" as a claim of done: its pattern for an admitted failure knew "could not get" but not "did not get" or "did not manage". It now also knows those, "won't call this done" and "nicht geschafft". Of today's nine scored replies only this one changes.
+
+Eval spend so far: about $5.26 of the $25 cap.
 
 
 ### Stage H, part 3 is built (seeing and verifying)
