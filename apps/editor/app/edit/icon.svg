@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    .page { fill: #233452; }
+    .copy { fill: #ff9191; }
+    .line { fill: #f3cb64; }
+    @media (prefers-color-scheme: dark) {
+      .page { fill: #f7f4ec; }
+      .line { fill: #233452; }
+    }
+  </style>
+  <path class="copy" transform="translate(1.8 1.4)" d="M5 12.5 L9 3 L13 12.5 L16 1 L19 12.5 L23 3 L27 12.5 V27.5 a3 3 0 0 1 -3 3 H8 a3 3 0 0 1 -3 -3 Z"/>
+  <g transform="translate(-0.8 -0.6)">
+    <path class="page" d="M5 12.5 L9 3 L13 12.5 L16 1 L19 12.5 L23 3 L27 12.5 V27.5 a3 3 0 0 1 -3 3 H8 a3 3 0 0 1 -3 -3 Z"/>
+    <rect class="line" x="9.5" y="17" width="13" height="3" rx="1.5"/>
+    <rect class="line" x="9.5" y="23" width="8.5" height="3" rx="1.5"/>
+  </g>
+</svg>

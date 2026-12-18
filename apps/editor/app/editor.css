@@ -847,3 +847,13 @@ textarea {
 .draft-actions .stop { margin-left: auto; height: 36px; border: 1px solid var(--line); color: var(--ink); }
 .draft-actions .stop:disabled { opacity: 0.6; cursor: progress; }
 .draft-actions .stop + .send { margin-left: 0; }
+
+/* The draftpunk mark in the top bar: navy page, pink misprint, yellow lines; on dark, a light page. */
+.punk-mark { flex: none; display: block; }
+.punk-mark-page { fill: #233452; }
+.punk-mark-copy { fill: #ff9191; }
+.punk-mark-line { fill: #f3cb64; }
+@media (prefers-color-scheme: dark) {
+  .punk-mark-page { fill: #f7f4ec; }
+  .punk-mark-line { fill: #233452; }
+}
