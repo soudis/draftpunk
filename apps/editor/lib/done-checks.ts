@@ -43,6 +43,13 @@ export const doneChecksField = z
     'One to three done checks for a change to how the site looks, written before the change: what must be true afterwards, at a width and in a state. Each has what, selector, and one check: centred_in (with axis), same with as, style with is or not, visible, inside, or gap_to with is. Example: {"what":"menu centred vertically in the header","selector":"header nav","width":"desktop","centred_in":"header","axis":"vertical","within":0.5}. The harness runs them after the change and tells you which hold.',
   )
 
+export const lookField = z
+  .enum(['changed', 'same'])
+  .optional()
+  .describe(
+    'Optional. "same" when no page may look different afterwards: a tidy-up, refactor or cleanup the person asked for, such as merging repeated rules, moving a rule to its layout, or removing unused code. Then "nothing changed visibly" means it worked, and any visible difference is reported as a failure to fix. Default "changed".',
+  )
+
 /** What is wrong with the form of a check, so the edit can be refused before anything is written. */
 export function doneCheckProblem(check: DoneCheck): string | null {
   const kinds = [

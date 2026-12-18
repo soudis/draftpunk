@@ -4,9 +4,10 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { initSite, readLayout, readPage, writePage } from '@schlor/generator'
-import { replaceOnce } from './edit'
+import { replaceEach, replaceOnce } from './edit'
 import { slotDefAt, slotPath, withValueAt } from './slot-edit'
 import { contentTools, designTools } from './tools'
+import { beforeDesignWrite, createVerifier } from './verify'
 
 const call = { toolCallId: 'patch', messages: [] as never[] }
 
@@ -151,4 +152,83 @@ test('a small edit is a small tool call', () => {
   const stylesheet = fs.readFileSync(path.join(newSite(), 'design', 'tokens.yml'), 'utf8')
   assert.ok(edit.length < stylesheet.length / 3, `${edit.length} against ${stylesheet.length}`)
   assert.ok(edit.length < 100)
+})
+
+// Several replacements in one edit call, and the files that are never compared before and after.
+function manySite() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'schlor-many-'))
+  initSite(root)
+  return root
+}
+
+const styles = (root: string) => path.join(root, 'design', 'styles.css')
+
+test('several replacements apply in order, all or nothing, and say which one did not match', () => {
+  assert.deepEqual(replaceEach('a b c', [{ find: 'a', replace: 'x' }, { find: 'x b', replace: 'y' }], 'f'), { text: 'y c', count: 2 })
+  assert.throws(() => replaceEach('a b c', [{ find: 'a', replace: 'x' }, { find: 'a', replace: 'z' }], 'f'), /Replacement 2 of 2: f: that text is not there\..*earlier replacement.*Nothing was written\./)
+  assert.throws(() => replaceEach('a  b c', [{ find: 'c', replace: 'x' }, { find: 'a b', replace: 'z' }], 'f'), /Replacement 2 of 2: f: no exact match\. The text is there with different spacing/)
+  // One replacement fails as it always did.
+  assert.throws(() => replaceEach('a b c', [{ find: 'q', replace: 'x' }], 'f'), { message: 'f: that text is not there. Read it again and copy the part to change.' })
+})
+
+test('edit_design takes several replacements in one call and writes them once', async () => {
+  const root = manySite()
+  fs.appendFileSync(styles(root), '\n.many-one { color: red; }\n.many-two { margin: 0; }\n')
+  const tools = designTools(root)
+  const result = String(
+    await tools.edit_design.execute!(
+      { path: 'styles.css', edits: [{ find: '.many-one { color: red; }', replace: '.many-one { color: blue; }' }, { find: '.many-two { margin: 0; }', replace: '.many-two { margin: 1rem; }' }] },
+      call,
+    ),
+  )
+  assert.match(result, /^Replaced 2 matches in design\/styles\.css\./)
+  assert.equal(result.match(/Updated design\/styles\.css/g)?.length, 1)
+  const text = fs.readFileSync(styles(root), 'utf8')
+  assert.match(text, /\.many-one \{ color: blue; \}/)
+  assert.match(text, /\.many-two \{ margin: 1rem; \}/)
+  // The single form still works.
+  assert.match(String(await tools.edit_design.execute!({ path: 'styles.css', find: 'margin: 1rem;', replace: 'margin: 2rem;' }, call)), /^Replaced one match/)
+})
+
+test('when one replacement of an edit_design call does not match, nothing is written', async () => {
+  const root = manySite()
+  fs.appendFileSync(styles(root), '\n.many-one { color: red; }\n')
+  const before = fs.readFileSync(styles(root), 'utf8')
+  const tools = designTools(root)
+  await assert.rejects(
+    () => Promise.resolve(tools.edit_design.execute!({ path: 'styles.css', edits: [{ find: 'color: red;', replace: 'color: blue;' }, { find: '.many-one {  color', replace: 'x' }] }, call)),
+    /Replacement 2 of 2: design\/styles\.css: .*Nothing was written\./,
+  )
+  assert.equal(fs.readFileSync(styles(root), 'utf8'), before)
+  await assert.rejects(() => Promise.resolve(tools.edit_design.execute!({ path: 'styles.css', find: 'a', replace: 'b', edits: [{ find: 'a', replace: 'b' }] }, call)), /either find and replace, or edits/)
+  await assert.rejects(() => Promise.resolve(tools.edit_design.execute!({ path: 'styles.css' }, call)), /Give find and replace, or edits/)
+})
+
+test('edit_layout takes several replacements in one part', async () => {
+  const root = manySite()
+  const tools = designTools(root)
+  const style = path.join(root, 'design', 'layouts', 'room', 'style.css')
+  fs.appendFileSync(style, '\n.lay-a { color: red; }\n.lay-b { color: red; }\n')
+  const result = String(
+    await tools.edit_layout.execute!({ name: 'room', part: 'style', edits: [{ find: '.lay-a { color: red; }', replace: '.lay-a { color: blue; }' }, { find: '.lay-b { color: red; }', replace: '' }] }, call),
+  )
+  assert.match(result, /^Replaced 2 matches in layouts\/room\/style\.css\./)
+  const text = fs.readFileSync(style, 'utf8')
+  assert.match(text, /\.lay-a \{ color: blue; \}/)
+  assert.equal(text.includes('.lay-b'), false)
+})
+
+test('the brief and the rules are never compared before and after, even with a scope', async () => {
+  const root = manySite()
+  const verifier = createVerifier()
+  for (const target of ['rules.md', 'brief.md']) {
+    const plan = await beforeDesignWrite(root, verifier, { target, scope: { kind: 'site' }, look: 'same' })
+    assert.deepEqual(plan, { reach: null, line: '' }, target)
+  }
+  const plan = await beforeDesignWrite(root, verifier, { target: 'styles.css', scope: { kind: 'site' } })
+  assert.ok(plan.reach)
+  const tools = designTools(root, { verifier })
+  const written = String(await tools.write_design.execute!({ path: 'rules.md', content: '- Buttons are square.\n', scope: { kind: 'site' } }, call))
+  assert.equal(/Scope|Before and after|nothing changed/.test(written), false)
+  assert.equal(verifier.gate.latest, undefined)
 })

@@ -101,7 +101,7 @@ export function lookTools(root: string, options: { screenshots: ScreenshotStore;
       : {}),
     measure: defineTool('measure', {
       description:
-        'Measure elements of a page of the draft in a browser, at a width, scroll position and state (such as the menu open, with open "menu"): each element’s box (x, y, width, height in px, in the window), the baseline of its first line of text, the computed styles you ask for, and how each pair relates: centred in (vertically and horizontally, within 0.5px, with the insets), as wide or as tall as, the gap between them, and how far their centres, tops and baselines are apart. Any number you tell the person about the page comes from this tool. selector picks the first visible match.',
+        'Measure elements of a page of the draft in a browser, at a width, scroll position and state (such as the menu open, with open "menu"): each element’s box (x, y, width, height in px, in the window), the baseline of its first line of text, the computed styles you ask for, and how each pair relates: centred in (vertically and horizontally, within 0.5px, with the insets), as wide or as tall as, the gap between them, and how far their centres, tops and baselines are apart. Any number you tell the person about the page comes from this tool, and you tell the person numbers only when they ask for them. selector picks the first visible match.',
       input: z.object({
         ...pageFields,
         selectors: z.array(z.string()).min(1).max(MAX_SELECTORS).describe(`Required. 1 to ${MAX_SELECTORS} CSS selectors, such as ["header nav", "header"].`),

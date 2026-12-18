@@ -23,7 +23,7 @@ import { describeInBackground, describeStatus } from './describe-queue'
 import { buildNav, MENU_SOURCE, resolverFor, writeMenu, type MenuEntry } from './source-menu'
 import { safeFetch } from './safe-fetch'
 import { resolveAddress, SITE_VIEWPORTS, withSitePage, type FetchPage, type SiteViewport } from './web-render'
-import { replaceOnce } from './edit'
+import { replaceEach, replaceOnce, replacementFields, replacementsOf } from './edit'
 import { slotDefAt, slotPath, valueAt, withValueAt } from './slot-edit'
 import { documentOpacityRefusal } from './page-opacity'
 import { pictureForVision, suggestPicture } from './picture-vision'
@@ -36,9 +36,10 @@ import { screenshotMarker, ScreenshotStore } from './screenshots'
 import { exactValueReport } from './exact-values'
 import { defineTool, fail } from './tool-kit'
 import { beforeDesignWrite, createVerifier, exclusive, verifyDesign, type DesignIntent, type Verifier, type WritePlan } from './verify'
+import type { Look } from './before-after'
 import { lookTools } from './look-tools'
 import { changeTools } from './change-tools'
-import { doneChecksField, type DoneCheck } from './done-checks'
+import { doneChecksField, lookField, type DoneCheck } from './done-checks'
 import { scopeField, type Scope } from './scope'
 import { newCssSupportFindings } from './css-support'
 import {
@@ -883,8 +884,16 @@ async function saveDesignFile(root: string, rel: string, content: string, verifi
   }
 }
 
-/** The scope and done checks a design edit carries. */
+/** The scope, done checks and intended look a design edit carries. */
 type Intent = Omit<DesignIntent, 'target'>
+
+/** The values the person gave beside what the replacements of one edit write. */
+const editedValues = (asked: string[], edits: { find: string; replace: string }[]) =>
+  exactValueReport(
+    asked,
+    edits.map((edit) => edit.find).join('\n'),
+    edits.map((edit) => edit.replace).join('\n'),
+  )
 
 /** Tools whose writes are compared before and after run one at a time, so the pictures of one are not taken mid-write of another. */
 function serialized(verifier: Verifier, tools: ToolSet): ToolSet {
@@ -896,7 +905,7 @@ function serialized(verifier: Verifier, tools: ToolSet): ToolSet {
     }),
   ) as ToolSet
 }
-const intentOf = (input: { scope?: Scope; done_checks?: DoneCheck[] }): Intent => ({ scope: input.scope, checks: input.done_checks })
+const intentOf = (input: { scope?: Scope; done_checks?: DoneCheck[]; look?: Look }): Intent => ({ scope: input.scope, checks: input.done_checks, look: input.look })
 
 export type ToolOptions = {
   vision?: boolean
@@ -978,7 +987,7 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
     }),
     write_layout: defineTool('write_layout', {
       description:
-        'Write a layout, all of it at once: name, purpose, slots, template, and style. For a small change to a layout that exists, use edit_layout. A layout may be for one page. Use list_layouts first. A layout is a page shape, so it never holds one page’s words: text comes from slots, and short interface text from labels in design/labels.yml. slots is an object of slot names to a type: text, markdown, image, link, date, list, or group. Text and markdown hold one entry per language; the others are stored once. Write a slot as "text", or as {"type":"text","required":true,"translate":false}. A list has "of", the type of one item, and a group has "fields". A slot of type "section<name>" holds the slots of that section (list_sections), and the template shows it with {{ section(\'name\', slots.slotname) }}; use one instead of copying markup another layout has. Example slots: {"lede":"text","body":{"type":"markdown","required":true},"photo":"image","facts":{"type":"list","of":{"label":"text","value":{"type":"text","translate":false}}}}. title, date and layout are page fields, not slots. The template extends shell.njk and shows slots with {{ slots.name }} (markdown is already HTML); title, date, labels, news, upcoming, and lang are also available. style is CSS for this layout only and may use Tailwind classes: it applies to pages with this layout and nothing else. Every slot must be shown in the template, and the template may only read declared slots. Nothing is written when anything is wrong.',
+        'Write a layout, all of it at once: name, purpose, slots, template, and style. For a small change to a layout that exists, use edit_layout. A layout may be for one page. Use list_layouts first. A layout is a page shape, so it never holds one page’s words: text comes from slots, and short interface text from labels in design/labels.yml. slots is an object of slot names to a type: text, markdown, image, link, date, list, or group. Text and markdown hold one entry per language; the others are stored once. Write a slot as "text", or as {"type":"text","required":true,"translate":false}. A list has "of", the type of one item, and a group has "fields". A slot of type "section<name>" holds the slots of that section (list_sections), and the template shows it with {{ section(\'name\', slots.slotname) }}; use one instead of copying markup another layout has. Example slots: {"lede":"text","body":{"type":"markdown","required":true},"photo":"image","facts":{"type":"list","of":{"label":"text","value":{"type":"text","translate":false}}}}. title, date and layout are page fields, not slots. The template extends shell.njk and shows slots with {{ slots.name }} (markdown is already HTML); title, date, labels, news, upcoming, and lang are also available. style is CSS for this layout only and may use Tailwind classes: it applies to pages with this layout and nothing else. Every slot must be shown in the template, and the template may only read declared slots. Nothing is written when anything is wrong. For a tidy-up that must not change how pages look, set look "same".',
       input: z.object({
         name: z.string().describe('Required. Lowercase words with dashes, such as room-wide.'),
         purpose: z.string().describe('Required. One line: what pages this layout is for.'),
@@ -987,6 +996,7 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
         style: z.string().optional().describe('Optional. The full style.css for this layout. Omit to keep the current one.'),
         scope: scopeField,
         done_checks: doneChecksField,
+        look: lookField,
       }),
       execute: (input) =>
         exclusive(verifier, async () => {
@@ -1131,12 +1141,13 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
     }),
     write_design: defineTool('write_design', {
       description:
-        'Overwrite a design file with the full new content: brief.md, tokens.yml, fonts.yml, rules.md, styles.css, shell.njk, nav.yml, labels.yml, categories.yml, fields.yml, or site.yml. Write a layout with write_layout. For a small change, use edit_design. This restyles every page. The shell and styles must not name one page, hold a picture address, or hold words: interface text goes in labels.yml. A stylesheet that sets opacity 0 on html or body is refused. A stylesheet write that adds an !important, a doubled selector such as .a.a, or a second definition of a selector, custom property or keyframes in the same media context is refused: change the existing definition instead. brief.md is a few lines of words, at most about 1.5 KB, with no sizes, colors or selectors.',
+        'Overwrite a design file with the full new content: brief.md, tokens.yml, fonts.yml, rules.md, styles.css, shell.njk, nav.yml, labels.yml, categories.yml, fields.yml, or site.yml. Write a layout with write_layout. For a small change, use edit_design. This restyles every page. The shell and styles must not name one page, hold a picture address, or hold words: interface text goes in labels.yml. A stylesheet that sets opacity 0 on html or body is refused. A stylesheet write that adds an !important, a doubled selector such as .a.a, or a second definition of a selector, custom property or keyframes in the same media context is refused: change the existing definition instead. brief.md is a few lines of words, at most about 1.5 KB, with no sizes, colors or selectors. brief.md and rules.md change no page, so they are not compared before and after. For a tidy-up that must not change how pages look, set look "same".',
       input: z.object({
         path: z.string().describe('Required. Path relative to design/, such as styles.css.'),
         content: z.string().min(1).describe('Required. The full new content of the file.'),
         scope: scopeField,
         done_checks: doneChecksField,
+        look: lookField,
       }),
       execute: (input) =>
         exclusive(verifier, async () => {
@@ -1147,24 +1158,24 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
     }),
     edit_layout: defineTool('edit_layout', {
       description:
-        'Change part of a layout: replace one piece of text in its template, its style, or its layout.yml (purpose and slots). find must match exactly once, so include a few words around it; set all to replace every match. Use this for a small change instead of write_layout, which sends the whole layout again. The same checks as write_layout apply.',
+        'Change part of a layout: replace text in its template, its style, or its layout.yml (purpose and slots). find must match exactly once, so include a few words around it; set all to replace every match. For several changes to the same file, send them together in edits: they are applied in order, written once and checked once. Use this for a small change instead of write_layout, which sends the whole layout again. The same checks as write_layout apply. For a tidy-up that must not change how pages look, set look "same".',
       input: z.object({
         name: z.string().describe('Required. Layout name.'),
         part: z.enum(['template', 'style', 'layout']).describe('Required. Which file: template.njk, style.css, or layout.yml.'),
-        find: z.string().describe('Required. The exact text to replace. Copy it from read_layout.'),
-        replace: z.string().describe('Required. The new text. May be empty to delete the found text.'),
-        all: z.boolean().optional().describe('Optional. Replace every match instead of requiring one.'),
+        ...replacementFields('read_layout'),
         scope: scopeField,
         done_checks: doneChecksField,
+        look: lookField,
       }),
       execute: (input) => exclusive(verifier, async () => {
-        const { name, part, find, replace, all } = input
+        const { name, part } = input
+        const edits = replacementsOf(input)
         const designDir = path.join(root, 'design')
         if (!layoutExists(designDir, name)) fail(`Unknown layout ${name}. Use list_layouts.`)
         const files = readLayoutFiles(designDir, name)
         const file = part === 'layout' ? 'layout.yml' : part === 'template' ? 'template.njk' : 'style.css'
         const source = part === 'layout' ? files.layout : part === 'template' ? files.template : files.style
-        const { text, count } = replaceOnce(source, find, replace, `layouts/${name}/${file}`, all)
+        const { text, count } = replaceEach(source, edits, `layouts/${name}/${file}`)
         const current = parseLayoutFile(files.layout)
         const next = part === 'layout' ? parseLayoutFile(text) : current
         const saved = await saveLayout(
@@ -1179,24 +1190,24 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
           verifier,
           intentOf(input),
         )
-        return `Replaced ${count === 1 ? 'one match' : `${count} matches`} in layouts/${name}/${file}. ${saved}${exactValueReport(asked, find, replace)}`
+        return `Replaced ${count === 1 ? 'one match' : `${count} matches`} in layouts/${name}/${file}. ${saved}${editedValues(asked, edits)}`
       }),
     }),
     edit_design: defineTool('edit_design', {
       description:
-        'Change part of a design file: replace one piece of text in styles.css, shell.njk, nav.yml, labels.yml, brief.md, or a layout’s template.njk or style.css. find must match exactly once, so include a few words around it; set all to replace every match. Use this for a small change instead of write_design, which sends the whole file again. The same checks as write_design apply.',
+        'Change part of a design file: replace text in styles.css, shell.njk, nav.yml, labels.yml, brief.md, or a layout’s template.njk or style.css. find must match exactly once, so include a few words around it; set all to replace every match. For several changes to the same file, send them together in edits: they are applied in order, written once and checked once, and if one does not match nothing is written. Use this for a small change instead of write_design, which sends the whole file again. The same checks as write_design apply. For a tidy-up that must not change how pages look, set look "same".',
       input: z.object({
         path: z.string().describe('Required. Path relative to design/, such as styles.css.'),
-        find: z.string().describe('Required. The exact text to replace. Copy it from read_design.'),
-        replace: z.string().describe('Required. The new text. May be empty to delete the found text.'),
-        all: z.boolean().optional().describe('Optional. Replace every match instead of requiring one.'),
+        ...replacementFields('read_design'),
         scope: scopeField,
         done_checks: doneChecksField,
+        look: lookField,
       }),
       execute: (input) => exclusive(verifier, async () => {
         const target = input.path.trim().replaceAll('\\', '/')
-        const { text, count } = replaceOnce(readDesignFile(root, target), input.find, input.replace, `design/${target}`, input.all)
-        return `Replaced ${count === 1 ? 'one match' : `${count} matches`} in design/${target}. ${await saveDesignFile(root, target, text, verifier, intentOf(input))}${exactValueReport(asked, input.find, input.replace)}`
+        const edits = replacementsOf(input)
+        const { text, count } = replaceEach(readDesignFile(root, target), edits, `design/${target}`)
+        return `Replaced ${count === 1 ? 'one match' : `${count} matches`} in design/${target}. ${await saveDesignFile(root, target, text, verifier, intentOf(input))}${editedValues(asked, edits)}`
       }),
     }),
     ...lookTools(root, { screenshots, vision: options.vision }),
