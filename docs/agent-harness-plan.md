@@ -881,3 +881,29 @@ On 18 December 2026 the person updated schlor to 0.2.0, ran the cleanup and nine
 - A layout's own files may name its pages. The chat agent can read the last changes of the draft (read only).
 - Voice: dictation into the text field through DeepSeek's speech to text with the chat key, at most two minutes a recording, with a timer; the person reads and corrects before sending.
 - All of it ships as one change and release 0.3.0, measured on the six scenarios twice before and twice after.
+
+### Stage I is built
+
+One change (the three parts were built side by side and merged): the cleanup's dialog, progress, stop, lock and findings; the harness's `look: "same"`, several replacements per edit, the name guard in a layout's own files and the history tools (`list_changes`, `show_change`); the reply rules, the plain summary of a turn that ended short, failed steps only in the opened steps, scrolling only when a line is added, and dictation through DeepSeek's speech to text.
+
+- The cleanup counts pages (schlor: 122, `en/404.html` included), and a page whose pictures differ by at most 64 pixels of at most two colour levels counts as the same and is named. On a copy of schlor the lightbox swap was accepted; production most likely refused it for such a smoothing difference (seven pixels, one level, at the menu globe and a photo corner of the venue page). The dialog no longer says "pixel for pixel": the pages look just as before.
+- A cleanup does not start while a chat reply writes the draft (the chat marks its turn) or while the draft has unsaved files; each gets its own sentence. Tried in a browser on the starter site: the estimate before the start, "Schritt 2 von 6", pages, time and time left, the top bar while it runs and when it is done, sending waits, the result ("16 von 16 Seiten sehen … genauso aus wie vorher", "Hat 1 min gedauert"), and the stop ("Es wurde nichts geändert", the draft untouched).
+- Dictation was tried in headless Chrome with a fake microphone and a mocked answer; a real DeepSeek transcription, a real microphone, Safari and Firefox were not tried.
+
+#### The six scenarios, twice before and twice after (deepseek-flash)
+
+| 12 runs each | before (main at `92bb5e9`) | after |
+|---|---|---|
+| Passed | 10 | 10 |
+| False claims of done | 2 (both the logo hand-off) | 2 (both the logo hand-off) |
+| Time, all runs | 2,872 s | 2,337 s (−19%) |
+| Median run | 210 s, 32 steps | 195 s, 32 steps |
+| edit_design calls | 56 | 28 (one call carried 7 replacements) |
+| measure calls | 115 | 75 |
+| read_design calls | 271 | 241 |
+| Reply, median characters | 1,868 | 911 |
+| Cost | $0.66 | $0.60 |
+
+The replies are half as long and plain: no px values, classes or file names in the hand-off replies, English for its English request and German for the others. Edits per turn halved, but the steps did not fall: the model still reads the design 20 to 27 times in the hand-off. The hand-off's false claims are unchanged: once the model called its own failing check "written upside down", once it said a logo shows at every position while the phone still has none at 64–88 px. `look: "same"` was not used, as none of the scenarios is a tidy-up.
+
+Eval spend so far: about $6.52 of the $25 cap.
