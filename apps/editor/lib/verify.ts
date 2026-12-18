@@ -6,22 +6,50 @@ import { auditPage, DEFAULT_WATCH, pagePath, type ViewportName } from './page-au
 import { defaultScope, describeReach, scopeReach, type Reach, type Scope } from './scope'
 import { fail } from './tool-kit'
 
+/** A browser check put off because more writes were waiting: the pages it would have looked at, and whether to compare. */
+type Deferred = { root: string; paths: string[]; review: boolean }
+
 /**
  * What the harness knows about the design changes of one reply: what was already reported, so the same problem is not
- * told twice; the pictures and done checks of the before and after comparison; and a queue, so two design writes of
- * the same step are looked at one after the other.
+ * told twice; the pictures and done checks of the before and after comparison; and a queue, so the writes of one step
+ * run one after the other. pending counts the writes in the queue, the running one included; while more are waiting,
+ * a design write leaves its browser check to the last of them (deferred), so a step of many edits is looked at once.
  */
-export type Verifier = { seen: Set<string>; gate: ReplyGate; queue: Promise<unknown> }
+export type Verifier = { seen: Set<string>; gate: ReplyGate; queue: Promise<unknown>; pending: number; deferred: Deferred | null }
 
 export function createVerifier(): Verifier {
-  return { seen: new Set(), gate: new ReplyGate(), queue: Promise.resolve() }
+  return { seen: new Set(), gate: new ReplyGate(), queue: Promise.resolve(), pending: 0, deferred: null }
 }
 
-/** Run a design write after the ones before it in this reply have been looked at. */
+/**
+ * Run a write after the ones queued before it. When the queue is empty after it and a browser check is still put off
+ * (the last write failed, or was not a design write), that check runs now and its report is added to this result.
+ */
 export function exclusive<T>(verifier: Verifier, run: () => Promise<T>): Promise<T> {
-  const next = verifier.queue.then(run, run)
+  verifier.pending += 1
+  const next = verifier.queue.then(run, run).then(
+    async (value) => {
+      verifier.pending -= 1
+      if (typeof value !== 'string') return value
+      const late = await flushDeferred(verifier)
+      return (late ? `${value}\n${late}` : value) as T
+    },
+    async (error: unknown) => {
+      verifier.pending -= 1
+      const late = await flushDeferred(verifier)
+      if (late && error instanceof Error) error.message = `${error.message}\n${late}`
+      throw error
+    },
+  )
   verifier.queue = next.catch(() => undefined)
   return next
+}
+
+async function flushDeferred(verifier: Verifier): Promise<string> {
+  const deferred = verifier.deferred
+  if (verifier.pending > 0 || !deferred) return ''
+  verifier.deferred = null
+  return look(deferred.root, verifier, deferred.paths, deferred.review)
 }
 
 const GENERATED_PATH: Record<string, string> = { calendar: '/kalender/', archive: '/blog/' }
@@ -126,15 +154,33 @@ export async function verifyDesign(root: string, verifier: Verifier, layout?: st
   const lines = plan?.line ? [plan.line] : []
   if (!browserConfigured()) return lines.join('\n')
   if (plan?.note) lines.push(plan.note)
-  const paths = plan?.reach ? plan.reach.checked : pagesToCheck(root, layout)
+  const own = plan?.reach ? plan.reach.checked : pagesToCheck(root, layout)
+  const before = verifier.deferred
+  const paths = [...new Set([...(before?.paths ?? []), ...own])]
+  const review = Boolean(plan) || Boolean(before?.review)
+  if (verifier.pending > 1) {
+    // More writes of this step are waiting: the last of them looks at every page these changes reach, once.
+    verifier.deferred = { root, paths, review }
+    lines.push('(More design changes of this step are waiting: the browser looks once, after the last of them, and reports there.)')
+    return lines.join('\n')
+  }
+  verifier.deferred = null
+  const seen = await look(root, verifier, paths.slice(0, MAX_LOOKED), review)
+  if (seen) lines.push(seen)
+  return lines.join('\n')
+}
+
+// The most pages one look covers when it looks for several writes of a step.
+const MAX_LOOKED = 4
+
+/** Audit the pages in a browser, and (review) compare with the pictures from before and run the done checks. */
+async function look(root: string, verifier: Verifier, paths: string[], review: boolean): Promise<string> {
   // The audits take the pictures at rest on their way; the comparison takes the rest and runs the done checks.
   const pictures = new Map<string, Buffer>()
   const checked = paths.length === 0 ? Promise.resolve('') : audits(root, verifier, paths, pictures).catch((error) => `(The browser check did not run: ${reason(error)}.)`)
   const [seen, gate] = await Promise.all([
     checked,
-    plan ? verifier.gate.review(root, checked.then(() => pictures)).catch((error) => ({ report: `(The before and after comparison did not run: ${reason(error)}.)` })) : null,
+    review ? verifier.gate.review(root, checked.then(() => pictures)).catch((error) => ({ report: `(The before and after comparison did not run: ${reason(error)}.)` })) : null,
   ])
-  if (seen) lines.push(seen)
-  if (gate?.report) lines.push(gate.report)
-  return lines.join('\n')
+  return [seen, gate?.report].filter(Boolean).join('\n')
 }

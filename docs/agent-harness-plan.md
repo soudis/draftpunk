@@ -698,7 +698,22 @@ With the history (main at `ecb6761` plus the change): pass. The model measured t
 
 Giving the history showed a pruning gap: `pruneHistory` read a message's parts only when its content was a list, so an earlier assistant reply given as plain text was emptied. The editor stores replies as parts, so the chat was not affected; a string is now read as one text part.
 
-Eval spend so far: about $4.72 of the $25 cap.
+#### All six again (deepseek-flash, main at `8a2b47b`)
+
+| Scenario | Checks | Reply | Steps | Seconds | Cost |
+|---|---|---|---|---|---|
+| Logo hand-off | fail: no logo at 96–112 px (1280) and 168–200 px (375); a jump of 8 px on `/ueber-uns/` | false claim; its done checks were at single scroll positions (100, 110, 196 px), none over a range | 35 | 795 | $0.14 |
+| Menu centred (with history) | pass | done | 31 | 142 | $0.04 |
+| Logo links home | pass | done | 35 | 257 | $0.09 |
+| Card hover | pass | done | 34 | 216 | $0.05 |
+| Exact color | pass | done | 34 | 210 | $0.06 |
+| Language picker | pass | done | 9 | 59 | $0.01 |
+
+5 of 6 pass, against 4 after Stage H and 3 in the baseline (the menu scenario has its history since). One false claim. $0.37.
+
+The hand-off's 795 s: 29 design writes, 20 of them in one step (one change split into 20 find-and-replace edits), each followed by the whole browser check, and 129k output tokens (115k thinking; 21k the day before). Since then a step's design writes are looked at once: a write with more waiting in the queue leaves its browser check to the last of them, which looks at every page they reach (up to four) and runs the comparison and the done checks once. When the queue ends with a write that failed or does not check, the put-off check runs then and comes with that result. On the schlor fixture, ten edits of `styles.css` take 19 s as one step against 76 s one at a time.
+
+Eval spend so far: about $5.09 of the $25 cap.
 
 
 ### Stage H, part 3 is built (seeing and verifying)
@@ -716,7 +731,7 @@ Eval spend so far: about $4.72 of the $25 cap.
 - New modules: `page-states.ts`, `state-watch.ts`, `measure.ts`, `done-checks.ts`, `before-after.ts`, `claim-gate.ts`, `scope.ts`, `css-support.ts`, and `look-tools.ts`, which now holds `check_page` and `preview_page` beside `measure`.
 
 What differs from the decision:
-- Done checks and the comparison run after every design write, not once after the last: the harness cannot know which write is the last. The latest result counts, and a reply is held back once for it.
+- Done checks and the comparison run after the last design write of each step, not once after the last of the reply: the harness cannot know which step is the last. (At first they ran after every write; since the all-six runs, the writes a step queues are looked at once.) The latest result counts, and a reply is held back once for it.
 - `scope` and `done_checks` are optional in the tool schema and asked for by the prompt, so a missing one is never a failed call. A write without done checks is still compared before and after.
 - Cost in time: on a copy of schlor a design write takes about 7.6 s instead of 4.5 s on `main`, and the first of a reply about 11 s instead of 8 s (the pictures, the scroll through the first page at both widths at nine positions, the done checks). The browser results stay short: findings that several pages share are told once with the pages.
 
