@@ -907,3 +907,30 @@ One change (the three parts were built side by side and merged): the cleanup's d
 The replies are half as long and plain: no px values, classes or file names in the hand-off replies, English for its English request and German for the others. Edits per turn halved, but the steps did not fall: the model still reads the design 20 to 27 times in the hand-off. The hand-off's false claims are unchanged: once the model called its own failing check "written upside down", once it said a logo shows at every position while the phone still has none at 64–88 px. `look: "same"` was not used, as none of the scenarios is a tidy-up.
 
 Eval spend so far: about $6.52 of the $25 cap.
+
+## Faster turns (after 0.3.0)
+
+Production showed a small change (a teaser box, the colour of one block) taking almost as long as importing a whole page. In that chat about 40% of the time was the model writing and thinking, about a third the browser check after each design edit (9–15 s each) and about 15% screenshots taken one at a time (twelve in a row for the teaser). Every screenshot also repeated the same old contrast warning. The checks stay as they are; they run faster and say less twice.
+
+- After a design edit the menu check runs in its own window next to the scroll check instead of after it, waits for the sub-links to show instead of a fixed 300 ms, and the search for jumps while scrolling is skipped when the frames are the same as at the last check of that page.
+- A screenshot no longer runs the menu check (`check_page` and the check after an edit still do).
+- A problem is told once a turn; later screenshots stay quiet about it, and `check_page` names it in one line ("Still there, told before: …"), so a fix can still be seen to work.
+- `preview_page` takes `show` (a selector: the part is centred, or a strip of frames when it is taller than the window) and `viewport: "both"`. A stylesheet search that finds nothing says the class may be a Tailwind class.
+
+On a copy of schlor: a screenshot 2.7 s → 1.3 s, an edit after the first one 6.5 s → 4.2 s (the first one of a turn 9.0 s → 8.2 s, as it also takes the before pictures), `check_page` 5.0 s → 2.3 s.
+
+| 12 runs each (deepseek-flash) | 0.3.0 | after |
+|---|---|---|
+| Passed | 10 | 9 |
+| False claims of done | 2 | 1 |
+| Median run | 195 s, 32 steps | 140 s, 30 steps |
+| Time, all runs | 2,337 s | 2,192 s |
+| preview_page calls (with show / both) | 29 (0 / 0) | 30 (6 / 4) |
+| check_page calls | 24 | 8 |
+| Cost | $0.60 | $0.59 |
+
+The long runs are still the logo hand-off (failed in all four, as before), where the model thinks. The new failure is one logo-link run that left the logo on the home page without a link at the top; the other run passed, as both did in 0.3.0.
+
+DeepSeek's low thinking effort (`reasoning_effort: "low"`) was tried on seven runs: thinking fell only from about 28k to 26k tokens a run, the card hover failed once and the hand-off claimed done falsely twice. It was dropped; the editor thinks with the provider's default.
+
+Eval spend so far: about $7.45 of the $25 cap.
