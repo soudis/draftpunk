@@ -48,24 +48,38 @@ export type PageProbe = { matched: Record<string, boolean>; invalid: string[]; b
 
 export type RenderResult = { shots: Shot[]; failed: { page: string; width: ProofWidth; error: string }[]; probes: Record<string, PageProbe> }
 
+/** How many pages are done of how many, in one pass over a build. */
 export type Progress = (done: number, total: number) => void
 
-/** All the pages a build has, as addresses: every index.html, and the 404 page. */
+/** All the pages a build has, as addresses: every HTML file, the 404 pages of every language too. */
 export function sitePages(dist: string): string[] {
   const pages: string[] = []
   const walk = (dir: string) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name)
       if (entry.isDirectory()) {
-        if (entry.name !== 'media' && entry.name !== 'assets') walk(full)
-      } else if (entry.name === 'index.html') {
+        if (dir !== dist || (entry.name !== 'media' && entry.name !== 'assets')) walk(full)
+      } else if (entry.name.endsWith('.html')) {
         const rel = path.relative(dist, dir).split(path.sep).join('/')
-        pages.push(rel ? `/${rel}/` : '/')
-      } else if (entry.name.endsWith('.html') && dir === dist) pages.push(`/${entry.name}`)
+        const folder = rel ? `/${rel}/` : '/'
+        pages.push(entry.name === 'index.html' ? folder : `${folder}${entry.name}`)
+      }
     }
   }
   walk(dist)
   return pages.sort()
+}
+
+/** Thrown when a cleanup is stopped: whatever it was doing ends without a result. */
+export class CleanupStopped extends Error {
+  constructor() {
+    super('The cleanup was stopped.')
+    this.name = 'CleanupStopped'
+  }
+}
+
+export function stopIfAsked(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new CleanupStopped()
 }
 
 // Runs in the page: every picture loads now, also the ones below the fold, and the page is walked down once, so that
@@ -188,20 +202,27 @@ export async function renderBuild(
   dist: string,
   plan: ProofPlan,
   outDir: string,
-  options: { probe?: { selectors: string[]; guards: string[] }; onProgress?: Progress; concurrency?: number } = {},
+  options: { probe?: { selectors: string[]; guards: string[] }; onProgress?: Progress; concurrency?: number; signal?: AbortSignal } = {},
 ): Promise<RenderResult> {
+  stopIfAsked(options.signal)
   fs.mkdirSync(outDir, { recursive: true })
   const shots: Shot[] = []
   const failed: RenderResult['failed'] = []
   const probes: Record<string, PageProbe> = {}
-  const jobs = (Object.keys(PROOF_WIDTHS) as ProofWidth[]).flatMap((width) => plan.pages.map((page) => ({ page, width })))
-  let done = 0
+  const widths = Object.keys(PROOF_WIDTHS) as ProofWidth[]
+  // Page by page, so that the count of finished pages grows steadily.
+  const jobs = plan.pages.flatMap((page) => widths.map((width) => ({ page, width })))
+  const widthsDone = new Map<string, number>()
+  let pagesDone = 0
   const queue = [...jobs]
   // One browser context for each page: the fake clock belongs to a context, and pages sharing one would move each other's time.
   await Promise.all(
     Array.from({ length: options.concurrency ?? 4 }, async () => {
-      for (let job = queue.shift(); job; job = queue.shift()) {
+      for (let job = queue.shift(); job && !options.signal?.aborted; job = queue.shift()) {
         const context = await newContext(dist, job.width)
+        // Stopping closes the page being taken, so a stop does not wait for it.
+        const stop = () => void context.close().catch(() => undefined)
+        options.signal?.addEventListener('abort', stop)
         try {
           const taken = await renderPage(context, job.page, job.width, plan, outDir, options.probe)
           shots.push(...taken.shots)
@@ -209,13 +230,19 @@ export async function renderBuild(
         } catch (error) {
           failed.push({ page: job.page, width: job.width, error: error instanceof Error ? error.message.split('\n')[0] : 'did not render' })
         } finally {
+          options.signal?.removeEventListener('abort', stop)
           await context.close().catch(() => undefined)
         }
-        done += 1
-        options.onProgress?.(done, jobs.length)
+        const finished = (widthsDone.get(job.page) ?? 0) + 1
+        widthsDone.set(job.page, finished)
+        if (finished === widths.length) {
+          pagesDone += 1
+          options.onProgress?.(pagesDone, plan.pages.length)
+        }
       }
     }),
   )
+  stopIfAsked(options.signal)
   return { shots, failed, probes }
 }
 
@@ -297,7 +324,7 @@ async function renderPage(
   }
 }
 
-export type ShotDifference = { key: string; page: string; width: ProofWidth; state: string; pixels: number; outside?: number; box?: Box; reason?: string }
+export type ShotDifference = { key: string; page: string; width: ProofWidth; state: string; pixels: number; outside?: number; box?: Box; reason?: string; heights?: [number, number] }
 
 /** How far around a picture a differing pixel still belongs to it: the smoothed edge of a rounded or scaled picture. */
 const PICTURE_MARGIN = 2
@@ -308,6 +335,8 @@ export type Comparison = {
   outside: number
   box?: Box
   reason?: string
+  /** The heights of two pictures of different size, before and after. */
+  heights?: [number, number]
   /** The largest difference of one color channel. */
   delta: number
   /** The pictures (by their index in `inside`) that hold differing pixels. */
@@ -319,7 +348,7 @@ export async function comparePictures(a: string, b: string, inside: Box[] = []):
   const [left, right] = await Promise.all([sharp(a).ensureAlpha().raw().toBuffer({ resolveWithObject: true }), sharp(b).ensureAlpha().raw().toBuffer({ resolveWithObject: true })])
   if (left.info.width !== right.info.width || left.info.height !== right.info.height) {
     const pixels = Math.max(left.info.width * left.info.height, right.info.width * right.info.height)
-    return { pixels, outside: pixels, reason: `the page is ${left.info.height} px high before and ${right.info.height} px after`, delta: 255, touched: [] }
+    return { pixels, outside: pixels, reason: `the page is ${left.info.height} px high before and ${right.info.height} px after`, heights: [left.info.height, right.info.height], delta: 255, touched: [] }
   }
   const { width, height } = left.info
   let pixels = 0
@@ -362,7 +391,7 @@ export type ProofResult = {
   same: string[]
   differs: ShotDifference[]
   /** Pages that did not render in one of the builds, or whose picture is missing in one. */
-  unknown: { page: string; reason: string }[]
+  unknown: { page: string; width?: ProofWidth; reason: string }[]
   /**
    * Pages the same but for a few pixels inside photos, no more than two takes of the page before the change differ
    * by themselves. They are counted as the same and named.
@@ -438,7 +467,7 @@ export async function judge(key: string, take: Take, other: Take): Promise<'same
       return { page: take.page, pixels: compared.pixels, noise: noise.pixels }
     }
   }
-  return { key, page: take.page, width: take.width, state: take.state, pixels: compared.pixels, outside: compared.outside, box: compared.box, reason: compared.reason }
+  return { key, page: take.page, width: take.width, state: take.state, pixels: compared.pixels, outside: compared.outside, box: compared.box, reason: compared.reason, heights: compared.heights }
 }
 
 /**
@@ -451,11 +480,13 @@ export async function prove(input: {
   after: { dist: string; dir: string }
   plan: ProofPlan
   retakes?: number
-  onProgress?: Progress
+  /** Pages done of all pages; `again` while pages that differed are taken once more, in both builds. */
+  onProgress?: (done: number, total: number, again: boolean) => void
+  signal?: AbortSignal
 }): Promise<ProofResult & { takes: Takes }> {
-  const { before, after, plan } = input
+  const { before, after, plan, signal } = input
   const takes: Takes = new Map()
-  const first = await renderBuild(after.dist, plan, path.join(after.dir, 'take-0'), { onProgress: input.onProgress })
+  const first = await renderBuild(after.dist, plan, path.join(after.dir, 'take-0'), { onProgress: (done, total) => input.onProgress?.(done, total, false), signal })
   addTakes(takes, first)
   const failures = [...first.failed]
   const pages = new Set(plan.pages)
@@ -463,8 +494,11 @@ export async function prove(input: {
     const again = suspects(before.takes, takes, pages)
     if (again.size === 0) break
     const subset: ProofPlan = { ...plan, pages: plan.pages.filter((page) => again.has(page)) }
-    addTakes(before.takes, await renderBuild(before.dist, subset, path.join(before.dir, `retake-${Date.now()}-${round}`)))
-    const retaken = await renderBuild(after.dist, subset, path.join(after.dir, `take-${round}`))
+    // Each page is taken in both builds: half of the count is the build before, half the build after.
+    const count = subset.pages.length
+    input.onProgress?.(0, count, true)
+    addTakes(before.takes, await renderBuild(before.dist, subset, path.join(before.dir, `retake-${Date.now()}-${round}`), { onProgress: (done) => input.onProgress?.(Math.floor(done / 2), count, true), signal }))
+    const retaken = await renderBuild(after.dist, subset, path.join(after.dir, `take-${round}`), { onProgress: (done) => input.onProgress?.(Math.floor((count + done) / 2), count, true), signal })
     addTakes(takes, retaken)
     // A page that rendered on a later take is no longer a failure.
     for (const page of again) {
@@ -473,23 +507,39 @@ export async function prove(input: {
       }
     }
   }
-  const differs: ShotDifference[] = []
-  const noisy: ProofResult['noisy'] = []
-  const unknown: ProofResult['unknown'] = failures.map((failure) => ({ page: failure.page, reason: `did not render at ${failure.width === 'phone' ? '375' : '1280'} px: ${failure.error}` }))
+  const unknown: ProofResult['unknown'] = failures.map((failure) => ({ page: failure.page, width: failure.width, reason: `did not render at ${failure.width === 'phone' ? '375' : '1280'} px: ${failure.error}` }))
+  const verdicts: Verdict[] = []
   for (const [key, take] of before.takes) {
     if (!pages.has(take.page)) continue
     const other = takes.get(key)
     if (!other) {
-      if (!unknown.some((item) => item.page === take.page)) unknown.push({ page: take.page, reason: `has no ${take.state} picture at ${take.width === 'phone' ? '375' : '1280'} px after the change` })
+      if (!unknown.some((item) => item.page === take.page)) unknown.push({ page: take.page, width: take.width, reason: `has no ${take.state} picture at ${take.width === 'phone' ? '375' : '1280'} px after the change` })
       continue
     }
     const verdict = await judge(key, take, other)
-    if (verdict === 'same') continue
-    if ('noise' in verdict) noisy.push(verdict)
-    else differs.push(verdict)
+    if (verdict !== 'same') verdicts.push(verdict)
   }
+  return { ...tally(plan.pages, verdicts, unknown), takes }
+}
+
+type Noise = ProofResult['noisy'][number]
+type Verdict = ShotDifference | Noise
+
+/**
+ * The pages of a proof by what their pictures gave. A page is the same unless a picture of it differs or is missing;
+ * a page whose photos differ only by their own noise is the same, and named once, by its picture that moved most.
+ */
+export function tally(pages: string[], verdicts: Verdict[], unknown: ProofResult['unknown']): ProofResult {
+  const differs = verdicts.filter((verdict): verdict is ShotDifference => !('noise' in verdict))
   const bad = new Set([...differs.map((item) => item.page), ...unknown.map((item) => item.page)])
-  return { same: plan.pages.filter((page) => !bad.has(page)).sort(), differs, unknown, noisy, takes }
+  const noisy: Noise[] = []
+  for (const verdict of verdicts) {
+    if (!('noise' in verdict) || bad.has(verdict.page)) continue
+    const known = noisy.find((item) => item.page === verdict.page)
+    if (!known) noisy.push({ ...verdict })
+    else if (verdict.pixels > known.pixels) Object.assign(known, verdict)
+  }
+  return { same: pages.filter((page) => !bad.has(page)).sort(), differs, unknown, noisy }
 }
 
 /** A difference in words: which page, at which width and in which state, how many pixels, where. */

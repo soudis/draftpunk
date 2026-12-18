@@ -21,7 +21,9 @@ import {
 } from './css-merge'
 import { generatedPages, reaches, requirementOf } from '../design-reach'
 import { scriptCopies, useLightbox, type ScriptCopy } from './behaviors'
-import { addTakes, describeDifference, prove, renderBuild, sitePages, type PageProbe, type ProofPlan, type ProofResult, type Takes } from './proof'
+import { buildScripts, canMatch, inlineScriptTexts, markupSources } from './dead-selectors'
+import { addTakes, prove, renderBuild, sitePages, stopIfAsked, type PageProbe, type ProofPlan, type ProofResult, type ProofWidth, type Takes } from './proof'
+import type { EditorLanguage, TextKey } from '../ui-text'
 import {
   removeFonts,
   removeLabels,
@@ -46,13 +48,25 @@ import {
  * brief. The result is a proposal: the person reads it in sentences and only then is it written as one change.
  */
 
-export type CleanupPhase = 'copying' | 'building' | 'rendering' | 'merging' | 'checking' | 'proving' | 'writing the brief' | 'done'
-export type Progress = (phase: CleanupPhase, done?: number, total?: number) => void
+/**
+ * The steps the person sees, in order. Preparing copies and builds the site; the first proof compares every page after
+ * the whole change; narrowing down tries the parts one by one where a page changed (only then); the last proof
+ * compares again after removing what nothing uses.
+ */
+export const CLEANUP_STEPS = ['prepare', 'photograph', 'compare', 'narrow', 'final', 'brief'] as const
+export type CleanupStep = (typeof CLEANUP_STEPS)[number]
+/** Where a cleanup is: its step, and in a step that counts, how many pages (or parts) of how many are done. */
+export type CleanupProgress = { step: CleanupStep; done?: number; total?: number; unit?: 'pages' | 'parts'; again?: boolean }
+export type Progress = (progress: CleanupProgress) => void
 /** One answer from the model to one prompt. Absent when no model is set: then the brief stays as it is. */
-export type Writer = (prompt: string) => Promise<string>
+export type Writer = (prompt: string, signal?: AbortSignal) => Promise<string>
 
-export type CleanupPart = { title: string; lines: string[] }
-export type LeftOut = { what: string; why: string }
+/** A sentence for the person, by its text and the values it names: the dialog writes it in the editor's language. */
+export type CleanupLine = { key: TextKey; values?: Record<string, string | number> }
+export type CleanupPart = { title: TextKey; lines: CleanupLine[] }
+/** Where a proof saw a page change: the page, at which width and in which state, how many pixels or which heights. */
+export type ProofNote = { page: string; width?: ProofWidth; state?: string; pixels?: number; heights?: [number, number]; failed?: boolean; more?: number }
+export type LeftOut = { what: CleanupLine; why: ProofNote }
 
 export type CleanupProposal = {
   /** The change of the draft the cleanup started from: it is written only onto that one. */
@@ -61,16 +75,20 @@ export type CleanupProposal = {
   parts: CleanupPart[]
   leftOut: LeftOut[]
   removed: Removal[]
-  brief: { before: string; after: string | null; note?: string }
+  brief: { before: string; after: string | null; note?: TextKey }
   rules: RuleConflict[]
   pictures: UnusedPicture[]
   proof: {
+    /** Every page of the build, the 404 pages too. */
     pages: number
+    /** Pages that stay the same, those whose photos differ only as they differ by themselves included. */
     same: number
-    states: string
+    /** Pages also taken scrolled and with the pointer on what reacts to it. */
+    sampled: number
+    /** One per page whose photos differ by their own noise. */
     noisy: { page: string; pixels: number; noise: number }[]
-    unknown: { page: string; reason: string }[]
-    differs: string[]
+    unknown: ProofNote[]
+    differs: ProofNote[]
     perPage: { page: string; result: 'same' | 'noise' | 'differs' | 'unknown' }[]
   }
   /** Files of the site the change writes or removes, relative to its root. */
@@ -226,42 +244,52 @@ function sweepKeyframes(root: string, css: string, files: Files = {}): { css: st
 
 export async function runCleanup(
   root: string,
-  options: { workDir: string; write?: Writer; onProgress?: Progress; time?: number; concurrency?: number },
+  options: { workDir: string; write?: Writer; onProgress?: Progress; time?: number; concurrency?: number; signal?: AbortSignal; language?: EditorLanguage },
 ): Promise<CleanupProposal> {
   const started = Date.now()
   const report: Progress = options.onProgress ?? (() => undefined)
+  const signal = options.signal
   const work = options.workDir
   const base = git(root, ['rev-parse', 'HEAD']).trim()
-  report('copying')
+  report({ step: 'prepare' })
   const before = path.join(work, 'before')
   const after = path.join(work, 'after')
   copySite(root, before)
-  report('building')
+  stopIfAsked(signal)
   const beforeDist = path.join(work, 'dist-before')
   generate(before, beforeDist, { hints: false })
+  stopIfAsked(signal)
   const pages = sitePages(beforeDist)
   const originalCss = styles(before)
   const sample = samplePages(before, pages)
   const hovers = hoverTargets(originalCss)
   const plan: ProofPlan = { time: options.time ?? Date.now(), pages, scrollPages: sample, hovers: Object.fromEntries(sample.map((page) => [page, hovers])) }
+  const pagesOf = (step: CleanupStep) => (done: number, total: number, again = false) => report({ step, done, total, unit: 'pages', again })
 
-  report('rendering', 0, pages.length * 2)
+  report({ step: 'photograph', done: 0, total: pages.length, unit: 'pages' })
   const probes = ruleProbes(originalCss)
   const guards = pageGuards(originalCss)
   const baseline = await renderBuild(beforeDist, plan, path.join(work, 'shots-before'), {
     probe: { selectors: [...new Set(probes.map((probe) => probe.probe).filter((probe): probe is string => Boolean(probe)))], guards },
-    onProgress: (done, total) => report('rendering', done, total),
+    onProgress: pagesOf('photograph'),
     concurrency: options.concurrency,
+    signal,
   })
   const takes: Takes = addTakes(new Map(), baseline)
   const pageProbes = Object.values(baseline.probes)
 
   // What the pages say: which selectors match nothing, which match only elements without a box, which guards hold.
+  // A selector no page matches goes when no text names one of its classes, or when nothing the design can write
+  // (a template's tag, a script) carries the classes one of its parts asks for together.
   const texts = [...templateTexts(before), ...otherTexts(before)].join('\n') + walkContent(before)
+  const sources = markupSources(
+    [...templateTexts(before), walkContent(before), ...builtPages(beforeDist)],
+    [...buildScripts(beforeDist), ...templateTexts(before).flatMap(inlineScriptTexts)],
+  )
   const unusedSelectors = probes
     .filter((probe) => probe.probe && pageProbes.length > 0)
     .filter((probe) => pageProbes.every((page) => page.matched[probe.probe as string] === false))
-    .filter((probe) => probe.names.some((name) => !new RegExp(`(?<![\\w-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`).test(texts)))
+    .filter((probe) => probe.names.some((name) => !new RegExp(`(?<![\\w-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`).test(texts)) || !canMatch(probe.selector, sources))
     .map((probe) => probe.selector)
   const boxless = probes
     .filter((probe) => probe.probe)
@@ -322,12 +350,12 @@ export async function runCleanup(
     { name: 'keyframes', items: [], apply: (css, _items, files) => sweepKeyframes(before, css, files) },
   ]
 
-  report('merging')
+  report({ step: 'compare', done: 0, total: pages.length, unit: 'pages' })
   copySite(before, after)
   const afterDist = path.join(work, 'dist-after')
   let round = 0
-  // A proof renders every page it is given: its progress is shown under the phase it belongs to.
-  let phase: CleanupPhase = 'proving'
+  // A proof renders every page it is given: its progress is shown under the step it belongs to.
+  let step: CleanupStep = 'compare'
   // Files a build wrote besides the stylesheet: the next build puts them back as they were before it writes its own.
   const written = new Set<string>()
   const build = (css: string, files: Files = {}): void => {
@@ -346,11 +374,14 @@ export async function runCleanup(
     generate(after, afterDist, { hints: false })
   }
   const check = async (css: string, only: string[], files: Files = {}): Promise<ProofResult> => {
+    stopIfAsked(signal)
     build(css, files)
     round += 1
     const dir = path.join(work, `shots-${round}`)
+    // While parts are tried one by one, the count is of the parts; the pages of each try are few.
+    const onProgress = step === 'narrow' ? undefined : pagesOf(step)
     try {
-      return await prove({ before: { dist: beforeDist, takes, dir: path.join(work, 'shots-before') }, after: { dist: afterDist, dir }, plan: { ...plan, pages: only }, onProgress: (done, total) => report(phase, done, total) })
+      return await prove({ before: { dist: beforeDist, takes, dir: path.join(work, 'shots-before') }, after: { dist: afterDist, dir }, plan: { ...plan, pages: only }, onProgress, signal })
     } finally {
       // The pictures of a build that was judged are not needed again; a whole site's take is hundreds of megabytes.
       fs.rmSync(dir, { recursive: true, force: true })
@@ -378,7 +409,6 @@ export async function runCleanup(
   }
   const chosen = new Map<number, Set<string>>(steps.map((step, index) => [index, new Set(step.items)]))
   const leftOut: LeftOut[] = []
-  report('proving')
   let result = await checkAll(chosen, pages)
   for (let attempt = 0; attempt < 3 && (result.differs.length > 0 || result.unknown.length > 0); attempt += 1) {
     // Find what changes the pages that changed: the steps one after the other, and of a step that does, its items.
@@ -386,25 +416,25 @@ export async function runCleanup(
     const probePages = failing.slice(0, 12)
     let css = originalCss
     let files: Files = {}
+    step = 'narrow'
     for (let index = 0; index < steps.length; index += 1) {
-      const step = steps[index]
+      const part = steps[index]
       const items = chosen.get(index) as Set<string>
-      if (step.items.length > 0 && items.size === 0) continue
-      const applied = step.apply(css, items, files)
+      if (part.items.length > 0 && items.size === 0) continue
+      const applied = part.apply(css, items, files)
       const nextFiles = { ...files, ...applied.files }
       if (applied.css === css && JSON.stringify(nextFiles) === JSON.stringify(files)) continue
-      phase = 'checking'
-      report('checking')
+      report({ step: 'narrow', done: index, total: steps.length, unit: 'parts' })
       const tried = await check(applied.css, probePages, nextFiles)
       if (tried.differs.length === 0 && tried.unknown.length === 0) {
         css = applied.css
         files = nextFiles
         continue
       }
-      if (step.items.length === 0) {
+      if (part.items.length === 0) {
         chosen.set(index, new Set())
-        leftOut.push({ what: stepTitle(step.name), why: why(tried) })
-        if (step.name === 'merge') {
+        leftOut.push({ what: { key: stepTitle(part.name) }, why: why(tried) })
+        if (part.name === 'merge') {
           // The mechanical merge cannot change a page; if it did, nothing after it is safe to try.
           for (let later = index + 1; later < steps.length; later += 1) chosen.set(later, new Set())
           break
@@ -412,23 +442,23 @@ export async function runCleanup(
         continue
       }
       const kept = await keepWhatHolds([...items], async (subset) => {
-        const candidate = step.apply(css, new Set(subset), files)
+        const candidate = part.apply(css, new Set(subset), files)
         const proof = await check(candidate.css, probePages, { ...files, ...candidate.files })
         return proof.differs.length === 0 && proof.unknown.length === 0 ? null : why(proof)
-      }, (item, reason) => leftOut.push({ what: `${stepTitle(step.name)}: ${itemName(step.name, item)}`, why: reason }))
+      }, (item, reason) => leftOut.push({ what: { key: stepTitle(part.name), values: { item: itemName(part.name, item) } }, why: reason }))
       chosen.set(index, new Set(kept))
-      const done = step.apply(css, new Set(kept), files)
+      const done = part.apply(css, new Set(kept), files)
       css = done.css
       files = { ...files, ...done.files }
     }
-    phase = 'proving'
-    report('proving')
+    step = 'compare'
+    report({ step: 'compare', done: 0, total: pages.length, unit: 'pages' })
     result = await checkAll(chosen, pages)
   }
   const merged = applyAll(chosen)
   if (result.differs.length > 0 || result.unknown.length > 0) {
     // Nothing that was tried held on every page: the stylesheet stays as it is.
-    leftOut.push({ what: 'the whole stylesheet merge', why: why(result) })
+    leftOut.push({ what: { key: 'cleanup.left.all' }, why: why(result) })
     build(originalCss)
   } else build(merged.css, merged.files)
   const held = result.differs.length === 0 && result.unknown.length === 0
@@ -443,48 +473,51 @@ export async function runCleanup(
   removed.push(...removeLabels(after, unusedLabels(after)))
   removed.push(...removeLayouts(after, unusedLayouts(after)))
   removed.push(...removeSlots(after, unreadSlots(after)))
-  phase = 'proving'
-  report('proving')
+  step = 'final'
+  report({ step: 'final', done: 0, total: pages.length, unit: 'pages' })
   // A file a step wrote in a layout that is gone now is not written: no page showed it.
   const keptFiles = (): Files => Object.fromEntries(Object.entries(finalFiles).filter(([file]) => fs.existsSync(path.dirname(path.join(after, file)))))
   let final = await check(finalCss, pages, keptFiles())
   if (removed.length > 0 && (final.differs.length > 0 || final.unknown.length > 0)) {
     // A removal changed a page after all: none is kept, and the proof of the stylesheet alone stands.
-    leftOut.push({ what: `removing ${removed.map((item) => `${item.kind} ${item.name}`).join(', ')}`, why: why(final) })
+    leftOut.push({ what: { key: 'cleanup.left.removals', values: { list: list(removed.map((item) => item.name), 12) } }, why: why(final) })
     removed.length = 0
     copySite(before, after)
     final = await check(finalCss, pages, keptFiles())
   }
 
   // The brief and the rules, from the site as it is after the change.
-  report('writing the brief')
+  stopIfAsked(signal)
+  report({ step: 'brief' })
   const briefBefore = read(path.join(before, 'design', 'brief.md'))
   const brief: CleanupProposal['brief'] = { before: briefBefore, after: null }
   const rules = ruleLines(read(path.join(after, 'design', 'rules.md')))
   const tokens = parseTokens(read(path.join(after, 'design', 'tokens.yml')))
   const conflicts = ruleConflicts(rules, tokens, path.join(after, 'design'))
   if (options.write) {
+    const write = options.write
     try {
-      let text = cleanBrief(await options.write(briefPrompt(after, finalCss)))
+      let text = cleanBrief(await write(briefPrompt(after, finalCss), signal))
       let problems = briefProblems(text)
       if (problems.length > 0) {
-        text = cleanBrief(await options.write(`${briefPrompt(after, finalCss)}\n\n## Your first answer was refused\n${problems.join('; ')}.\n\n${text}`))
+        text = cleanBrief(await write(`${briefPrompt(after, finalCss)}\n\n## Your first answer was refused\n${problems.join('; ')}.\n\n${text}`, signal))
         problems = briefProblems(text)
       }
       if (problems.length === 0) {
         brief.after = text
         fs.writeFileSync(path.join(after, 'design', 'brief.md'), text)
-      } else brief.note = `The new brief was not taken: ${problems.join('; ')}.`
+      } else brief.note = 'cleanup.brief.refused'
       if (rules.length > 0) {
-        const answer = await options.write(rulesPrompt(rules, brief.after ?? briefBefore, tokens, finalCss))
+        const answer = await write(rulesPrompt(rules, brief.after ?? briefBefore, tokens, finalCss, options.language), signal)
         for (const conflict of parseRuleConflicts(answer, rules)) if (!conflicts.some((item) => item.rule === conflict.rule)) conflicts.push(conflict)
       }
-    } catch (error) {
-      brief.note = `The brief was not rewritten: ${error instanceof Error ? error.message.split('\n')[0] : 'the model did not answer'}.`
+    } catch {
+      stopIfAsked(signal)
+      brief.note = 'cleanup.brief.failed'
     }
-  } else brief.note = 'The brief was not rewritten: no model is set.'
+  } else brief.note = 'cleanup.brief.noModel'
 
-  report('done')
+  stopIfAsked(signal)
   return {
     base,
     stylesheet: { before: Buffer.byteLength(originalCss), after: Buffer.byteLength(finalCss), repeated: repeatedDefinitions(finalCss) },
@@ -497,10 +530,10 @@ export async function runCleanup(
     proof: {
       pages: pages.length,
       same: final.same.length,
-      states: `${sample.length} pages also scrolled and with the pointer on what reacts to it`,
+      sampled: sample.length,
       noisy: final.noisy,
-      unknown: final.unknown,
-      differs: final.differs.map(describeDifference),
+      unknown: final.unknown.map((item) => ({ page: item.page, width: item.width, failed: true })),
+      differs: final.differs.map(note),
       perPage: pages.map((page) => ({
         page,
         result: final.differs.some((item) => item.page === page) ? 'differs' : final.unknown.some((item) => item.page === page) ? 'unknown' : final.noisy.some((item) => item.page === page) ? 'noise' : 'same',
@@ -510,6 +543,21 @@ export async function runCleanup(
     workDir: work,
     seconds: Math.round((Date.now() - started) / 1000),
   }
+}
+
+/** The HTML of every page of a build. */
+function builtPages(dist: string): string[] {
+  const out: string[] = []
+  const walk = (dir: string) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) {
+        if (dir !== dist || (entry.name !== 'media' && entry.name !== 'assets')) walk(full)
+      } else if (entry.name.endsWith('.html')) out.push(read(full))
+    }
+  }
+  if (fs.existsSync(dist)) walk(dist)
+  return out
 }
 
 function walkContent(root: string): string {
@@ -530,7 +578,7 @@ function walkContent(root: string): string {
  * Keep the items of a step that leave every page the same: all of them if they do, else halves, down to single items.
  * `test` answers null when a set of items holds, or why it does not. Items that do not hold on their own are named.
  */
-export async function keepWhatHolds(items: string[], test: (subset: string[]) => Promise<string | null>, onLeftOut: (item: string, why: string) => void): Promise<string[]> {
+export async function keepWhatHolds<Why>(items: string[], test: (subset: string[]) => Promise<Why | null>, onLeftOut: (item: string, why: Why) => void): Promise<string[]> {
   const kept: string[] = []
   const visit = async (chunk: string[]): Promise<void> => {
     if (chunk.length === 0) return
@@ -551,76 +599,76 @@ export async function keepWhatHolds(items: string[], test: (subset: string[]) =>
   return kept
 }
 
-function why(result: ProofResult): string {
-  const first = result.differs[0]
-  if (first) return `${describeDifference(first)}${result.differs.length > 1 ? `, and ${result.differs.length - 1} more` : ''}`
-  const unknown = result.unknown[0]
-  return unknown ? `${unknown.page} ${unknown.reason}` : 'a page changed'
+/** A difference of a proof for a sentence. */
+function note(difference: ProofResult['differs'][number]): ProofNote {
+  return { page: difference.page, width: difference.width, state: difference.state, pixels: difference.reason ? undefined : difference.pixels, heights: difference.heights }
 }
 
-function stepTitle(name: string): string {
+function why(result: ProofResult): ProofNote {
+  const first = result.differs[0]
+  if (first) return { ...note(first), more: result.differs.length - 1 }
+  const unknown = result.unknown[0]
+  return unknown ? { page: unknown.page, width: unknown.width, failed: true, more: result.unknown.length - 1 } : { page: '/' }
+}
+
+function stepTitle(name: string): TextKey {
   switch (name) {
     case 'merge':
-      return 'joining rules of one selector'
+      return 'cleanup.left.merge'
     case 'keyframes':
-      return 'removing keyframes no animation uses'
+      return 'cleanup.left.keyframes'
     case 'unused':
-      return 'removing a selector no page matches'
+      return 'cleanup.left.unused'
     case 'boxless':
-      return 'removing box properties of an element without a box'
+      return 'cleanup.left.boxless'
     case 'guards':
-      return 'taking off a guard that holds on every page'
+      return 'cleanup.left.guards'
     case 'doubled':
-      return 'writing a doubled class once'
+      return 'cleanup.left.doubled'
     case 'layouts':
-      return 'moving a rule into the one layout it reaches'
-    case 'behaviors':
-      return 'using the lightbox behavior instead of a copy of its script'
+      return 'cleanup.left.layouts'
     default:
-      return name
+      return 'cleanup.left.behaviors'
   }
 }
 
 /** An item of a step as the person reads it: a moved rule by its selectors, a template by its layout. */
 function itemName(step: string, item: string): string {
   if (step === 'layouts') return item.slice(item.indexOf('|') + 1)
-  if (step === 'behaviors') return `the layout ${item.replace(/^layouts\/|\/template\.njk$/g, '')}`
+  if (step === 'behaviors') return item.replace(/^layouts\/|\/template\.njk$/g, '')
   return item
 }
 
-function list(items: string[], max = 6): string {
+/** Names in a row; past `max`, how many more there are. Names are not translated, so the list works in any language. */
+export function list(items: string[], max = 6): string {
   const shown = items.slice(0, max).join(', ')
-  return items.length > max ? `${shown} and ${items.length - max} more` : shown
+  return items.length > max ? `${shown} (+${items.length - max})` : shown
 }
 
-/** What the change does, in sentences, grouped by part. */
+/** What the change does, as sentences grouped by part. */
 export function describe(findings: CssFinding[], removed: Removal[], cssChanged: boolean, copiesLeft: ScriptCopy[] = []): CleanupPart[] {
   const parts: CleanupPart[] = []
   const of = (kind: CssFinding['kind']) => findings.filter((finding) => finding.kind === kind)
+  const line = (key: TextKey, values?: Record<string, string | number>): CleanupLine => ({ key, values })
+  const sum = (items: CssFinding[]) => items.reduce((total, finding) => total + finding.count, 0)
   if (cssChanged) {
-    const lines: string[] = []
+    const lines: CleanupLine[] = []
     const overridden = of('overridden')
-    if (overridden.length > 0) {
-      const total = overridden.reduce((sum, finding) => sum + finding.count, 0)
-      lines.push(`Removed ${total} declaration${total === 1 ? '' : 's'} that a later one of the same selector overrides: ${list(overridden.map((finding) => `${finding.text.split(' on ')[0]} ${finding.count}×`))}.`)
-    }
+    if (overridden.length > 0) lines.push(line('cleanup.line.overridden', { count: sum(overridden), list: list(overridden.map((finding) => `${finding.text.split(' on ')[0]} ${finding.count}×`)) }))
     const keyframes = of('keyframes')
-    if (keyframes.length > 0) lines.push(`Removed the earlier of two definitions of ${list(keyframes.map((finding) => finding.text))}; only the last one counted.`)
+    if (keyframes.length > 0) lines.push(line('cleanup.line.keyframes', { list: list(keyframes.map((finding) => finding.text.replace(/^@keyframes /, ''))) }))
     const unusedKeyframes = of('unused-keyframes')
-    if (unusedKeyframes.length > 0) lines.push(`Removed ${list(unusedKeyframes.map((finding) => finding.text))}: no animation uses them any more.`)
+    if (unusedKeyframes.length > 0) lines.push(line('cleanup.line.unusedKeyframes', { list: list(unusedKeyframes.map((finding) => finding.text.replace(/^@keyframes /, ''))) }))
     const merged = of('merged')
-    if (merged.length > 0) lines.push(`Joined the rules of ${merged.length} selector${merged.length === 1 ? '' : 's'} that were written several times into one each: ${list(merged.map((finding) => finding.text))}.`)
+    if (merged.length > 0) lines.push(line('cleanup.line.merged', { count: merged.length, list: list(merged.map((finding) => finding.text)) }))
     const guards = of('guard')
-    if (guards.length > 0) {
-      const count = guards.reduce((sum, finding) => sum + finding.count, 0)
-      lines.push(`Took the condition ${list(guards.map((finding) => finding.text))} off ${count} selector${count === 1 ? '' : 's'}: it holds on every page.`)
-    }
+    if (guards.length > 0) lines.push(line('cleanup.line.guards', { count: sum(guards), list: list(guards.map((finding) => finding.text)) }))
     const doubled = of('doubled')
-    if (doubled.length > 0) lines.push(`Wrote ${list(doubled.map((finding) => finding.text))} with the class once.`)
+    if (doubled.length > 0) lines.push(line('cleanup.line.doubled', { list: list(doubled.map((finding) => finding.text)) }))
     const unused = of('unused-rule')
-    if (unused.length > 0) lines.push(`Removed ${unused.length} selector${unused.length === 1 ? '' : 's'} that no page matches and no template names: ${list(unused.map((finding) => finding.text))}.`)
+    if (unused.length > 0) lines.push(line('cleanup.line.unusedRules', { count: unused.length, list: list(unused.map((finding) => finding.text)) }))
     const boxless = of('no-box')
-    if (boxless.length > 0) lines.push(`Removed ${boxless.length} declaration${boxless.length === 1 ? '' : 's'} that cannot apply, on an element with display: contents: ${list(boxless.map((finding) => finding.text))}.`)
+    if (boxless.length > 0) lines.push(line('cleanup.line.noBox', { count: boxless.length, list: list(boxless.map((finding) => finding.text)) }))
     const moved = of('moved')
     if (moved.length > 0) {
       const byLayout = new Map<string, string[]>()
@@ -628,36 +676,32 @@ export function describe(findings: CssFinding[], removed: Removal[], cssChanged:
         const [selectors, layout] = finding.text.split(' → ')
         byLayout.set(layout, [...(byLayout.get(layout) ?? []), selectors])
       }
-      const counted = [...byLayout].map(([layout, rules]) => `${rules.length} to ${layout}`)
-      lines.push(`Moved ${moved.length} rule${moved.length === 1 ? '' : 's'} that reach the pages of one layout only into that layout's style.css (${list(counted, 8)}): ${list(moved.map((finding) => finding.text.split(' → ')[0]))}.`)
+      lines.push(line('cleanup.line.moved', { count: moved.length, layouts: list([...byLayout].map(([layout, rules]) => `${layout} (${rules.length})`), 8), list: list(moved.map((finding) => finding.text.split(' → ')[0])) }))
     }
-    parts.push({ title: 'The stylesheet', lines })
+    if (lines.length > 0) parts.push({ title: 'cleanup.part.stylesheet', lines })
   }
+  const sharedLines: CleanupLine[] = []
   const behaviors = of('behavior')
-  const sharedLines: string[] = []
-  if (behaviors.length > 0) {
-    const layouts = behaviors.map((finding) => finding.text.split(':')[0])
-    sharedLines.push(`The layout${layouts.length === 1 ? '' : 's'} ${list(layouts)} now use${layouts.length === 1 ? 's' : ''} the lightbox behavior instead of ${layouts.length === 1 ? 'its own copy' : 'their own copies'} of its script and dialog.`)
-  }
+  if (behaviors.length > 0) sharedLines.push(line('cleanup.line.behaviors', { list: list(behaviors.map((finding) => finding.text.split(':')[0])) }))
   for (const copy of copiesLeft) {
     const where = copy.template.replace(/^layouts\/|\/template\.njk$/g, '')
-    const others = copy.copies.map((other) => other.replace(/^layouts\/|\/template\.njk$/g, ''))
-    sharedLines.push(`${where} holds a script that ${list(others)} also hold${others.length === 1 ? 's' : ''}${copy.behavior ? `; the ${copy.behavior} behavior may do its work` : ''}. It was left as it is: swapping it needs a judgement the cleanup does not make.`)
+    const others = list(copy.copies.map((other) => other.replace(/^layouts\/|\/template\.njk$/g, '')))
+    sharedLines.push(line('cleanup.line.copyLeft', { layout: where, others }))
   }
-  if (sharedLines.length > 0) parts.push({ title: 'Shared parts', lines: sharedLines })
+  if (sharedLines.length > 0) parts.push({ title: 'cleanup.part.shared', lines: sharedLines })
   const by = (kind: Removal['kind']) => removed.filter((item) => item.kind === kind)
-  const unusedLines: string[] = []
-  if (by('token').length > 0) unusedLines.push(`Removed the token${by('token').length === 1 ? '' : 's'} ${list(by('token').map((item) => item.name), 12)}: no rule, utility or template uses ${by('token').length === 1 ? 'it' : 'them'}.`)
-  for (const font of by('font')) unusedLines.push(`Removed the font ${font.name} (${font.detail}) and its files: no token, rule or template names it.`)
-  if (by('label').length > 0) unusedLines.push(`Removed the label${by('label').length === 1 ? '' : 's'} ${list(by('label').map((item) => item.name), 12)}: no template reads ${by('label').length === 1 ? 'it' : 'them'}.`)
-  if (by('layout').length > 0) unusedLines.push(`Removed the layout${by('layout').length === 1 ? '' : 's'} ${list(by('layout').map((item) => item.name))}: no page uses ${by('layout').length === 1 ? 'it' : 'them'}.`)
+  const unusedLines: CleanupLine[] = []
+  if (by('token').length > 0) unusedLines.push(line('cleanup.line.tokens', { list: list(by('token').map((item) => item.name), 12) }))
+  for (const font of by('font')) unusedLines.push(line('cleanup.line.font', { name: font.name, count: Number(/\d+/.exec(font.detail ?? '')?.[0] ?? 1) }))
+  if (by('label').length > 0) unusedLines.push(line('cleanup.line.labels', { list: list(by('label').map((item) => item.name), 12) }))
+  if (by('layout').length > 0) unusedLines.push(line('cleanup.line.layouts', { list: list(by('layout').map((item) => item.name)) }))
   const slots = by('slot')
   if (slots.length > 0) {
     const names = [...new Set(slots.map((item) => item.name.split('.')[1]))]
-    const pages = slots.reduce((sum, item) => sum + Number(/\d+/.exec(item.detail ?? '')?.[0] ?? 0), 0)
-    unusedLines.push(`Removed the slot${names.length > 1 ? 's' : ''} ${list(names)} from ${slots.length} layout${slots.length === 1 ? '' : 's'} and ${pages} page${pages === 1 ? '' : 's'}: no template reads ${names.length > 1 ? 'them' : 'it'}.`)
+    const pages = slots.reduce((total, item) => total + Number(/\d+/.exec(item.detail ?? '')?.[0] ?? 0), 0)
+    unusedLines.push(line('cleanup.line.slots', { list: list(names), layouts: slots.length, pages }))
   }
-  if (unusedLines.length > 0) parts.push({ title: 'What nothing uses', lines: unusedLines })
+  if (unusedLines.length > 0) parts.push({ title: 'cleanup.part.unused', lines: unusedLines })
   return parts
 }
 

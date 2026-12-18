@@ -2,12 +2,15 @@ import { applyContentCorrection, generate } from '@schlor/generator'
 import { commitPath } from '@/lib/git'
 import { sessionFromRequest } from '@/lib/session'
 import { siteRoot } from '@/lib/site'
+import { cleanupRefusal, requestLanguage } from '@/lib/cleanup/state'
 
 export const runtime = 'nodejs'
 
 export async function POST(request: Request) {
   const session = await sessionFromRequest(request)
   if (!session) return Response.json({ error: 'Login required' }, { status: 401 })
+  const waits = cleanupRefusal(requestLanguage(request))
+  if (waits) return waits
   let body: { hint?: unknown; old?: unknown; next?: unknown }
   try {
     body = (await request.json()) as { hint?: unknown; old?: unknown; next?: unknown }

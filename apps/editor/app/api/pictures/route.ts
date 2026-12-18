@@ -2,6 +2,7 @@ import { commitAll } from '@/lib/git'
 import { discardPicture, listPictures, storePicture, updatePicture } from '@/lib/pictures'
 import { sessionFromRequest } from '@/lib/session'
 import { siteRoot } from '@/lib/site'
+import { cleanupRefusal, requestLanguage } from '@/lib/cleanup/state'
 
 export const runtime = 'nodejs'
 
@@ -14,6 +15,8 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const session = await sessionFromRequest(request)
   if (!session) return Response.json({ error: 'Login required' }, { status: 401 })
+  const waits = cleanupRefusal(requestLanguage(request))
+  if (waits) return waits
   const form = await request.formData()
   const file = form.get('file')
   if (!(file instanceof File)) return Response.json({ error: 'Choose a picture.' }, { status: 400 })
@@ -32,6 +35,8 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   const session = await sessionFromRequest(request)
   if (!session) return Response.json({ error: 'Login required' }, { status: 401 })
+  const waits = cleanupRefusal(requestLanguage(request))
+  if (waits) return waits
   const body = (await request.json()) as { file?: string; name?: string; description?: string; tags?: string[] }
   if (!body.file) return Response.json({ error: 'Unknown picture.' }, { status: 404 })
   try {
@@ -51,6 +56,8 @@ export async function PATCH(request: Request) {
 export async function DELETE(request: Request) {
   const session = await sessionFromRequest(request)
   if (!session) return Response.json({ error: 'Login required' }, { status: 401 })
+  const waits = cleanupRefusal(requestLanguage(request))
+  if (waits) return waits
   const body = (await request.json()) as { file?: string }
   if (!body.file) return Response.json({ error: 'Unknown picture.' }, { status: 404 })
   try {
