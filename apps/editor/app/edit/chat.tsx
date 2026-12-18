@@ -2,14 +2,15 @@
 
 import { useChat } from '@ai-sdk/react'
 import { DefaultChatTransport, type UIMessage } from 'ai'
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { activityState, savedChange, toolKind, unchangedNote } from '@/lib/activity'
 import { toPreviewPath } from '@/lib/site-route'
 import { phraseChange } from '@/lib/correct-phrase'
 import { presentChatError } from '@/lib/api-error'
 import type { Block, Inline } from '@/lib/chat-markdown'
 import { parseChatMarkdown } from '@/lib/chat-markdown'
-import { chatPieces, madePictures } from '@/lib/chat-pieces'
+import { chatPieces, madePictures, type ToolEntry } from '@/lib/chat-pieces'
+import { atBottom, chatLineCount, followToEnd } from '@/lib/chat-scroll'
 import type { EditorMode } from '@/lib/mode'
 import { uiText, type EditorLanguage } from '@/lib/ui-text'
 import { useEditorLanguage } from './language'
@@ -992,13 +993,30 @@ function ChatConversation({
     }
   }, [fillDraftRef])
 
-  useEffect(() => {
-    messagesRef.current?.scrollTo({ top: messagesRef.current.scrollHeight })
-  }, [messages, activity?.kind, error])
+  // The chat goes to its end when a line is added (a message, a reply's text, its steps line, an error). While the
+  // agent works, a step or a growing reply only keeps the view at the end when the person is there already.
+  const lines = chatLineCount(messages, apiError ? 1 : 0)
+  const linesRef = useRef(0)
+  const pinnedRef = useRef(true)
+  useLayoutEffect(() => {
+    const box = messagesRef.current
+    if (!box) return
+    if (followToEnd({ linesBefore: linesRef.current, linesAfter: lines, wasAtBottom: pinnedRef.current })) {
+      box.scrollTo({ top: box.scrollHeight })
+      pinnedRef.current = true
+    }
+    linesRef.current = lines
+  }, [messages, lines, activity?.kind])
 
   return (
     <>
-      <div className="messages" ref={messagesRef}>
+      <div
+        className="messages"
+        ref={messagesRef}
+        onScroll={(event) => {
+          pinnedRef.current = atBottom(event.currentTarget)
+        }}
+      >
         {messages.map((message) => {
           const note = message.role === 'assistant' ? unchangedNote(message.parts, status) : null
           const pieces = chatPieces(message.parts)
@@ -1011,15 +1029,6 @@ function ChatConversation({
           <article className={`msg ${message.role}`} key={message.id}>
             {pieces.map((piece, index) => {
               if (piece.kind === 'text') return <ChatMarkdown key={index} text={piece.text} />
-              if (piece.kind === 'error') {
-                const failure = presentChatError(piece.text)
-                return (
-                  <p className="api-error" role="alert" key={index}>
-                    <strong>{failure.type}</strong>
-                    <span>{failure.description}</span>
-                  </p>
-                )
-              }
               if (workShown) return null
               workShown = true
               return <WorkNotes key={index} language={language} entries={work.entries} lines={work.lines} />
@@ -1115,12 +1124,15 @@ function activityText(language: EditorLanguage, activity: NonNullable<ReturnType
   return uiText(language, `activity.${toolKind(activity.tool)}`)
 }
 
-// Everything a reply did, folded into one line: the steps it took and the changes it saved.
-function WorkNotes({ language, entries, lines }: { language: EditorLanguage; entries: { label: string; done: boolean }[]; lines: string[] }) {
+// Everything a reply did, folded into one line: the steps it took, the changes it saved, and how many steps did not
+// work. A failed step is shown only here, among the steps, so the conversation stays readable.
+function WorkNotes({ language, entries, lines }: { language: EditorLanguage; entries: ToolEntry[]; lines: string[] }) {
   const running = entries.find((entry) => !entry.done)
+  const failed = entries.filter((entry) => entry.failed).length
   const steps = entries.length === 1 ? uiText(language, 'chat.stepOne') : uiText(language, 'chat.steps', { count: entries.length })
   const saved = lines.length === 0 ? '' : lines.length === 1 ? uiText(language, 'chat.savedOne') : uiText(language, 'chat.savedMany', { count: lines.length })
-  const summary = [entries.length > 0 ? (running ? `${running.label}…` : steps) : '', saved].filter(Boolean).join(' · ')
+  const failures = failed === 0 ? '' : uiText(language, 'chat.failedSteps', { count: failed })
+  const summary = [entries.length > 0 ? (running ? `${running.label}…` : steps) : '', saved, failures].filter(Boolean).join(' · ')
   return (
     <details className="work">
       <summary data-busy={running ? 'true' : undefined}>{summary}</summary>
@@ -1134,7 +1146,10 @@ function WorkNotes({ language, entries, lines }: { language: EditorLanguage; ent
       {entries.length > 0 && (
         <ul className="work-steps">
           {entries.map((entry, index) => (
-            <li key={index}>{entry.done ? entry.label : `${entry.label}…`}</li>
+            <li key={index} data-failed={entry.failed ? 'true' : undefined}>
+              {entry.done ? entry.label : `${entry.label}…`}
+              {entry.failed && <span className="work-failed"> · {uiText(language, 'chat.failedStep')}</span>}
+            </li>
           ))}
         </ul>
       )}

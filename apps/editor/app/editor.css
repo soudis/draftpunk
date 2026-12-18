@@ -250,6 +250,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 .work ul { margin: 4px 0 4px 16px; padding: 0; list-style: none; display: grid; gap: 2px; }
 .work-saves li { color: var(--ink); }
 .work-saves li::before { content: "✓ "; color: var(--accent); }
+.work-failed { color: var(--muted); font-style: italic; }
 .md { display: flex; flex-direction: column; gap: 6px; }
 .md p, .md li { white-space: normal; }
 .md h2, .md h3, .md h4 { margin: 0; font-size: 13px; font-weight: 600; }

@@ -112,6 +112,8 @@ const TEXTS = {
   'chat.steps': { de: '{count} Schritte', en: '{count} steps' },
   'chat.savedOne': { de: '1 Änderung gespeichert', en: '1 change saved' },
   'chat.savedMany': { de: '{count} Änderungen gespeichert', en: '{count} changes saved' },
+  'chat.failedSteps': { de: '{count} nicht geklappt', en: '{count} did not work' },
+  'chat.failedStep': { de: 'nicht geklappt', en: 'did not work' },
   'chat.undo': { de: 'Undo', en: 'Undo' },
   'chat.undoTitle': { de: 'Diese Änderung zurücknehmen', en: 'Take this change back' },
   'chat.undone': { de: 'Zurückgenommen.', en: 'Taken back.' },
