@@ -37,6 +37,7 @@ import { exactValueReport } from './exact-values'
 import { defineTool, fail } from './tool-kit'
 import { beforeDesignWrite, createVerifier, exclusive, verifyDesign, type DesignIntent, type Verifier, type WritePlan } from './verify'
 import { lookTools } from './look-tools'
+import { changeTools } from './change-tools'
 import { doneChecksField, type DoneCheck } from './done-checks'
 import { scopeField, type Scope } from './scope'
 import { newCssSupportFindings } from './css-support'
@@ -1449,6 +1450,6 @@ export function setupTools(root: string): ToolSet {
 }
 
 export function toolsFor(mode: EditorMode, root: string, options: ToolOptions = {}): ToolSet {
-  const edit = { ...contentTools(root, options), ...designTools(root, options), ...pictureTools(root, options), ...limitationTools(options) }
+  const edit = { ...contentTools(root, options), ...designTools(root, options), ...pictureTools(root, options), ...changeTools(root), ...limitationTools(options) }
   return mode === 'setup' ? { ...edit, ...setupTools(root) } : edit
 }

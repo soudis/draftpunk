@@ -3,10 +3,14 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import { initSite } from '@schlor/generator'
+import { changeTools } from './change-tools'
+import { toolsFor } from './tools'
 import { commitAll, ensureGit, git, pointPublishedAtDraft } from './git'
 import { commitDetail, fileDiff, kindOf, knownRevision, listHistory, pictureAt, restoreDraft, restoreFile, restorePreview, undoChange } from './history-log'
 
 const author = { name: 'Alex', email: 'alex@example.org' }
+const call = { toolCallId: 'changes', messages: [] as never[] }
 
 function history(): { root: string; first: string; second: string; third: string } {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'schlor-history-'))
@@ -139,4 +143,64 @@ test('a picture can be shown as a change left it, and only a picture', () => {
   assert.equal(pictureAt(root, added, 'media/hof.svg', 'after')?.mediaType, 'image/svg+xml')
   assert.equal(pictureAt(root, added, 'media/hof.svg', 'before'), null)
   assert.throws(() => pictureAt(root, added, 'content/pages/home.yml', 'after'))
+})
+
+// The agent's read-only view of the history.
+function siteWithHistory() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'schlor-changes-'))
+  ensureGit(root)
+  const styles = path.join(root, 'design', 'styles.css')
+  fs.appendFileSync(styles, '\n.lightbox { position: fixed; }\n.dead-card { color: red; }\n')
+  const reply = commitAll(root, 'Die Bilder öffnen sich jetzt groß.', author, 'reply', 'Mach die Bilder groß, wenn man draufklickt') as string
+  fs.writeFileSync(styles, fs.readFileSync(styles, 'utf8').replace('.dead-card { color: red; }\n', '').replace('.lightbox { position: fixed; }\n', ''))
+  const cleanup = commitAll(root, 'Aufgeräumt: 2 Regeln entfernt', author, 'cleanup') as string
+  fs.appendFileSync(path.join(root, 'content', 'pages', 'kontakt.yml'), '# note\n')
+  const edit = commitAll(root, 'Updated the page Kontakt', author, 'edit') as string
+  return { root, reply, cleanup, edit }
+}
+
+test('list_changes lists the last changes with their kind, history line and files', async () => {
+  const { root, reply, cleanup } = siteWithHistory()
+  const tools = changeTools(root)
+  const listed = String(await tools.list_changes.execute!({}, call))
+  assert.match(listed, /The last 4 changes of the draft, newest first/)
+  const lines = listed.split('\n')
+  const cleanupAt = lines.findIndex((line) => line.startsWith(`- ${cleanup.slice(0, 7)} `))
+  const replyAt = lines.findIndex((line) => line.startsWith(`- ${reply.slice(0, 7)} `))
+  assert.ok(cleanupAt > 0 && replyAt > cleanupAt)
+  assert.match(lines[cleanupAt], / cleanup by Alex: Aufgeräumt: 2 Regeln entfernt$/)
+  assert.match(lines[cleanupAt + 1], /design\/styles\.css \(\+0 −2\)/)
+  assert.match(lines[replyAt], / reply by Alex: Die Bilder öffnen sich jetzt groß\.$/)
+  assert.match(lines[replyAt + 1], /design\/styles\.css \(\+3 −0\)/)
+  assert.match(listed, / edit by Alex: Updated the page Kontakt/)
+  assert.match(listed, / initial by /)
+  assert.match(String(await tools.list_changes.execute!({ count: 1 }, call)), /The last 1 changes[\s\S]*3 older changes are not listed\./)
+})
+
+test('show_change shows the lines a change made to the design files, or to one file', async () => {
+  const { root, reply, cleanup, edit } = siteWithHistory()
+  const tools = changeTools(root)
+  const shown = String(await tools.show_change.execute!({ change: cleanup.slice(0, 7) }, call))
+  assert.match(shown, /^[0-9a-f]{7} .* cleanup by Alex: Aufgeräumt: 2 Regeln entfernt\n/)
+  assert.match(shown, /Files: design\/styles\.css\nLines of the design files:/)
+  assert.match(shown, /^-\.lightbox \{ position: fixed; \}$/m)
+  assert.match(shown, /^-\.dead-card \{ color: red; \}$/m)
+  assert.equal(shown.includes('Draftpunk-Kind'), false)
+  const asked = String(await tools.show_change.execute!({ change: reply }, call))
+  assert.match(asked, /Asked for: Mach die Bilder groß, wenn man draufklickt/)
+  assert.match(asked, /^\+\.lightbox \{ position: fixed; \}$/m)
+  const content = String(await tools.show_change.execute!({ change: edit }, call))
+  assert.match(content, /It changed no design file\. Lines of the other files:[\s\S]*\+# note/)
+  const one = String(await tools.show_change.execute!({ change: reply, file: 'content/pages/kontakt.yml' }, call))
+  assert.match(one, /Lines of content\/pages\/kontakt\.yml:\n\(no lines changed there\)/)
+  await assert.rejects(() => Promise.resolve(tools.show_change.execute!({ change: 'deadbeef' }, call)), /not a change of the draft.*list_changes/)
+  await assert.rejects(() => Promise.resolve(tools.show_change.execute!({ change: reply, file: '../secret' }, call)), /Name a file of the site/)
+})
+
+test('the history tools are in edit mode, read only, and say so on a site without history', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'schlor-changes-'))
+  initSite(root)
+  const tools = toolsFor('edit', root)
+  assert.ok(tools.list_changes && tools.show_change)
+  await assert.rejects(() => Promise.resolve(tools.list_changes.execute!({}, call)), /no history/)
 })
