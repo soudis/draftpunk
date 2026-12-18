@@ -36,6 +36,7 @@ const AREA_BY_TOOL: Record<string, ChangeArea> = {
   copy_menu: 'menu',
   add_rule: 'rules',
   add_font: 'look',
+  allow_embed: 'look',
   write_page: 'pages',
   set_slot: 'pages',
   edit_slot: 'pages',

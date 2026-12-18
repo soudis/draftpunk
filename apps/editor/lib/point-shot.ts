@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import sharp from 'sharp'
 import { browserConfigured, decideRoute, getBrowser, PREVIEW_ORIGIN } from './browser'
+import { fulfillEmbed } from './embeds'
 
 // The picture of a pointed element: the draft page opened at the width and scroll the person saw, a picture of
 // that view, and the element's box cut out of it with a little room around. The browser is optional; without one
@@ -61,6 +62,7 @@ export async function shootPoint(root: string, request: ShotRequest): Promise<st
       const decision = decideRoute(dist, route.request().url())
       if (decision.kind === 'file') return route.fulfill({ status: 200, contentType: decision.type, body: fs.readFileSync(decision.file) })
       if (decision.kind === 'missing') return route.fulfill({ status: 404, contentType: 'text/plain', body: 'Not found' })
+      if (await fulfillEmbed(route, dist)) return
       return route.abort()
     })
     const page = await context.newPage()

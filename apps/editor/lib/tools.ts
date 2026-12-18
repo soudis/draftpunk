@@ -77,6 +77,7 @@ import {
   readPage,
   readProposal,
   assetProblems,
+  embedOrigin,
   readYaml,
   readSiteConfig,
   recordProposal,
@@ -1091,6 +1092,37 @@ export function designTools(root: string, options: ToolOptions = {}): ToolSet {
         writeYaml(file, site)
         const used = picture?.trim() ? `Set asset ${name} to ${picture.trim()}. Show it with {{ assets.${name} }} in a template or var(--asset-${name}) in a style.` : `Removed asset ${name}.`
         return await finishDesign(root, used, verifier)
+      },
+    }),
+    allow_embed: defineTool('allow_embed', {
+      description:
+        'Let the pages load from another site, so something that site offers can be embedded: a calendar or events widget, a booking or donation form, a map, a video. Call it only when the person asks to embed something from that site, with the address its embed code loads from; then add the embed code to a template with edit_layout. A visitor\'s browser then contacts that site and sends it their address, so say so in your reply in one plain sentence and suggest naming the site in the privacy statement. A site that is not allowed stays refused. remove: true takes a site off the list (the embed code goes first).',
+      input: z.object({
+        address: z.string().describe('Required. The site, such as https://schlorida.net. Only https.'),
+        remove: z.boolean().optional().describe('Optional. true takes the site off the list.'),
+      }),
+      execute: async ({ address, remove }) => {
+        const origin = embedOrigin(address)
+        if (!origin) fail(`${address} is not the https address of a site, such as https://schlorida.net.`)
+        const file = path.join(root, 'design', 'site.yml')
+        const site = readYaml<Record<string, unknown>>(file, {})
+        const current = (Array.isArray(site.embeds) ? site.embeds : []).map(embedOrigin).filter((item): item is string => item !== null)
+        if (remove) {
+          if (!current.includes(origin)) fail(`${origin} is not on the list. The pages may load from: ${current.join(', ') || 'no other site'}.`)
+          const kept = current.filter((item) => item !== origin)
+          if (kept.length > 0) site.embeds = kept
+          else delete site.embeds
+          writeYaml(file, site)
+          return await finishDesign(root, `Removed ${origin}: the pages may no longer load from it, and a design file that does is refused.`, verifier)
+        }
+        if (current.includes(origin)) return `${origin} is already allowed. The pages may load from: ${current.join(', ')}.`
+        site.embeds = [...current, origin]
+        writeYaml(file, site)
+        return await finishDesign(
+          root,
+          `Allowed ${origin}: a template may now load a script, style, picture or frame from it, and the published pages let a visitor's browser contact it. Add the embed code with edit_layout. Tell the person in one sentence that visitors' browsers will contact ${new URL(origin).hostname}, and that the privacy statement should name it.`,
+          verifier,
+        )
       },
     }),
     add_font: defineTool('add_font', {

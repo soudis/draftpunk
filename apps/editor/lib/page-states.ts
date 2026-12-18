@@ -4,6 +4,7 @@ import type { BrowserContext, Page } from 'playwright-core'
 import sharp from 'sharp'
 import { z } from 'zod'
 import { decideRoute, getBrowser, PREVIEW_ORIGIN } from './browser'
+import { fulfillEmbed } from './embeds'
 
 export const VIEWPORTS = {
   desktop: { width: 1280, height: 800 },
@@ -131,6 +132,7 @@ export async function openPreview(root: string, urlPath: string, viewport: Viewp
         missing.push(new URL(route.request().url()).pathname)
         return route.fulfill({ status: 404, contentType: 'text/plain', body: 'Not found' })
       }
+      if (await fulfillEmbed(route, dist)) return
       return route.abort()
     })
     await page.goto(`${PREVIEW_ORIGIN}${urlPath}`, { waitUntil: 'load', timeout: 15_000 })

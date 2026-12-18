@@ -252,6 +252,8 @@ function generateInto(root: string, outDir: string, hints: boolean): GenerateRes
   env.addGlobal('labels', readLabels(root, defaultLang))
   env.addGlobal('search', searchOn ? routePath('/suche/', defaultLang, site) : '')
   fs.writeFileSync(path.join(outDir, 'robots.txt'), robotsTxt(site))
+  // The server reads this to let pages load from the sites the person allowed (design/site.yml embeds).
+  fs.writeFileSync(path.join(outDir, 'embeds.json'), JSON.stringify(site.embeds))
   if (site.url) fs.writeFileSync(path.join(outDir, 'sitemap.xml'), sitemapXml({ url: site.url }, written, modified))
 
   const icalEvents = events.flatMap((event) =>

@@ -5,6 +5,8 @@ import zlib from 'node:zlib'
 import { NextResponse } from 'next/server'
 import { rewritePreviewUrls } from './site-route'
 
+import { allowedEmbeds } from './embeds'
+
 const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -90,20 +92,23 @@ const SECURITY_HEADERS = {
 }
 
 /**
- * What a page may load: only its own site (nothing from another host, which the design rules already guarantee),
- * and scripts only when they are in a file of the site or are the very scripts the page carries (named by their hash).
+ * What a page may load: its own site, and the other sites the person allowed for an embed (embeds.json, from
+ * design/site.yml); scripts only when they are in a file of one of those or are the very scripts the page carries
+ * (named by their hash). Page text may hold HTML, so the list never comes from a page.
  */
-export function contentSecurityPolicy(html: string): string {
+export function contentSecurityPolicy(html: string, embeds: string[] = []): string {
   const hashes = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
     .filter((script) => !/\bsrc\s*=/i.test(script[1]) && !/\btype\s*=\s*["']?application\/(?:ld\+)?json/i.test(script[1]))
     .map((script) => `'sha256-${crypto.createHash('sha256').update(script[2]).digest('base64')}'`)
+  const others = embeds.length > 0 ? ` ${embeds.join(' ')}` : ''
   return [
     "default-src 'self'",
-    `script-src 'self' ${[...new Set(hashes)].join(' ')}`.trim(),
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data:",
-    "font-src 'self'",
-    "connect-src 'self'",
+    `script-src 'self'${others} ${[...new Set(hashes)].join(' ')}`.trim(),
+    `style-src 'self'${others} 'unsafe-inline'`,
+    `img-src 'self'${others} data:`,
+    `font-src 'self'${others}`,
+    `connect-src 'self'${others}`,
+    ...(others ? [`frame-src${others}`, `media-src 'self'${others}`] : []),
     "object-src 'none'",
     "base-uri 'self'",
     "frame-ancestors 'self'",
@@ -150,7 +155,7 @@ function respond(root: string, file: string, request: Request | undefined, statu
     'content-type': type,
     'cache-control': status === 200 ? cacheControl(path.relative(root, file).split(path.sep).join('/'), ext) : 'no-cache',
     ...SECURITY_HEADERS,
-    ...(ext === '.html' ? { 'content-security-policy': contentSecurityPolicy(raw.toString('utf8')) } : {}),
+    ...(ext === '.html' ? { 'content-security-policy': contentSecurityPolicy(raw.toString('utf8'), allowedEmbeds(root)) } : {}),
     // An SVG opened on its own is a page of the site's address: nothing in it may run or load.
     ...(ext === '.svg' ? { 'content-security-policy': SVG_POLICY } : {}),
     ...(status === 200 ? { etag } : {}),
