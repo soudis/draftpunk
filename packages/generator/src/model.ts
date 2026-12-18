@@ -17,6 +17,25 @@ export type SiteConfig = {
   languages: SiteLanguage[]
   /** Pictures that belong to the whole site, by name: logo, favicon, social. Each is an address under /media/. */
   assets: Record<string, string>
+  /**
+   * Other sites a page may load from, such as https://schlorida.net for its calendar widget: each an https origin.
+   * A visitor's browser then contacts that site, so the person adds one only when they ask to embed something from it.
+   */
+  embeds: string[]
+}
+
+/** The https origin of an address that names another site, such as https://schlorida.net, or null. */
+export function embedOrigin(value: unknown): string | null {
+  const text = String(value ?? '').trim()
+  let url: URL
+  try {
+    url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`)
+  } catch {
+    return null
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return null
+  if (!/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(url.hostname)) return null
+  return url.origin
 }
 
 export const ASSET_NAME = /^[a-z][a-z0-9-]{0,30}$/
@@ -74,6 +93,7 @@ export function readSiteConfig(root: string): SiteConfig {
     timezone?: string
     languages?: { id?: string; label?: string; optional?: boolean }[]
     assets?: Record<string, unknown>
+    embeds?: unknown
   }>(path.join(root, 'design', 'site.yml'), {})
   const languages = (raw.languages ?? [])
     .map((lang) => ({
@@ -100,6 +120,7 @@ export function readSiteConfig(root: string): SiteConfig {
         .map(([name, value]) => [name, String(value ?? '').trim()] as const)
         .filter(([name, value]) => ASSET_NAME.test(name) && ASSET_ADDRESS.test(value)),
     ),
+    embeds: [...new Set((Array.isArray(raw.embeds) ? raw.embeds : []).map(embedOrigin).filter((origin): origin is string => origin !== null))],
   }
 }
 

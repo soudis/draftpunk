@@ -6,7 +6,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { rewritePreviewUrls, siteDecision, toPreviewPath } from './site-route'
 import zlib from 'node:zlib'
-import { chooseEncoding, serveGenerated } from './site-serve'
+import { chooseEncoding, contentSecurityPolicy, serveGenerated } from './site-serve'
 
 test('visitors get the published site, and the draft stays behind the preview', () => {
   assert.deepEqual(siteDecision('/', false), { type: 'rewrite', pathname: '/api/site/index.html' })
@@ -171,4 +171,20 @@ test('an SVG opened on its own may not run or load anything', () => {
     assert.equal(response.headers.get('content-type'), 'image/svg+xml')
     assert.equal(response.headers.get('content-security-policy'), "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox")
   }
+})
+
+test('a published page may load from the sites allowed for an embed, and from no other', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'schlor-embeds-serve-'))
+  fs.writeFileSync(path.join(root, 'index.html'), '<p>x</p>')
+  const before = serveGenerated(root, 'index.html', false, new Request('http://x.test/')).headers.get('content-security-policy') ?? ''
+  assert.equal(before.includes('schlorida'), false)
+  assert.equal(before.includes('frame-src'), false)
+  fs.writeFileSync(path.join(root, 'embeds.json'), JSON.stringify(['https://schlorida.net', 'javascript:alert(1)', "https://x.example 'unsafe-eval'"]))
+  const policy = serveGenerated(root, 'index.html', false, new Request('http://x.test/')).headers.get('content-security-policy') ?? ''
+  for (const directive of ['script-src', 'style-src', 'img-src', 'font-src', 'connect-src', 'frame-src', 'media-src']) {
+    assert.match(policy, new RegExp(`${directive} [^;]*https://schlorida\\.net`), directive)
+  }
+  assert.match(policy, /default-src 'self';/)
+  assert.equal(/unsafe-eval|javascript:|x\.example/.test(policy), false, 'only clean https origins get in')
+  assert.equal(contentSecurityPolicy('<p>x</p>').includes('frame-src'), false)
 })

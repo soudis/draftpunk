@@ -69,7 +69,7 @@ export {
 } from './layouts'
 export { bilingualGaps, checkPage, deletePage, dropOtherLanguages, listPageSlugs, pageFilePath, pageHasLanguage, pagesByLayout, readPage, writePage } from './pages'
 export { applyProposal, normalizeProposal, proposalProblems, readProposal, recordProposal } from './setup'
-export { assetProblems, labelNames, parseLabels, readLabels, readSiteConfig, setupAccepted, readEventFields } from './model'
+export { assetProblems, embedOrigin, labelNames, parseLabels, readLabels, readSiteConfig, setupAccepted, readEventFields } from './model'
 export { fontFaceCss, fontPreloadLinks, parseFonts, readFonts, writeFonts } from './fonts'
 export type { FontFace } from './fonts'
 export { SLOT_TYPES, parseSlotSchema, resolveSlots, serializeSlotSchema, slotSignature, slotTexts, validateSlots } from './slots'

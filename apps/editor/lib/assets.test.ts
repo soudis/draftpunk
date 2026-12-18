@@ -54,3 +54,23 @@ test('check_design names an asset whose picture is gone', async () => {
   fs.rmSync(path.join(root, 'media', 'logo-320.webp'))
   assert.match(String(await tools.check_design.execute!({}, call)), /design\/site\.yml assets\.logo: \/media\/logo-320\.webp is not in this site/)
 })
+
+test('allow_embed lets a template load from a site the person named, and the published page lets the browser reach it', async () => {
+  const root = site()
+  const tools = toolsFor('edit', root)
+  const embed = '<script type="module" src="https://schlorida.net/embed/events.js"></script>'
+  assert.match(designContentRefusal('layouts/home/template.njk', embed, [], readSiteConfig(root).embeds) ?? '', /loads https:\/\/schlorida\.net\/embed\/events\.js from another host.*allow_embed/)
+  const result = String(await tools.allow_embed.execute!({ address: 'schlorida.net/embed' }, call))
+  assert.match(result, /Allowed https:\/\/schlorida\.net/)
+  assert.match(result, /privacy statement/)
+  assert.deepEqual(readSiteConfig(root).embeds, ['https://schlorida.net'])
+  assert.equal(designContentRefusal('layouts/home/template.njk', embed, [], readSiteConfig(root).embeds), null)
+  assert.match(designContentRefusal('layouts/home/template.njk', '<script src="https://cdn.example.com/a.js"></script>', [], readSiteConfig(root).embeds) ?? '', /another host/)
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'dist', 'embeds.json'), 'utf8')), ['https://schlorida.net'])
+  assert.match(String(await tools.allow_embed.execute!({ address: 'https://schlorida.net' }, call)), /already allowed/)
+  await assert.rejects(() => tools.allow_embed.execute!({ address: 'http://schlorida.net' }, call), /not the https address of a site/)
+  await assert.rejects(() => tools.allow_embed.execute!({ address: 'https://localhost:5174' }, call), /not the https address of a site/)
+  assert.match(String(await tools.allow_embed.execute!({ address: 'https://schlorida.net', remove: true }, call)), /Removed https:\/\/schlorida\.net/)
+  assert.deepEqual(readSiteConfig(root).embeds, [])
+  await assert.rejects(() => tools.allow_embed.execute!({ address: 'https://schlorida.net', remove: true }, call), /not on the list/)
+})

@@ -25,7 +25,7 @@ function kind(rel: string): 'template' | 'style' | null {
  * comes from a slot and interface text from a label. No design file holds a picture address. A shared file (the shell,
  * the shared styles, a section) names no page; a layout's own files may name the pages that use that layout.
  */
-export function designContentRefusal(rel: string, content: string, pages: NamedPage[]): string | null {
+export function designContentRefusal(rel: string, content: string, pages: NamedPage[], embeds: string[] = []): string | null {
   const normalized = rel.replaceAll('\\', '/')
   const type = kind(normalized)
   if (!type) return null
@@ -39,9 +39,9 @@ export function designContentRefusal(rel: string, content: string, pages: NamedP
   if (/\/media\//.test(content)) {
     return `design/${normalized} holds a picture address. A picture of one page goes in an image slot of that page, shown with {{ slots.name }}. A picture of the whole site (a logo, an icon, a texture) is a site asset: save it with save_picture, register it with set_asset, and show it with {{ assets.name }} in a template or var(--asset-name) in a style.`
   }
-  const external = externalResource(content, type)
+  const external = externalResource(content, type, embeds)
   if (external) {
-    return `design/${normalized} loads ${external} from another host. A visitor's browser would contact it and send their address to a third party, which this site does not allow. Keep the file in the site: save_picture for a picture, add_font for a font. A plain link to another site is fine.`
+    return `design/${normalized} loads ${external} from another host. A visitor's browser would contact it and send their address to a third party. Keep a picture or a font in the site: save_picture for a picture, add_font for a font. A plain link to another site is fine. If the person asked to embed something that site offers (a widget, a calendar, a form), allow that site with allow_embed first.`
   }
   if (type === 'style') {
     const text = cssText(content)
@@ -73,20 +73,30 @@ function hasToken(hay: string, token: string): boolean {
 const EXTERNAL = /^\s*(?:https?:)?\/\//i
 const LINK_THAT_DOES_NOT_LOAD = /\b(?:canonical|alternate|author|license|me|next|prev|help)\b/i
 
-function cssExternal(css: string): string | null {
+/** Whether an address on another host is on a site the person allowed for an embed. */
+function allowed(address: string, embeds: string[]): boolean {
+  if (embeds.length === 0) return false
+  try {
+    const url = new URL(address.startsWith('//') ? `https:${address}` : address)
+    return url.protocol === 'https:' && embeds.includes(url.origin)
+  } catch {
+    return false
+  }
+}
+
+function cssExternal(css: string, embeds: string[] = []): string | null {
   const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '')
-  const url = /url\(\s*(["']?)\s*((?:https?:)?\/\/[^)"'\s]+)/i.exec(stripped)
-  if (url) return url[2]
-  const imported = /@import\s+["']\s*((?:https?:)?\/\/[^"'\s]+)/i.exec(stripped)
-  return imported ? imported[1] : null
+  for (const url of stripped.matchAll(/url\(\s*(["']?)\s*((?:https?:)?\/\/[^)"'\s]+)/gi)) if (!allowed(url[2], embeds)) return url[2]
+  for (const imported of stripped.matchAll(/@import\s+["']\s*((?:https?:)?\/\/[^"'\s]+)/gi)) if (!allowed(imported[1], embeds)) return imported[1]
+  return null
 }
 
 /** An address on another host that a file would load: a stylesheet, script, font, picture, video, or frame. A link is not a load. */
-export function externalResource(content: string, kind: 'template' | 'style'): string | null {
-  if (kind === 'style') return cssExternal(content)
+export function externalResource(content: string, kind: 'template' | 'style', embeds: string[] = []): string | null {
+  if (kind === 'style') return cssExternal(content, embeds)
   const template = content.replace(/\{#[\s\S]*?#\}/g, '')
   for (const block of template.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)) {
-    const found = cssExternal(block[1])
+    const found = cssExternal(block[1], embeds)
     if (found) return found
   }
   for (const tag of template.matchAll(/<([a-z][a-z0-9-]*)\b([^>]*)>/gi)) {
@@ -95,7 +105,7 @@ export function externalResource(content: string, kind: 'template' | 'style'): s
     const value = (attribute: string) => new RegExp(`(?:^|\\s)${attribute}\\s*=\\s*(["'])([\\s\\S]*?)\\1`, 'i').exec(attrs)?.[2]
     const style = value('style')
     if (style) {
-      const found = cssExternal(style)
+      const found = cssExternal(style, embeds)
       if (found) return found
     }
     const loading: string[] = []
@@ -106,7 +116,7 @@ export function externalResource(content: string, kind: 'template' | 'style'): s
     for (const attribute of loading) {
       const found = value(attribute)
       if (!found || found.includes('{{')) continue
-      const first = found.split(',').map((part) => part.trim().split(/\s+/)[0]).find((url) => EXTERNAL.test(url))
+      const first = found.split(',').map((part) => part.trim().split(/\s+/)[0]).find((url) => EXTERNAL.test(url) && !allowed(url, embeds))
       if (first) return first
     }
   }
@@ -182,5 +192,5 @@ function nunjucksLiterals(template: string): string[] {
 }
 
 export function guardDesignWrite(root: string, rel: string, content: string): string | null {
-  return designContentRefusal(rel, content, namedPages(root)) ?? sharedPartsRefusal(root, rel, content)
+  return designContentRefusal(rel, content, namedPages(root), readSiteConfig(root).embeds) ?? sharedPartsRefusal(root, rel, content)
 }

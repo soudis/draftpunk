@@ -132,6 +132,10 @@ export function stepLabel(tool: string, input: unknown, language: EditorLanguage
       return say('Bearbeitet ein Bild', 'Edits a picture')
     case 'discard_picture':
       return say('Entfernt ein Bild', 'Removes a picture')
+    case 'allow_embed': {
+      const host = hostOf(input)
+      return host ? say(`Erlaubt Inhalte von ${host}`, `Allows content from ${host}`) : say('Erlaubt Inhalte einer anderen Website', 'Allows content from another site')
+    }
     case 'set_asset':
       return say('Setzt ein Bild ein', 'Puts a picture in place')
     case 'set_picture_alt':
@@ -177,5 +181,15 @@ export function stepLabel(tool: string, input: unknown, language: EditorLanguage
       const words = tool.replaceAll('_', ' ')
       return words.charAt(0).toUpperCase() + words.slice(1)
     }
+  }
+}
+
+function hostOf(input: unknown): string | undefined {
+  const address = input && typeof input === 'object' ? (input as { address?: unknown }).address : undefined
+  if (typeof address !== 'string') return undefined
+  try {
+    return new URL(/^[a-z]+:/i.test(address.trim()) ? address.trim() : `https://${address.trim()}`).hostname
+  } catch {
+    return undefined
   }
 }

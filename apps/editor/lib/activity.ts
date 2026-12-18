@@ -24,6 +24,7 @@ const SITE_WRITES = new Set([
   'import_events',
   'copy_menu',
   'set_asset',
+  'allow_embed',
   'set_picture_alt',
   'describe_pictures',
   'edit_picture',
