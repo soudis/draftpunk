@@ -21,9 +21,9 @@ async function main() {
   const proposal = await runCleanup(path.resolve(site), {
     workDir: path.resolve(work),
     write,
-    onProgress: (phase, done, total) => {
-      const line = done === undefined ? phase : `${phase} ${done}/${total}`
-      if (line !== last && (done === undefined || done === total || (done ?? 0) % 20 === 0)) console.error(`${new Date().toISOString().slice(11, 19)} ${line}`)
+    onProgress: ({ step, done, total, unit, again }) => {
+      const line = done === undefined ? step : `${step}${again ? ' again' : ''} ${done}/${total} ${unit}`
+      if (line !== last && (done === undefined || done === total || done % 10 === 0)) console.error(`${new Date().toISOString().slice(11, 19)} ${line}`)
       last = line
     },
   })

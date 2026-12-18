@@ -16,7 +16,7 @@ import { uiText, type EditorLanguage } from '@/lib/ui-text'
 import { useEditorLanguage } from './language'
 import { SetupStart } from './setup-start'
 import { TipsCard } from './tips'
-import { CleanupDialog } from './cleanup'
+import { CleanupDialog, useCleanupStatus } from './cleanup'
 import { Dictation } from './dictation'
 import { ContentBrowser, ContentEditor, type OpenTarget } from './content'
 import { CommitView, HistoryList } from './history'
@@ -99,6 +99,7 @@ export function ChatPanel({
   const [skipError, setSkipError] = useState('')
   const [tipsOpen, setTipsOpen] = useState(false)
   const [cleanupOpen, setCleanupOpen] = useState(false)
+  const cleanup = useCleanupStatus()
   const [pages, setPages] = useState<PageEntry[]>([])
   const [shownPath, setShownPath] = useState('/preview/')
   const [device, setDevice] = useState<PreviewDevice>('desktop')
@@ -551,6 +552,7 @@ export function ChatPanel({
       onSettings={() => setSettingsOpen(true)}
       onTips={() => setTipsOpen(true)}
       onCleanup={() => setCleanupOpen(true)}
+      cleanup={cleanup.job}
       accountName={accountName}
       accountPicture={accountPicture}
     />
@@ -615,6 +617,7 @@ export function ChatPanel({
             sessionId={current.id}
             initialMessages={current.messages}
             mode={current.mode ?? 'edit'}
+            cleanupRunning={cleanup.running}
             onBusy={setStreamBusy}
             onFinished={() => {
               refreshUndo()
@@ -830,6 +833,7 @@ export function ChatPanel({
       {cleanupOpen && (
         <CleanupDialog
           language={language}
+          status={cleanup}
           onClose={() => setCleanupOpen(false)}
           onChanged={(text) => {
             setNotice({ text, bad: false })
@@ -879,6 +883,7 @@ function ChatConversation({
   sessionId,
   initialMessages,
   mode,
+  cleanupRunning,
   onBusy,
   onFinished,
   onSaved,
@@ -900,6 +905,8 @@ function ChatConversation({
   sessionId: string
   initialMessages: UIMessage[]
   mode: EditorMode
+  /** While a cleanup runs, nothing is sent: a new change would void it. */
+  cleanupRunning: boolean
   onBusy: (busy: boolean) => void
   onFinished: () => void
   onSaved: () => void
@@ -962,7 +969,7 @@ function ChatConversation({
     if (pictureLock.current) return
     const field = draftRef.current
     const value = field?.value.trim() ?? ''
-    if (!value || busy) return
+    if (!value || busy || cleanupRunning) return
     if (!modelReady) {
       onNeedToken()
       return
@@ -1111,9 +1118,9 @@ function ChatConversation({
               <PictureDesk draftRef={draftRef} onLock={(locked) => { pictureLock.current = locked }} />
             </div>
             <Dictation language={language} draftRef={draftRef} recheck={modelReady} />
-            <button type="submit" className="send" disabled={busy}>{busy ? uiText(language, 'composer.working') : uiText(language, 'composer.send')}</button>
+            <button type="submit" className="send" disabled={busy || cleanupRunning}>{busy ? uiText(language, 'composer.working') : uiText(language, 'composer.send')}</button>
           </div>
-          <p className="draft-hint">{uiText(language, 'composer.hint')}</p>
+          <p className="draft-hint">{uiText(language, cleanupRunning ? 'cleanup.chatWaits' : 'composer.hint')}</p>
         </form>
       </div>
     </>

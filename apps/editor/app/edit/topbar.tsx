@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { uiText, type EditorLanguage } from '@/lib/ui-text'
+import { duration, type Job } from './cleanup'
 
 /** Closes on a click outside and on Escape. */
 function usePopover() {
@@ -35,6 +36,7 @@ export function TopBar({
   onSettings,
   onTips,
   onCleanup,
+  cleanup,
   accountName,
   accountPicture,
 }: {
@@ -48,6 +50,8 @@ export function TopBar({
   onSettings: () => void
   onTips: () => void
   onCleanup?: () => void
+  /** The cleanup, while it runs or waits to be looked at: shown in the bar, a click opens it. */
+  cleanup?: Job | null
   accountName: string
   accountPicture?: string
 }) {
@@ -58,6 +62,7 @@ export function TopBar({
     <header className="topbar">
       <h1 className="site-name">{siteName}</h1>
       <div className="topbar-end">
+        {cleanup && onCleanup && <CleanupNote language={language} job={cleanup} onOpen={onCleanup} />}
         <DescribingNote language={language} />
         <span className="change-count" aria-live="polite">{countText}</span>
         <button className="publish" type="button" disabled={publishBusy} onClick={onPublish}>
@@ -80,6 +85,24 @@ export function TopBar({
         <AccountMenu language={language} name={accountName} picture={accountPicture} />
       </div>
     </header>
+  )
+}
+
+/** The cleanup in the bar: that it runs and for how long, or that it is done and waits to be looked at. */
+function CleanupNote({ language, job, onOpen }: { language: EditorLanguage; job: Job; onOpen: () => void }) {
+  const running = job.status === 'running' || job.status === 'cancelling'
+  const text = running
+    ? uiText(language, 'cleanup.bar.running', { time: duration(language, job.seconds) })
+    : job.status === 'ready'
+      ? uiText(language, 'cleanup.bar.ready')
+      : job.status === 'failed'
+        ? uiText(language, 'cleanup.bar.failed')
+        : null
+  if (!text) return null
+  return (
+    <button type="button" className="cleanup-note" data-state={running ? 'running' : job.status} role="status" title={uiText(language, 'cleanup.bar.hint')} onClick={onOpen}>
+      {text}
+    </button>
   )
 }
 

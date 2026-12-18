@@ -793,7 +793,12 @@ textarea {
 /* Aufräumen: what the cleanup proposes, and the pictures nothing uses. */
 .modal.cleanup { width: min(720px, 100%); }
 .cleanup h3 { margin: 8px 0 4px; font-size: 14px; }
-.cleanup-progress { color: var(--muted, inherit); }
+.cleanup-progress p { margin: 4px 0; }
+.cleanup-progress progress { width: 100%; }
+.cleanup-time, .cleanup-hint { color: var(--muted, inherit); font-size: 13px; }
+.cleanup-detail { font-size: 12px; overflow-wrap: anywhere; }
+.cleanup-note { border: 1px solid var(--line, #ddd); border-radius: 999px; background: none; padding: 2px 10px; font-size: 13px; white-space: nowrap; cursor: pointer; color: inherit; }
+.cleanup-note[data-state="ready"] { border-color: currentColor; font-weight: 600; }
 .cleanup-brief { white-space: pre-wrap; font-size: 13px; max-height: 40vh; overflow: auto; }
 .cleanup-pictures ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 40vh; overflow: auto; }
 .cleanup-pictures label { display: grid; grid-template-columns: auto 56px 1fr; gap: 8px; align-items: center; font-size: 13px; }

@@ -3,6 +3,7 @@ import { imageSettingsPath, readStoredImageSettings, resolveImageSettings } from
 import { convertToModelMessages, streamText, type UIMessage } from 'ai'
 import { commitAll } from '@/lib/git'
 import { chatErrorText } from '@/lib/api-error'
+import { cleanupRefusal } from '@/lib/cleanup/state'
 import { modelFor } from '@/lib/provider'
 import { modelSupportsVision } from '@/lib/model-catalog'
 import { pointedMessages } from '@/lib/pointing'
@@ -38,6 +39,9 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const session = await sessionFromRequest(request)
   if (!session) return Response.json({ error: 'Login required' }, { status: 401 })
+  // A running cleanup writes its change only onto the draft it started from: a new turn waits, from any window.
+  const waits = cleanupRefusal(parseEditorLanguage(((await request.clone().json().catch(() => null)) as { language?: string } | null)?.language))
+  if (waits) return waits
   const modelSettings = currentModelSettings()
   if (!modelSettings.apiKey) {
     return new Response('LLM_API_KEY is not set', { status: 400 })
