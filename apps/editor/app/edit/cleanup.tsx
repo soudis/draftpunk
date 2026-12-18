@@ -279,6 +279,7 @@ export function CleanupDialog({ language, status, onClose, onChanged }: { langua
             )}
             <p>{t('cleanup.proof', { same: proposal.proof.same, pages: proposal.proof.pages })}</p>
             {proposal.proof.noisy.length > 0 && <p>{t('cleanup.noise', { count: proposal.proof.noisy.length, pages: proposal.proof.noisy.map((item) => item.page).join(', ') })}</p>}
+            {(proposal.proof.faint?.length ?? 0) > 0 && <p>{t('cleanup.faint', { count: proposal.proof.faint.length, pages: proposal.proof.faint.map((item) => item.page).join(', ') })}</p>}
             {(proposal.proof.unknown.length > 0 || proposal.proof.differs.length > 0) && (
               <section>
                 <h3>{t('cleanup.changes')}</h3>

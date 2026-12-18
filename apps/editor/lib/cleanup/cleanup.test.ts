@@ -120,7 +120,7 @@ function proposal(root: string, work: string, files: CleanupProposal['files']): 
     brief: { before: '', after: '# Design brief\nRuhig.\n' },
     rules: [],
     pictures: [],
-    proof: { pages: 1, same: 1, sampled: 1, noisy: [], unknown: [], differs: [], perPage: [] },
+    proof: { pages: 1, same: 1, sampled: 1, noisy: [], faint: [], unknown: [], differs: [], perPage: [] },
     files,
     workDir: work,
     seconds: 1,
@@ -231,6 +231,13 @@ test('a picture that differs is a difference, unless it is the noise the page be
   // A steady page has no noise to allow.
   const steady = await judge('/|phone|page', take([plain], ['h1']), take([faint], ['h3']))
   assert.ok(typeof steady === 'object' && 'key' in steady && steady.pixels === 3)
+  // A few pixels by a level or two, anywhere, no eye sees: faint, and the page counts as the same, named.
+  const edge = await picture(path.join(dir, 'g.png'), (pixels) => pixels.fill(254, 4 * 80, 4 * 87))
+  assert.deepEqual(await judge('/|phone|page', take([plain], ['h1']), take([edge], ['h5'])), { page: '/', width: 'phone', state: 'page', pixels: 7, delta: 1 })
+  // A level apart on many pixels is a new color of an area: a difference.
+  const area = await picture(path.join(dir, 'h.png'), (pixels) => pixels.fill(254, 0, 4 * 100))
+  const tinted = await judge('/|phone|page', take([plain], ['h1']), take([area], ['h6']))
+  assert.ok(typeof tinted === 'object' && 'key' in tinted && tinted.pixels === 100)
 })
 
 test('the pixel proof: a build that renders the same passes, a stylesheet change that moves a page is refused', { skip: !browserConfigured() && 'needs BROWSER_PATH or BROWSER_URL' }, async () => {
@@ -335,6 +342,11 @@ test('a page is counted once: the same when only its photos differ by their own 
   // One line for /a/, with its largest picture; /b/ differs, so its noise is no news.
   assert.deepEqual(result.noisy, [{ page: '/a/', pixels: 30, noise: 500 }])
   assert.equal(result.differs.length, 1)
+  // A faint difference keeps a page the same and names it once.
+  const faint = (page: string, pixels: number) => ({ page, width: 'desktop' as const, state: 'page', pixels, delta: 1 })
+  const quiet = tally(['/', '/venue/'], [faint('/venue/', 7), faint('/venue/', 3)], [])
+  assert.deepEqual(quiet.same, ['/', '/venue/'])
+  assert.deepEqual(quiet.faint, [faint('/venue/', 7)])
 })
 
 test('a selector no page matches goes when nothing the design can write would match it; anything uncertain stays', () => {

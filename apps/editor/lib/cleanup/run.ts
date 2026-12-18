@@ -87,9 +87,11 @@ export type CleanupProposal = {
     sampled: number
     /** One per page whose photos differ by their own noise. */
     noisy: { page: string; pixels: number; noise: number }[]
+    /** One per page that differs only faintly: a few pixels by a level or two. */
+    faint: { page: string; width: ProofWidth; state: string; pixels: number; delta: number }[]
     unknown: ProofNote[]
     differs: ProofNote[]
-    perPage: { page: string; result: 'same' | 'noise' | 'differs' | 'unknown' }[]
+    perPage: { page: string; result: 'same' | 'noise' | 'faint' | 'differs' | 'unknown' }[]
   }
   /** Files of the site the change writes or removes, relative to its root. */
   files: { file: string; status: 'M' | 'D' | 'A' }[]
@@ -532,11 +534,12 @@ export async function runCleanup(
       same: final.same.length,
       sampled: sample.length,
       noisy: final.noisy,
+      faint: final.faint,
       unknown: final.unknown.map((item) => ({ page: item.page, width: item.width, failed: true })),
       differs: final.differs.map(note),
       perPage: pages.map((page) => ({
         page,
-        result: final.differs.some((item) => item.page === page) ? 'differs' : final.unknown.some((item) => item.page === page) ? 'unknown' : final.noisy.some((item) => item.page === page) ? 'noise' : 'same',
+        result: final.differs.some((item) => item.page === page) ? 'differs' : final.unknown.some((item) => item.page === page) ? 'unknown' : final.noisy.some((item) => item.page === page) ? 'noise' : final.faint.some((item) => item.page === page) ? 'faint' : 'same',
       })),
     },
     files: [...changedFiles(before, after), ...upgradeList(root, after, held && Object.keys(merged.files).some((file) => file.endsWith('.njk')))],

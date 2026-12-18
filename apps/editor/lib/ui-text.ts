@@ -288,6 +288,10 @@ const TEXTS = {
     de: 'Dazu zählen {count} Seiten, auf denen sich nur Fotos ein wenig unterscheiden – so, wie sie es auch von Aufnahme zu Aufnahme tun: {pages}.',
     en: 'This includes {count} pages where only photos differ a little – as they also do from one picture to the next: {pages}.',
   },
+  'cleanup.faint': {
+    de: 'Dazu zählen {count} Seiten, auf denen sich nur wenige Pixel um eine oder zwei Farbstufen unterscheiden – mit dem Auge nicht zu sehen: {pages}.',
+    en: 'This includes {count} pages where only a few pixels differ by one or two color levels – not visible to the eye: {pages}.',
+  },
   'cleanup.changes': { de: 'Diese Seiten würden sich ändern:', en: 'These pages would change:' },
   'cleanup.leftOut': { de: 'Weggelassen, weil sich sonst eine Seite ändern würde', en: 'Left out, because a page would change' },
   'cleanup.brief': { de: 'Design-Briefing', en: 'Design brief' },

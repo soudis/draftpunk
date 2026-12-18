@@ -329,6 +329,13 @@ export type ShotDifference = { key: string; page: string; width: ProofWidth; sta
 /** How far around a picture a differing pixel still belongs to it: the smoothed edge of a rounded or scaled picture. */
 const PICTURE_MARGIN = 2
 
+/**
+ * A faint difference: so few pixels, each by so few color levels, that no eye sees it. The browser smooths the edges of
+ * an icon or a rounded corner a level differently when the page around it is built differently (schlor: the globe of
+ * the menu at 1280 px, 7 pixels by 1 level, once a layout's copy of the lightbox script became the shared behavior).
+ */
+export const FAINT = { delta: 2, pixels: 64 }
+
 export type Comparison = {
   pixels: number
   /** Differing pixels outside every picture (and its margin). */
@@ -397,6 +404,8 @@ export type ProofResult = {
    * by themselves. They are counted as the same and named.
    */
   noisy: { page: string; pixels: number; noise: number }[]
+  /** Pages the same but for a faint difference (see FAINT), named by their picture that differs most. */
+  faint: { page: string; width: ProofWidth; state: string; pixels: number; delta: number }[]
 }
 
 /** Every picture taken of one build, by key. A key has several takes when its page was taken again. */
@@ -434,7 +443,7 @@ type Take = Takes extends Map<string, infer T> ? T : never
  * differs between the takes before, no color moves further than it moved there, and there are no more than twice as
  * many differing pixels.
  */
-export async function judge(key: string, take: Take, other: Take): Promise<'same' | ShotDifference | { page: string; pixels: number; noise: number }> {
+export async function judge(key: string, take: Take, other: Take): Promise<'same' | Verdict> {
   if ([...other.hashes].some((hash) => take.hashes.has(hash))) return 'same'
   // The closest pair of takes: a photo the browser draws in one of two ways is compared with its own way.
   let compared: Comparison | undefined
@@ -467,6 +476,7 @@ export async function judge(key: string, take: Take, other: Take): Promise<'same
       return { page: take.page, pixels: compared.pixels, noise: noise.pixels }
     }
   }
+  if (!compared.reason && compared.delta <= FAINT.delta && compared.pixels <= FAINT.pixels) return { page: take.page, width: take.width, state: take.state, pixels: compared.pixels, delta: compared.delta }
   return { key, page: take.page, width: take.width, state: take.state, pixels: compared.pixels, outside: compared.outside, box: compared.box, reason: compared.reason, heights: compared.heights }
 }
 
@@ -523,23 +533,30 @@ export async function prove(input: {
 }
 
 type Noise = ProofResult['noisy'][number]
-type Verdict = ShotDifference | Noise
+type Faint = ProofResult['faint'][number]
+export type Verdict = ShotDifference | Noise | Faint
 
 /**
  * The pages of a proof by what their pictures gave. A page is the same unless a picture of it differs or is missing;
  * a page whose photos differ only by their own noise is the same, and named once, by its picture that moved most.
  */
 export function tally(pages: string[], verdicts: Verdict[], unknown: ProofResult['unknown']): ProofResult {
-  const differs = verdicts.filter((verdict): verdict is ShotDifference => !('noise' in verdict))
+  const differs = verdicts.filter((verdict): verdict is ShotDifference => 'key' in verdict)
   const bad = new Set([...differs.map((item) => item.page), ...unknown.map((item) => item.page)])
   const noisy: Noise[] = []
-  for (const verdict of verdicts) {
-    if (!('noise' in verdict) || bad.has(verdict.page)) continue
-    const known = noisy.find((item) => item.page === verdict.page)
-    if (!known) noisy.push({ ...verdict })
+  const faint: Faint[] = []
+  const keep = <T extends { page: string; pixels: number }>(into: T[], verdict: T) => {
+    const known = into.find((item) => item.page === verdict.page)
+    if (!known) into.push({ ...verdict })
     else if (verdict.pixels > known.pixels) Object.assign(known, verdict)
   }
-  return { same: pages.filter((page) => !bad.has(page)).sort(), differs, unknown, noisy }
+  for (const verdict of verdicts) {
+    if (bad.has(verdict.page)) continue
+    if ('noise' in verdict) keep(noisy, verdict)
+    else if ('delta' in verdict) keep(faint, verdict)
+  }
+  // A page with noise in one picture and a faint difference in another is named once, with its noise.
+  return { same: pages.filter((page) => !bad.has(page)).sort(), differs, unknown, noisy, faint: faint.filter((item) => !noisy.some((noise) => noise.page === item.page)) }
 }
 
 /** A difference in words: which page, at which width and in which state, how many pixels, where. */
