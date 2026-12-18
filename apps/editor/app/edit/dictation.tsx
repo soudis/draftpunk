@@ -131,43 +131,51 @@ export function Dictation({ language, draftRef, recheck }: { language: EditorLan
   }
 
   if (!available) return null
+  // The microphone sits among the buttons; while it records, and for its notes, a bar of its own sits above them.
   return (
-    <div className="dictation">
-      {state === 'recording' ? (
-        <>
-          <span className="dictation-time" role="timer" aria-label={t('dictation.recording')}>
-            <span className="dictation-dot" aria-hidden="true" />
-            {clock(seconds)} / {clock(MAX_RECORDING_SECONDS)}
-          </span>
-          <button type="button" className="dictation-stop" onClick={() => void stop()}>
-            {t('dictation.stop')}
-          </button>
-          <button type="button" className="dictation-cancel" aria-label={t('dictation.cancel')} title={t('dictation.cancel')} onClick={cancel}>
-            ✕
-          </button>
-        </>
-      ) : (
-        <button
-          type="button"
-          className="dictation-mic"
-          aria-label={t('dictation.start')}
-          title={t('dictation.help')}
-          disabled={state !== 'idle'}
-          aria-busy={state === 'sending' || undefined}
-          onClick={() => void start()}
-        >
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="9" y="3" width="6" height="11" rx="3" />
-            <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-          </svg>
-          {state === 'sending' && <span className="dictation-sending">{t('dictation.sending')}</span>}
-        </button>
+    <>
+      <button
+        type="button"
+        className="dictation-mic"
+        aria-label={t('dictation.start')}
+        title={t('dictation.help')}
+        disabled={state !== 'idle'}
+        aria-pressed={state === 'recording'}
+        onClick={() => void start()}
+      >
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="9" y="3" width="6" height="11" rx="3" />
+          <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+        </svg>
+      </button>
+      {(state === 'recording' || state === 'sending' || note) && (
+        <div className="dictation-bar">
+          {state === 'recording' && (
+            <>
+              <span className="dictation-time" role="timer" aria-label={t('dictation.recording')}>
+                <span className="dictation-dot" aria-hidden="true" />
+                {clock(seconds)} / {clock(MAX_RECORDING_SECONDS)}
+              </span>
+              <button type="button" className="dictation-stop" onClick={() => void stop()}>
+                {t('dictation.stop')}
+              </button>
+              <button type="button" className="dictation-cancel" onClick={cancel}>
+                {t('dictation.cancel')}
+              </button>
+            </>
+          )}
+          {state === 'sending' && (
+            <span className="dictation-sending" role="status">
+              {t('dictation.sending')}
+            </span>
+          )}
+          {note && (
+            <span className={note.bad ? 'dictation-note bad' : 'dictation-note'} role={note.bad ? 'alert' : 'status'}>
+              {t(note.key)}
+            </span>
+          )}
+        </div>
       )}
-      {note && (
-        <span className={note.bad ? 'dictation-note bad' : 'dictation-note'} role={note.bad ? 'alert' : 'status'}>
-          {t(note.key)}
-        </span>
-      )}
-    </div>
+    </>
   )
 }

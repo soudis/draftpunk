@@ -4,15 +4,15 @@ import { atBottom, chatLineCount, followToEnd } from './chat-scroll'
 
 const user = { parts: [{ type: 'text', text: 'Mach das Menü breiter' }] }
 
-test('a line is a message, a text of a reply, or its steps line, and growing does not add one', () => {
+test('a line is a text of a message or a reply\'s steps line, and growing does not add one', () => {
   const empty = { parts: [] }
   const reading = { parts: [{ type: 'tool-read_design', state: 'input-available' }] }
   const moreSteps = { parts: [{ type: 'tool-read_design', state: 'output-available' }, { type: 'tool-edit_design', state: 'output-error', errorText: 'x' }, { type: 'tool-measure', state: 'input-available' }] }
   const writing = { parts: [...moreSteps.parts, { type: 'text', text: 'Das' }] }
   const written = { parts: [...moreSteps.parts, { type: 'text', text: 'Das Untermenü ist jetzt so breit wie sein längster Eintrag.' }] }
   assert.equal(chatLineCount([user]), 1)
-  assert.equal(chatLineCount([user, empty]), 2, 'a new reply is a new line')
-  assert.equal(chatLineCount([user, reading]), 2, 'the steps line takes the place of the empty reply')
+  assert.equal(chatLineCount([user, empty]), 1, 'a reply that shows nothing yet adds no line')
+  assert.equal(chatLineCount([user, reading]), 2, 'the steps line appearing is a new line')
   assert.equal(chatLineCount([user, moreSteps]), 2, 'more steps are the same line')
   assert.equal(chatLineCount([user, writing]), 3, 'the reply text after the steps is a new line')
   assert.equal(chatLineCount([user, written]), 3, 'a text that grows is the same line')

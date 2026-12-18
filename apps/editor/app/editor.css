@@ -799,12 +799,13 @@ textarea {
 .cleanup-pictures label { display: grid; grid-template-columns: auto 56px 1fr; gap: 8px; align-items: center; font-size: 13px; }
 .cleanup-pictures img { width: 56px; height: 40px; object-fit: cover; border-radius: 4px; }
 .cleanup-pictures small { display: block; opacity: 0.7; }
-.dictation { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; min-width: 0; }
-.dictation button {
+.draft-actions:has(.dictation-bar) { flex-wrap: wrap; }
+.dictation-bar { order: -1; flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; font-size: 12px; }
+.dictation-mic, .dictation-bar button {
   height: 36px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
   border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink);
@@ -813,9 +814,11 @@ textarea {
   font-size: 12px;
   cursor: pointer;
 }
-.dictation button:disabled { opacity: 0.6; cursor: progress; }
-.dictation .dictation-cancel { padding: 0 8px; color: var(--muted); }
-.dictation-time { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink); }
+.dictation-bar button { height: 30px; }
+.dictation-mic:disabled { opacity: 0.6; cursor: progress; }
+.dictation-mic[aria-pressed="true"] { color: var(--danger); border-color: var(--danger); opacity: 1; }
+.dictation-bar .dictation-cancel { color: var(--muted); }
+.dictation-time { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; color: var(--ink); }
 .dictation-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); animation: pulse 1s ease-in-out infinite; }
-.dictation-note { font-size: 12px; color: var(--muted); max-width: 260px; }
+.dictation-sending, .dictation-note { color: var(--muted); }
 .dictation-note.bad { color: var(--danger); }

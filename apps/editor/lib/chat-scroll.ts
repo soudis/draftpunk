@@ -6,7 +6,7 @@ type Message = { parts: Parameters<typeof chatPieces>[0] }
 export const BOTTOM_SLACK = 48
 
 /**
- * The lines the conversation shows: each message, each text of a reply, and its steps line. A line that grows (a reply
+ * The lines the conversation shows: each text of a message, and a reply's steps line. A line that grows (a reply
  * being written, a step being added) is still the same line.
  */
 export function chatLineCount(messages: Message[], extra = 0): number {
@@ -15,8 +15,8 @@ export function chatLineCount(messages: Message[], extra = 0): number {
     const pieces = chatPieces(message.parts)
     const texts = pieces.filter((piece) => piece.kind === 'text').length
     const steps = pieces.some((piece) => piece.kind !== 'text') ? 1 : 0
-    // A reply that has shown nothing yet is a line already: it is the new response.
-    lines += Math.max(1, texts + steps)
+    // A person's message is a line. A reply that shows nothing yet is not: its steps line or its text will be.
+    lines += texts + steps
   }
   return lines
 }
