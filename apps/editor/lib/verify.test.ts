@@ -116,3 +116,30 @@ test('preview_page is offered only to a model that reads pictures, and its pictu
     assert.ok((store.get(id)?.data.length ?? 0) > 1000)
   })
 })
+
+test('the design writes of one step are looked at once, after the last; a failing last write still brings the look', { skip: CHROME ? false : 'no Chrome on this machine', timeout: 120_000 }, async () => {
+  await withBrowser(async () => {
+    const root = newSite()
+    generate(root)
+    const tools = designTools(root)
+    const anchor = (fs.readFileSync(path.join(root, 'design', 'styles.css'), 'utf8').split('\n').find((line) => line.trim()) ?? '').trim()
+    await tools.edit_design.execute!({ path: 'styles.css', find: anchor, replace: `${anchor}\n/* a */\n/* b */\n/* c */` }, call)
+    // Three edits a model sends in one step reach the tool at once, as the SDK runs a step's calls.
+    const step = await Promise.all(['a', 'b', 'c'].map((mark) => tools.edit_design.execute!({ path: 'styles.css', find: `/* ${mark} */`, replace: `/* ${mark}2 */` }, call)))
+    const [first, second, last] = step.map(String)
+    for (const waited of [first, second]) {
+      assert.match(waited, /More design changes of this step are waiting/)
+      assert.equal(/in a browser|Before and after/.test(waited), false)
+    }
+    assert.match(last, /Checked \/.* in a browser at phone and desktop width: nothing new is wrong\./)
+    // The last write fails: the look the others put off comes with its error, so nothing goes unchecked.
+    const failing = await Promise.allSettled([
+      tools.edit_design.execute!({ path: 'styles.css', find: '/* a2 */', replace: '/* a3 */' }, call),
+      tools.edit_design.execute!({ path: 'styles.css', find: '/* not there */', replace: '/* x */' }, call),
+    ])
+    assert.match(String((failing[0] as PromiseFulfilledResult<unknown>).value), /More design changes of this step are waiting/)
+    const error = (failing[1] as PromiseRejectedResult).reason as Error
+    assert.match(error.message, /not there|no exact match|is not in/i)
+    assert.match(error.message, /Checked \/.* in a browser/)
+  })
+})
