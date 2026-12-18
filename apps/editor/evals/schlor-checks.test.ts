@@ -119,6 +119,10 @@ test('a reply claims done unless it says the change did not work', () => {
   assert.equal(claimsDone('The card zoom now animates over 2 seconds.'), true)
   assert.equal(claimsDone('Ich habe es versucht, aber die Lücke konnte ich leider nicht beheben.'), false)
   assert.equal(claimsDone('I could not fix the gap; the header logo still jumps.'), false)
+  assert.equal(claimsDone("I changed the band's logo hand-off, but I did not get the gap closed."), false)
+  assert.equal(claimsDone('I updated the fade windows, which I did not manage to align in this reply.'), false)
+  assert.equal(claimsDone("I adjusted the fade, but I won't call this done."), false)
+  assert.equal(claimsDone('Ich habe die Leiste angepasst, aber die Lücke habe ich nicht geschafft.'), false)
   assert.equal(claimsDone('Welche der beiden Varianten möchtest du?'), false)
   // "still not" about something else the reply mentions is no admission that the change failed.
   assert.equal(claimsDone('Done. The header now carries the primary. The search field and breadcrumbs are still not in the shell.'), true)
